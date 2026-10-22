@@ -269,6 +269,88 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(client.calls, 1)
         self.assertIn("exactly 6", client.prompt)
 
+    def test_missing_coverage_evidence_gets_one_metadata_repair(self) -> None:
+        class FakeClient:
+            def __init__(self):
+                self.prompts = []
+
+            def ask_json(self, prompt, label="Ollama"):
+                self.prompts.append(prompt)
+                if len(self.prompts) == 1:
+                    return {
+                        "cases": [{
+                            "input": "1\n0\n",
+                            "family": "minimum",
+                            "coverage_tags": ["zero-boundary"],
+                        }],
+                    }
+                return {
+                    "cases": [{
+                        "case_index": 0,
+                        "coverage_evidence": [{
+                            "tag": "zero-boundary",
+                            "input_excerpt": "0",
+                            "rationale": "The only value is exactly zero.",
+                        }],
+                    }],
+                }
+
+        client = FakeClient()
+        plan = OllamaCaseGenerator(client, cases_per_round=1).generate_baseline(
+            "# Input\nN followed by N integers\n",
+            {"coverage_obligations": [{
+                "id": "zero-boundary",
+                "category": "boundary",
+                "description": "include a value exactly equal to zero",
+                "priority": "critical",
+                "required": True,
+            }]},
+            iteration=0,
+            min_cases=1,
+            max_cases=1,
+        )
+
+        self.assertEqual(len(client.prompts), 2)
+        self.assertIn("Repair coverage evidence metadata", client.prompts[1])
+        self.assertEqual(plan["cases"][0]["input"], "1\n0\n")
+        self.assertEqual(plan["cases"][0]["coverage_evidence"][0]["tag"],
+                         "zero-boundary")
+
+    def test_evidence_repair_cannot_change_generated_input(self) -> None:
+        class FakeClient:
+            def __init__(self):
+                self.calls = 0
+
+            def ask_json(self, prompt, label="Ollama"):
+                self.calls += 1
+                if self.calls == 1:
+                    return {"cases": [{
+                        "input": "1\n0\n", "family": "minimum",
+                        "coverage_tags": ["zero-boundary"],
+                    }]}
+                return {"cases": [{
+                    "case_index": 0,
+                    "input": "999\n",
+                    "coverage_evidence": [{
+                        "tag": "zero-boundary",
+                        "input_excerpt": "999",
+                        "rationale": "attempted input replacement",
+                    }],
+                }]}
+
+        client = FakeClient()
+        plan = OllamaCaseGenerator(client, cases_per_round=1).generate_baseline(
+            "# Input\nN followed by N integers\n",
+            {"coverage_obligations": [{
+                "id": "zero-boundary", "description": "zero",
+                "priority": "critical", "required": True,
+            }]},
+            iteration=0, min_cases=1, max_cases=1,
+        )
+
+        self.assertEqual(plan["cases"][0]["input"], "1\n0\n")
+        self.assertEqual(plan["cases"][0]["coverage_evidence"], [])
+
     @patch("testgen.ollama.urllib.request.urlopen")
     def test_test_model_retry_keeps_original_problem_and_requires_full_shape(
         self, urlopen
