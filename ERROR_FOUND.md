@@ -204,3 +204,26 @@ not evidence that all generated testcase suites were ineffective.
   recomputation from stdin.
 - The three-problem rerun preserves LLM TPR/TNR while eliminating the two
   remaining coverage false negatives.
+
+### Final rerun observations
+
+Run `output/coverage-repair-ab-v2` and focused retry
+`output/coverage-repair-p00223-v3` exposed two independent upstream/model
+failure modes. They do not invalidate the deterministic coverage fixes, but
+they can still make an individual end-to-end run degraded or slow:
+
+- `p00114` stopped before testcase generation because only 1/5 wrong candidates
+  could be certified after all replacement rounds. One replacement request also
+  held the pipeline for several minutes. This run therefore could not exercise
+  the new global-count evidence path.
+- On the focused `p00223` retry, Gemma emitted JavaScript expressions such as
+  `"0 ".repeat(49)` inside supposed JSON. Its syntax retry then materialized a
+  34k-character grid instead of using the required declarative recipe, and both
+  baseline and top-up exhausted JSON parsing retries. The run was stopped during
+  iteration 2 because no generated testcase plan had survived parsing.
+
+These cases should remain visibly degraded rather than be relabelled successful.
+Future hardening should enforce the nested testcase schema at the provider
+boundary and use a shorter timeout/budget for optional mutant replacement and
+top-up calls. The current change deliberately does not convert invalid JSON or
+uncertified mutants into trusted data.
