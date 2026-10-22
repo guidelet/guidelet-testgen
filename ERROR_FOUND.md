@@ -171,6 +171,12 @@ not evidence that all generated testcase suites were ineffective.
    arbitrary natural-language coverage obligation; the rationale remains an LLM
    claim. Validator acceptance and reference consensus still protect testcase
    validity and expected output independently.
+5. **Large recipes were normalized twice in the first repair prototype.** The
+   first pass correctly expanded `input_parts` and removed the recipe. A second
+   `_valid_rows` pass then saw the expanded payload as an oversized literal and
+   discarded it. This regression affected stress cases such as the valid 50x50
+   grid generated for `p00223`; generation now normalizes each response exactly
+   once before evidence repair and merging.
 
 ### Implemented correction
 
@@ -184,6 +190,8 @@ not evidence that all generated testcase suites were ineffective.
    `first_nonempty_line`, and `last_nonempty_line`.
 5. Include the exact available facts in the repair prompt so the model references
    deterministic measurements instead of inventing placeholders.
+6. Merge already-normalized rows directly so large recipe-based inputs survive
+   evidence repair and still reach validator/reference certification.
 
 ### Acceptance criteria
 

@@ -394,6 +394,27 @@ class OllamaJsonTests(unittest.TestCase):
         })
         self.assertIn('"nonempty_line_count": 4', client.repair_prompt)
 
+    def test_large_recipe_is_not_revalidated_as_large_literal(self) -> None:
+        class FakeClient:
+            def ask_json(self, prompt, label="Ollama"):
+                return {"cases": [{
+                    "input_parts": [{"text": "0 ", "repeat": 1001}],
+                    "family": "large-recipe",
+                    "coverage_tags": [],
+                    "coverage_evidence": [],
+                }]}
+
+        plan = OllamaCaseGenerator(
+            FakeClient(), cases_per_round=1
+        ).generate_baseline(
+            "# Input\nA long list\n",
+            {"coverage_obligations": []},
+            iteration=0, min_cases=1, max_cases=1,
+        )
+
+        self.assertEqual(len(plan["cases"]), 1)
+        self.assertGreater(len(plan["cases"][0]["input"]), 2000)
+
     @patch("testgen.ollama.urllib.request.urlopen")
     def test_test_model_retry_keeps_original_problem_and_requires_full_shape(
         self, urlopen

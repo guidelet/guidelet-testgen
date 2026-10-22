@@ -386,7 +386,11 @@ class CaseGenerationService(CaseGenerator):
             rationale = result.get("rationale")
             if isinstance(rationale, str) and rationale.strip():
                 rationales.append(rationale.strip())
-            for row in self._valid_rows(result.get("cases", []), quota):
+            # Rows were normalized exactly once before optional evidence repair.
+            # Re-running _valid_rows here would mistake an expanded large recipe
+            # for an oversized literal because input_parts has already been
+            # deliberately removed.
+            for row in result.get("cases", [])[:quota]:
                 normalized = row["input"].strip()
                 if normalized in seen_inputs:
                     continue
