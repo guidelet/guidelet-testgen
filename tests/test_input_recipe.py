@@ -57,6 +57,14 @@ class InputRecipeTests(unittest.TestCase):
         }], 10)
         self.assertEqual(rows, [])
 
+    def test_null_input_does_not_conflict_with_input_parts(self):
+        rows = OllamaCaseGenerator._valid_rows([{
+            "input": None,
+            "input_parts": ["2\n", {"text": "1 ", "repeat": 2}],
+            "family": "recipe",
+        }], 10)
+        self.assertEqual(rows, [{"input": "2\n1 1 ", "family": "recipe"}])
+
     def test_expands_named_witness_recipe_and_rejects_long_literal(self):
         row = {
             "witness_input_parts": [

@@ -351,6 +351,49 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(plan["cases"][0]["input"], "1\n0\n")
         self.assertEqual(plan["cases"][0]["coverage_evidence"], [])
 
+    def test_global_coverage_repair_uses_verified_input_fact(self) -> None:
+        class FakeClient:
+            def __init__(self):
+                self.calls = 0
+                self.repair_prompt = ""
+
+            def ask_json(self, prompt, label="Ollama"):
+                self.calls += 1
+                if self.calls == 1:
+                    return {"cases": [{
+                        "input": "x\nx\nx\nEND\n",
+                        "family": "maximum-count",
+                        "coverage_tags": ["maximum-lines"],
+                    }]}
+                self.repair_prompt = prompt
+                return {"cases": [{
+                    "case_index": 0,
+                    "coverage_evidence": [{
+                        "tag": "maximum-lines",
+                        "input_fact": {
+                            "kind": "nonempty_line_count",
+                            "value": 4,
+                        },
+                        "rationale": "four non-empty lines exercise the limit",
+                    }],
+                }]}
+
+        client = FakeClient()
+        plan = OllamaCaseGenerator(client, cases_per_round=1).generate_baseline(
+            "# Input\nRecords followed by END\n",
+            {"coverage_obligations": [{
+                "id": "maximum-lines", "description": "maximum record count",
+                "priority": "normal", "required": True,
+            }]},
+            iteration=0, min_cases=1, max_cases=1,
+        )
+
+        evidence = plan["cases"][0]["coverage_evidence"][0]
+        self.assertEqual(evidence["input_fact"], {
+            "kind": "nonempty_line_count", "value": 4,
+        })
+        self.assertIn('"nonempty_line_count": 4', client.repair_prompt)
+
     @patch("testgen.ollama.urllib.request.urlopen")
     def test_test_model_retry_keeps_original_problem_and_requires_full_shape(
         self, urlopen

@@ -260,6 +260,34 @@ def known_coverage_tags(value, test_model: dict) -> tuple[str, ...]:
     return tuple(dict.fromkeys(tag for tag in tags if tag in known))
 
 
+def input_fact_summary(input_text: str) -> dict:
+    """Return small deterministic facts that can anchor global coverage claims."""
+    nonempty_lines = [line for line in input_text.splitlines() if line.strip()]
+    return {
+        "nonempty_line_count": len(nonempty_lines),
+        "token_count": len(input_text.split()),
+        "character_count": len(input_text),
+        "first_nonempty_line": nonempty_lines[0] if nonempty_lines else "",
+        "last_nonempty_line": nonempty_lines[-1] if nonempty_lines else "",
+    }
+
+
+def verified_input_fact(value, input_text: str) -> dict | None:
+    """Retain only a structured input fact whose value is locally reproducible."""
+    if not isinstance(value, dict):
+        return None
+    kind = value.get("kind")
+    if not isinstance(kind, str) or kind not in input_fact_summary(input_text):
+        return None
+    expected = input_fact_summary(input_text)[kind]
+    actual = value.get("value")
+    if isinstance(expected, int) and isinstance(actual, bool):
+        return None
+    if type(actual) is not type(expected) or actual != expected:
+        return None
+    return {"kind": kind, "value": actual}
+
+
 def evidenced_coverage_tags(
     value, evidence, input_text: str, test_model: dict
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -278,12 +306,16 @@ def evidenced_coverage_tags(
         tag = row.get("tag")
         excerpt = row.get("input_excerpt")
         rationale = row.get("rationale")
-        if (
-            tag in claimed
-            and isinstance(excerpt, str)
+        excerpt_is_valid = (
+            isinstance(excerpt, str)
             and excerpt.strip()
             and len(excerpt) <= 240
             and excerpt in input_text
+        )
+        fact_is_valid = verified_input_fact(row.get("input_fact"), input_text) is not None
+        if (
+            tag in claimed
+            and (excerpt_is_valid or fact_is_valid)
             and isinstance(rationale, str)
             and rationale.strip()
             and len(rationale) <= 600

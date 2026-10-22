@@ -236,11 +236,39 @@ def test_coverage_claim_requires_input_anchored_evidence():
                     "rationale": "this concrete state exercises the relation",
                 }],
             },
+            {
+                "input": "x\nx\nx\nEND\n",
+                "family": "global-count",
+                "coverage_tags": ["reachable"],
+                "coverage_evidence": [{
+                    "tag": "reachable",
+                    "input_fact": {
+                        "kind": "nonempty_line_count",
+                        "value": 4,
+                    },
+                    "rationale": "the complete input has four non-empty lines",
+                }],
+            },
+            {
+                "input": "x\nEND\n",
+                "family": "false-global-count",
+                "coverage_tags": ["reachable"],
+                "coverage_evidence": [{
+                    "tag": "reachable",
+                    "input_fact": {
+                        "kind": "nonempty_line_count",
+                        "value": 99,
+                    },
+                    "rationale": "an incorrect line count must not be trusted",
+                }],
+            },
         ], "initial"),
         0,
     )
     assert result.accepted[0].coverage_tags == ()
     assert result.accepted[1].coverage_tags == ("reachable",)
+    assert result.accepted[2].coverage_tags == ("reachable",)
+    assert result.accepted[3].coverage_tags == ()
     assert state.intents[result.accepted[0].id]["rejected_coverage_claims"] == ["reachable"]
 
 

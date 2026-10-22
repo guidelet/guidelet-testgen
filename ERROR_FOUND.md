@@ -115,3 +115,84 @@ files while still producing invalid verdicts.
   the sample.
 - Oracle TPR no longer collapses due to exact-output comparison.
 - The suite remains locked before oracle evaluation.
+
+## 2026-10-22 — Coverage evidence contract caused systemic false degradation
+
+Status: Fixed on `test`; pending rerun and merge into `Standard`
+
+Severity: High. In `output/hard-50-20261022-140923`, all 33 non-failed
+problems were degraded and every one reported zero coverage, including many
+problems with perfect LLM and oracle TPR/TNR.
+
+### Root cause
+
+The generation prompt requested `coverage_evidence`, but the transport contract
+only required a top-level `cases` array. Gemma frequently returned
+`coverage_tags` without evidence, or returned evidence as a plain string.
+Generation counted those inputs toward its accepted-case quota. Certification
+then correctly removed unsupported tags, but top-up did not run because the case
+quota was already full. Consequently coverage stayed at zero until the iteration
+limit even when the testcase suite itself was strong.
+
+### A/B experiment
+
+Branch `test`, run `output/coverage-repair-ab`, without external oracle:
+
+- `p00254`: coverage `0/7 -> 7/7`; `degraded -> succeeded`; LLM TPR/TNR
+  remained `1.0/1.0`.
+- `p00114`: coverage `0/6 -> 5/6`; all critical obligations covered; LLM
+  TPR/TNR remained `1.0/1.0`.
+- `p00223`: coverage `0/9 -> 8/9`; all critical obligations covered; LLM
+  TPR/TNR remained `1.0/1.0`.
+
+This confirms that zero coverage was primarily a metadata/control-loop defect,
+not evidence that all generated testcase suites were ineffective.
+
+### Additional defects exposed by the experiment
+
+1. **Nullable input conflicts with a valid recipe.** Gemma returned a valid
+   `input_parts` recipe together with `"input": null`. The parser treated the
+   mere presence of `input` as an ambiguous two-representation response and
+   discarded the entire testcase. This prevented `p00223` from exercising its
+   valid 50-by-50 grid boundary.
+2. **A short excerpt cannot prove a global input property.** The `p00114`
+   testcase really contained 50 datasets plus the terminator, but the model used
+   `... (repeated 50 times) ...` as evidence. The placeholder was correctly
+   rejected because it was not present verbatim. Requiring one short excerpt is
+   structurally insufficient for line count, token count, or total-size
+   obligations.
+3. **Repair calls consume additional quota.** A repair is batched per generation
+   response, not per testcase, but a three-iteration run with top-ups can still
+   add several short LLM requests. This is bounded and observable but should be
+   considered when sizing Ollama quota.
+4. **Semantic linkage remains partly model-judged.** The pipeline can verify that
+   an excerpt exists and that a structured input fact is numerically true. It
+   cannot generically prove that the verified fact is sufficient for an
+   arbitrary natural-language coverage obligation; the rationale remains an LLM
+   claim. Validator acceptance and reference consensus still protect testcase
+   validity and expected output independently.
+
+### Implemented correction
+
+1. Run one bounded, metadata-only repair when a generated coverage claim lacks
+   usable evidence. The repair cannot modify stdin.
+2. Continue rejecting hallucinated excerpts and incorrect structured facts.
+3. Treat `input: null` as absent when a valid `input_parts` recipe is present;
+   continue rejecting two non-null input representations.
+4. Support locally verified `input_fact` evidence for global properties:
+   `nonempty_line_count`, `token_count`, `character_count`,
+   `first_nonempty_line`, and `last_nonempty_line`.
+5. Include the exact available facts in the repair prompt so the model references
+   deterministic measurements instead of inventing placeholders.
+
+### Acceptance criteria
+
+- A missing or malformed evidence field no longer silently turns all coverage
+  into zero.
+- Evidence repair never changes the generated input.
+- `input_parts` plus `input: null` expands normally; two real representations
+  remain invalid.
+- Structured facts count only when their type and value exactly match a local
+  recomputation from stdin.
+- The three-problem rerun preserves LLM TPR/TNR while eliminating the two
+  remaining coverage false negatives.
