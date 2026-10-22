@@ -118,7 +118,7 @@ files while still producing invalid verdicts.
 
 ## 2026-10-22 — Coverage evidence contract caused systemic false degradation
 
-Status: Fixed on `test`; pending rerun and merge into `Standard`
+Status: Fixed, rerun on `test`, and merged into `Standard`
 
 Severity: High. In `output/hard-50-20261022-140923`, all 33 non-failed
 problems were degraded and every one reported zero coverage, including many
