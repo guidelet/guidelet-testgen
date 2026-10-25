@@ -1,0 +1,268 @@
+{
+  "$defs": {
+    "CheckerSpecModel": {
+      "description": "Output-comparison requirements extracted during test modelling.",
+      "properties": {
+        "kind": {
+          "default": "TOKEN",
+          "enum": [
+            "TOKEN",
+            "FLOAT",
+            "EXACT",
+            "PYTHON_SCRIPT"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "epsilon": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Epsilon"
+        },
+        "case_sensitive": {
+          "default": true,
+          "title": "Case Sensitive",
+          "type": "boolean"
+        },
+        "multiple_valid_answers": {
+          "default": false,
+          "title": "Multiple Valid Answers",
+          "type": "boolean"
+        },
+        "reasoning": {
+          "default": "",
+          "title": "Reasoning",
+          "type": "string"
+        }
+      },
+      "title": "CheckerSpecModel",
+      "type": "object"
+    },
+    "CoverageObligationModel": {
+      "additionalProperties": false,
+      "description": "A concrete black-box behavior that at least one testcase should cover.",
+      "properties": {
+        "id": {
+          "description": "Stable lowercase identifier using letters, digits, _ or -",
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "equivalence",
+            "boundary",
+            "decision",
+            "pairwise",
+            "domain",
+            "sequence",
+            "scenario",
+            "output",
+            "stress",
+            "format",
+            "fault"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "description": {
+          "description": "Concrete behavior that can be covered by a valid stdin payload",
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "priority": {
+          "description": "Critical for essential correctness; otherwise normal",
+          "enum": [
+            "critical",
+            "normal"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "required": {
+          "description": "Whether the generated suite is expected to cover this obligation",
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "description",
+        "priority",
+        "required"
+      ],
+      "title": "CoverageObligationModel",
+      "type": "object"
+    },
+    "SandboxSpecModel": {
+      "description": "Contest limits extracted from the problem statement.",
+      "properties": {
+        "time_limit_seconds": {
+          "default": 5.0,
+          "exclusiveMinimum": 0,
+          "maximum": 60,
+          "title": "Time Limit Seconds",
+          "type": "number"
+        },
+        "memory_limit_mb": {
+          "default": 512,
+          "maximum": 4096,
+          "minimum": 32,
+          "title": "Memory Limit Mb",
+          "type": "integer"
+        },
+        "reasoning": {
+          "default": "",
+          "title": "Reasoning",
+          "type": "string"
+        }
+      },
+      "title": "SandboxSpecModel",
+      "type": "object"
+    },
+    "TestVariableModel": {
+      "additionalProperties": false,
+      "description": "One input variable described by the specification-derived test model.",
+      "properties": {
+        "name": {
+          "description": "Variable name used in the statement",
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "description": "Meaning of the variable",
+          "title": "Description",
+          "type": "string"
+        },
+        "domain": {
+          "description": "Allowed values, including explicit bounds when stated",
+          "minLength": 1,
+          "title": "Domain",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "domain"
+      ],
+      "title": "TestVariableModel",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Strict LLM response contract for specification-only test modelling.",
+  "properties": {
+    "checker": {
+      "$ref": "#/$defs/CheckerSpecModel"
+    },
+    "sandbox": {
+      "$ref": "#/$defs/SandboxSpecModel"
+    },
+    "input_grammar": {
+      "description": "Compact grammar for one complete valid stdin payload",
+      "minLength": 1,
+      "title": "Input Grammar",
+      "type": "string"
+    },
+    "constraints": {
+      "description": "Only input constraints explicitly stated by the problem",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Constraints",
+      "type": "array"
+    },
+    "variables": {
+      "description": "Input variables and their stated domains",
+      "items": {
+        "$ref": "#/$defs/TestVariableModel"
+      },
+      "title": "Variables",
+      "type": "array"
+    },
+    "relations": {
+      "description": "Cross-field, length, ordering, uniqueness, or dependency rules",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Relations",
+      "type": "array"
+    },
+    "output_partitions": {
+      "description": "Semantically distinct output behaviors worth testing",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Output Partitions",
+      "type": "array"
+    },
+    "sequences": {
+      "description": "Multi-record, ordering, state-transition, or EOF behaviors",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Sequences",
+      "type": "array"
+    },
+    "fault_model": {
+      "description": "Plausible implementation mistakes implied by this specification",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Fault Model",
+      "type": "array"
+    },
+    "warnings": {
+      "description": "Specification ambiguities or modelling limitations",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "coverage_obligations": {
+      "description": "Concrete non-overlapping black-box coverage targets",
+      "items": {
+        "$ref": "#/$defs/CoverageObligationModel"
+      },
+      "maxItems": 80,
+      "minItems": 1,
+      "title": "Coverage Obligations",
+      "type": "array"
+    }
+  },
+  "required": [
+    "input_grammar",
+    "constraints",
+    "variables",
+    "relations",
+    "output_partitions",
+    "sequences",
+    "fault_model",
+    "warnings",
+    "coverage_obligations"
+  ],
+  "title": "TestModelResponse",
+  "type": "object"
+}

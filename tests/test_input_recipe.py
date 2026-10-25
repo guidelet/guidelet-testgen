@@ -1,7 +1,8 @@
 import unittest
 
 from testgen.input_recipe import (
-    INPUT_RECIPE_INSTRUCTION, MAX_PREDICTED_OUTPUT_CHARS, expand_input,
+    COMPACT_RETRY_INSTRUCTION, INPUT_RECIPE_INSTRUCTION,
+    MAX_PREDICTED_OUTPUT_CHARS, WITNESS_RECIPE_INSTRUCTION, expand_input,
     expand_input_field,
 )
 from testgen.ollama import OllamaCaseGenerator
@@ -20,6 +21,21 @@ class InputRecipeTests(unittest.TestCase):
     def test_repeated_rows(self):
         self.assertEqual(expand_input(["2\n", {"text": "1 2\n", "repeat": 2}]),
                          "2\n1 2\n1 2\n")
+
+    def test_text_repeat_can_express_an_off_by_one_character_boundary(self):
+        text = expand_input([{"text": "a", "repeat": 200001}])
+        self.assertEqual(len(text), 200001)
+
+    def test_repeated_text_recipe_matches_fifty_literal_words(self):
+        recipe = [
+            "1\n",
+            {"text": "that ", "repeat": 49},
+            "that\n",
+        ]
+        self.assertEqual(
+            expand_input(recipe),
+            "1\n" + " ".join(["that"] * 50) + "\n",
+        )
 
     def test_rejects_oversized_invalid_and_executable_recipes(self):
         for part in ({"text": "x", "repeat": 10**12},
@@ -108,3 +124,14 @@ class InputRecipeTests(unittest.TestCase):
             INPUT_RECIPE_INSTRUCTION,
         )
         self.assertIn("empty string", INPUT_RECIPE_INSTRUCTION)
+
+    def test_recipe_rules_include_text_grid_and_fallback_examples(self):
+        for instruction in (
+            INPUT_RECIPE_INSTRUCTION,
+            COMPACT_RETRY_INSTRUCTION,
+            WITNESS_RECIPE_INSTRUCTION,
+        ):
+            self.assertIn('{"text":"x ","repeat":49}', instruction)
+            self.assertNotIn('`that` exactly 50 times', instruction)
+            self.assertIn('{"text":".....\\n","repeat":3}', instruction)
+            self.assertIn("generate a smaller valid testcase", instruction)

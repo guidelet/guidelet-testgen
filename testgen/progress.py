@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import os
 import json
 import math
 import threading
@@ -19,6 +20,31 @@ class ConsoleProgress:
         self._lock = threading.Lock()
         self._latency_path: Path | None = None
         self._latency_events: list[dict] = []
+        progress_path = os.environ.get("TESTGEN_PROGRESS_EVENTS")
+        self._structured_path = Path(progress_path).resolve() if progress_path else None
+        self._structured_sequence = 0
+        if self._structured_path is not None:
+            self._structured_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def _structured_event(
+        self, event_type: str, *, stage: str, message: str,
+        details: dict | None = None,
+    ) -> None:
+        """Write machine-readable progress; stdout/stderr remain human diagnostics."""
+        if self._structured_path is None:
+            return
+        with self._lock:
+            self._structured_sequence += 1
+            event = {
+                "sequence": self._structured_sequence,
+                "type": event_type,
+                "stage": stage,
+                "message": message,
+                "timestamp": datetime.now().astimezone().isoformat(timespec="milliseconds"),
+                "details": details or {},
+            }
+            with self._structured_path.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(event, ensure_ascii=False) + "\n")
 
     def bind_latency_log(self, path: Path) -> None:
         """Persist latency events immediately so interrupted runs remain diagnosable."""
@@ -99,6 +125,9 @@ class ConsoleProgress:
     def waiting(self, label: str, *, component: str = "stage", **details) -> Iterator[None]:
         started = time.monotonic()
         stopped = threading.Event()
+        self._structured_event(
+            "stage_started", stage=component, message=label, details=details
+        )
         self.log(f"{label} — bắt đầu")
 
         def heartbeat() -> None:
@@ -111,11 +140,19 @@ class ConsoleProgress:
             yield
         except BaseException:
             elapsed = time.monotonic() - started
+            self._structured_event(
+                "stage_failed", stage=component, message=label,
+                details={"duration_seconds": round(elapsed, 3), **details},
+            )
             self.log(f"{label} — lỗi sau {elapsed:.0f}s")
             self.latency(component, elapsed, status="error", label=label, **details)
             raise
         else:
             elapsed = time.monotonic() - started
+            self._structured_event(
+                "stage_completed", stage=component, message=label,
+                details={"duration_seconds": round(elapsed, 3), **details},
+            )
             self.log(f"{label} — xong ({elapsed:.0f}s)")
             self.latency(component, elapsed, label=label, **details)
         finally:

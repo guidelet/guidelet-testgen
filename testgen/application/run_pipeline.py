@@ -25,6 +25,7 @@ from ..evaluation.metrics import metrics
 from ..llm_contract import LLMResponseError, LLMTransportError
 from ..throttle import EndpointBusyError
 from ..generation.test_model import _statement_sandbox_limits
+from ..generation.solutions import GenerationIncompleteError
 from ..domain import (
     Case, CaseGenerator, Judge, OracleSource, Result, Solution, SolutionGenerator,
 )
@@ -43,6 +44,7 @@ DEGRADABLE_PIPELINE_ERRORS = (
     LLMTransportError,
     LLMResponseError,
     EndpointBusyError,
+    GenerationIncompleteError,
     TimeoutError,
     ConnectionError,
     OSError,
@@ -211,7 +213,8 @@ class RunPipeline:
         last_reason = "unknown checker certification failure"
         for attempt in range(1, 4):
             with self._waiting(
-                f"LLM sinh input-aware output checker (lần {attempt}/3)"
+                f"LLM sinh input-aware output checker (lần {attempt}/3)",
+                component="generation.output_checker",
             ):
                 try:
                     candidate = self.case_generator.generate_output_checker(
@@ -789,7 +792,10 @@ class RunPipeline:
                 test_model = cached_test_model
                 self._log("Tái sử dụng test model đã checkpoint")
         if test_model is None:
-            with self._waiting("LLM xây test model độc lập từ đề bài"):
+            with self._waiting(
+                "LLM xây test model độc lập từ đề bài",
+                component="generation.test_model",
+            ):
                 test_model = normalize_test_model(
                     self.case_generator.build_test_model(statement)
                 )
@@ -807,7 +813,10 @@ class RunPipeline:
             f"{len(test_model['coverage_obligations'])} coverage obligations"
         )
         generated = output / "generated"
-        with self._waiting("LLM sinh code AC tuần tự và validator độc lập"):
+        with self._waiting(
+            "LLM sinh code AC tuần tự và validator độc lập",
+            component="generation.solutions",
+        ):
             candidates = self.solution_generator.generate_with_model(statement, test_model, generated)
         self._log(f"Đã sinh {len(candidates)} lời giải ứng viên")
         validator = Solution("validator", "validator", "Python",

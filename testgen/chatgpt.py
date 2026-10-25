@@ -12,10 +12,13 @@ import time
 from pathlib import Path
 
 from pydantic import BaseModel
+
+from .structured_output import dump_validated_response
 from .llm_contract import LLMRequest, TaskType, SHAPES, LLMResponseError, LLMTransportError
 from .input_recipe import (
     COMPACT_RETRY_INSTRUCTION,
     COMPACT_WITNESS_RETRY_INSTRUCTION,
+    REPAIR_WITNESS_OUTPUT_CONTRACT,
 )
 
 from .infrastructure.llm.ollama import _parse_json_locally
@@ -227,9 +230,7 @@ class ChatGPTClient:
                         + ", wrong_types=" + repr(wrong_types)
                     )
                 if response_model is not None:
-                    result = response_model.model_validate(result).model_dump(
-                        mode="json"
-                    )
+                    result = dump_validated_response(response_model, result)
                 if self.progress:
                     repair_mode = (
                         payload_repair_mode
@@ -263,6 +264,11 @@ class ChatGPTClient:
                 elif compact_witness_task:
                     current_prompt = (
                         prompt + "\n" + COMPACT_WITNESS_RETRY_INSTRUCTION
+                        + (
+                            REPAIR_WITNESS_OUTPUT_CONTRACT
+                            if task_type == TaskType.REPAIR_WITNESSES
+                            else ""
+                        )
                         + f"\nParser validation error: {error}."
                         + schema_instruction
                     )

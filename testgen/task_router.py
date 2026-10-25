@@ -17,6 +17,9 @@ from .throttle import EndpointBusyError
 
 FINETUNED_TESTGEN_TASKS = frozenset({
     TaskType.GENERATE_CASES,
+    TaskType.GENERATE_BASELINE_CASES,
+    TaskType.GENERATE_ADAPTIVE_CASES,
+    TaskType.REPAIR_COVERAGE_EVIDENCE,
     TaskType.REPAIR_WITNESSES,
 })
 

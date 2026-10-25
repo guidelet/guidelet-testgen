@@ -23,7 +23,8 @@ class CaseProposalRunner:
             }
             with self.execution._waiting(
                 f"LLM sửa batch {len(rejected_for_repair)} test, "
-                f"lần {repair_attempt + 1}"
+                f"lần {repair_attempt + 1}",
+                component="generation.testcase_repair",
             ):
                 repaired_rows = self.generator.repair_batch(
                     self.statement,

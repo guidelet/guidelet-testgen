@@ -1,0 +1,396 @@
+{
+  "$defs": {
+    "ReferenceSolutionCandidate": {
+      "additionalProperties": false,
+      "description": "Complete source contract used only for trusted reference generation.",
+      "properties": {
+        "language": {
+          "maxLength": 500,
+          "title": "Language",
+          "type": "string"
+        },
+        "code": {
+          "maxLength": 120000,
+          "title": "Code",
+          "type": "string"
+        },
+        "strategy_id": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Strategy Id",
+          "type": "string"
+        },
+        "approach": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Approach",
+          "type": "string"
+        },
+        "time_complexity": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Time Complexity",
+          "type": "string"
+        },
+        "space_complexity": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Space Complexity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "language",
+        "code"
+      ],
+      "title": "ReferenceSolutionCandidate",
+      "type": "object"
+    },
+    "RepeatedInputPart": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "description": "Exact text block to concatenate; include required spaces/newlines",
+          "maxLength": 2000,
+          "title": "Text",
+          "type": "string"
+        },
+        "repeat": {
+          "description": "Number of exact repetitions of text; this adds no separator",
+          "maximum": 2000000,
+          "minimum": 0,
+          "title": "Repeat",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "text",
+        "repeat"
+      ],
+      "title": "RepeatedInputPart",
+      "type": "object"
+    },
+    "SemanticProbe": {
+      "additionalProperties": false,
+      "properties": {
+        "input_parts": {
+          "items": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/RepeatedInputPart"
+              },
+              {
+                "$ref": "#/$defs/SequenceInputPart"
+              }
+            ]
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Input Parts",
+          "type": "array"
+        },
+        "rule": {
+          "maxLength": 600,
+          "title": "Rule",
+          "type": "string"
+        },
+        "expected_valid": {
+          "title": "Expected Valid",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "input_parts",
+        "rule",
+        "expected_valid"
+      ],
+      "title": "SemanticProbe",
+      "type": "object"
+    },
+    "SequenceInputPart": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "maximum": 1000000000000000000,
+          "minimum": -1000000000000000000,
+          "title": "Start",
+          "type": "integer"
+        },
+        "step": {
+          "maximum": 1000000000000000000,
+          "minimum": -1000000000000000000,
+          "title": "Step",
+          "type": "integer"
+        },
+        "count": {
+          "maximum": 200000,
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "separator": {
+          "description": "Text inserted only between consecutive generated integers",
+          "maxLength": 16,
+          "title": "Separator",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "step",
+        "count",
+        "separator"
+      ],
+      "title": "SequenceInputPart",
+      "type": "object"
+    },
+    "SolutionCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "maxLength": 500,
+          "title": "Language",
+          "type": "string"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "maxLength": 120000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Code"
+        },
+        "source_code": {
+          "anyOf": [
+            {
+              "maxLength": 120000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Code"
+        },
+        "code_edits": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/SourceEdit"
+              },
+              "maxItems": 4,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Code Edits"
+        },
+        "strategy_id": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Strategy Id",
+          "type": "string"
+        },
+        "approach": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Approach",
+          "type": "string"
+        },
+        "time_complexity": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Time Complexity",
+          "type": "string"
+        },
+        "space_complexity": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Space Complexity",
+          "type": "string"
+        },
+        "bug_class": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Bug Class",
+          "type": "string"
+        },
+        "bug_origin": {
+          "anyOf": [
+            {
+              "enum": [
+                "intentional",
+                "accidental",
+                "near_correct"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bug Origin"
+        },
+        "failure_condition": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Failure Condition",
+          "type": "string"
+        },
+        "witness_input": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Witness Input"
+        },
+        "witness_input_parts": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/RepeatedInputPart"
+                  },
+                  {
+                    "$ref": "#/$defs/SequenceInputPart"
+                  }
+                ]
+              },
+              "maxItems": 64,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Witness Input Parts"
+        },
+        "parent_ac_id": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Parent Ac Id",
+          "type": "string"
+        },
+        "mutation_operator": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Mutation Operator",
+          "type": "string"
+        },
+        "target_behavior": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Target Behavior",
+          "type": "string"
+        },
+        "sample_preservation_reason": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Sample Preservation Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "language"
+      ],
+      "title": "SolutionCandidate",
+      "type": "object"
+    },
+    "SourceEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "old": {
+          "maxLength": 20000,
+          "title": "Old",
+          "type": "string"
+        },
+        "new": {
+          "maxLength": 20000,
+          "title": "New",
+          "type": "string"
+        }
+      },
+      "required": [
+        "old",
+        "new"
+      ],
+      "title": "SourceEdit",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "correct": {
+      "items": {
+        "$ref": "#/$defs/ReferenceSolutionCandidate"
+      },
+      "maxItems": 10,
+      "title": "Correct",
+      "type": "array"
+    },
+    "wrong": {
+      "items": {
+        "$ref": "#/$defs/SolutionCandidate"
+      },
+      "maxItems": 20,
+      "title": "Wrong",
+      "type": "array"
+    },
+    "validator_python": {
+      "default": "",
+      "maxLength": 80000,
+      "title": "Validator Python",
+      "type": "string"
+    },
+    "semantic_probes": {
+      "items": {
+        "$ref": "#/$defs/SemanticProbe"
+      },
+      "maxItems": 20,
+      "title": "Semantic Probes",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "maxLength": 4000,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "correct"
+  ],
+  "title": "SolutionsResponse",
+  "type": "object"
+}

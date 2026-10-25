@@ -50,11 +50,21 @@ def test_transport_shape_depends_on_task_not_label(label):
     class Response(io.BytesIO):
         def __enter__(self): return self
         def __exit__(self, *args): self.close()
-    envelope = {"message": {"content": '[{"input":"1\n","family":"boundary"}]'}}
+    case = {
+        "input_parts": ["1\n"],
+        "family": "boundary",
+        "coverage_tags": [],
+        "target_solution_ids": [],
+        "hypothesis_id": "",
+        "predicted_expected": "",
+        "predicted_candidate_output": "",
+        "reason_for_difference": "",
+    }
+    envelope = {"message": {"content": json.dumps([case])}}
     with patch("urllib.request.urlopen", return_value=Response(json.dumps(envelope).encode())):
         result = OllamaClient("http://typed-test", "model").ask(
             LLMRequest(TaskType.GENERATE_CASES, "p", label=label))
-    assert result["cases"][0]["input"] == "1\n"
+    assert result["cases"][0]["input_parts"] == ["1\n"]
 
 
 def checkpoint():

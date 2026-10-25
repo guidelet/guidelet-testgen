@@ -12,7 +12,45 @@ tmp/*
 !tmp/.gitkeep
 data/cache_hf/
 .codenet-descriptions.parquet
+finetune/data/processed/
+finetune/artifacts/
+finetune/kaggle_upload/
+finetune/dist/
 
 # Rendered thesis drafts and transient logs
 reports/**/.thesis-render*/
 *.log
+
+# TestProduct web build and dependency artifacts
+apps/web/node_modules/
+apps/web/.next/
+apps/web/.vinext/
+apps/web/dist/
+apps/web/.npm-cache/
+apps/web/tsconfig.tsbuildinfo
+.tmp-testproduct-*/
+
+# Local cleanup archives and transient files
+.workspace-archive/
+*.tmp
+
+# Managed worktrees and generated judge/demo workspaces
+.worktrees/
+DEMO1_/
+
+# Local model weights are distributed separately (too large for Git)
+models/**/*.gguf
+
+# Product runtime state and dependencies
+apps/platform/node_modules/
+apps/platform/data/
+apps/platform/work/
+apps/platform/*.log
+
+# Local environment overrides; examples remain tracked
+.env
+.env.local
+apps/*/.env
+apps/*/.env.local
+!.env.example
+!apps/*/.env.example

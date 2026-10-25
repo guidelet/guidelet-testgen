@@ -28,17 +28,23 @@ def add_bytes(archive: tarfile.TarFile, name: str, body: bytes) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, required=True)
-    parser.add_argument("--problem", required=True)
+    selection = parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--problem")
+    selection.add_argument("--problems", nargs="+")
     parser.add_argument("--limit", type=int, default=100)
     parser.add_argument("--runtime-config", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if not (
-        args.problem.startswith("p")
-        and len(args.problem) == 6
-        and args.problem[1:].isdigit()
+    problems = [args.problem] if args.problem else list(args.problems)
+    if any(
+        not problem.startswith("p")
+        or len(problem) != 6
+        or not problem[1:].isdigit()
+        for problem in problems
     ):
         raise ValueError("Invalid problem id")
+    if len(set(problems)) != len(problems):
+        raise ValueError("Duplicate problem id")
     if not 1 <= args.limit <= 100:
         raise ValueError("limit must be 1..100")
 
@@ -56,19 +62,29 @@ def main() -> None:
         str(args.root / "submissions"), format="parquet"
     )
     rows = submissions.to_table(
-        filter=(ds.field("problem_id") == args.problem)
+        filter=ds.field("problem_id").isin(problems)
         & ds.field("status").isin(["Accepted", "Wrong Answer"])
         & ds.field("language").isin(sorted(extensions))
     ).to_pylist()
-    selected = []
-    for label in ("Accepted", "Wrong Answer"):
-        candidates = sorted(
-            (row for row in rows if row["status"] == label),
-            key=lambda row: rank(args.problem, row),
-        )
-        selected.extend(candidates[: args.limit])
+    selected_by_problem = {}
+    for problem in problems:
+        selected = []
+        for label in ("Accepted", "Wrong Answer"):
+            candidates = sorted(
+                (
+                    row for row in rows
+                    if row["problem_id"] == problem and row["status"] == label
+                ),
+                key=lambda row: rank(problem, row),
+            )
+            selected.extend(candidates[: args.limit])
+        selected_by_problem[problem] = selected
 
-    ids = {row["submission_id"] for row in selected}
+    ids = {
+        row["submission_id"]
+        for selected in selected_by_problem.values()
+        for row in selected
+    }
     code = ds.dataset(str(args.root / "code"), format="parquet")
     code_rows = code.to_table(
         filter=ds.field("submission_id").isin(sorted(ids))
@@ -77,65 +93,68 @@ def main() -> None:
     if len(by_id) < len(ids):
         raise RuntimeError(f"Missing {len(ids) - len(by_id)} source rows")
 
-    descriptions = pq.read_table(
-        args.root / "descriptions.parquet",
-        filters=[("problem_id", "==", args.problem)],
-    ).to_pylist()
-    if len(descriptions) != 1:
-        raise RuntimeError("Problem statement missing or duplicated")
-
-    manifest = []
+    summaries = []
     with tarfile.open(args.output, "w:gz") as archive:
-        add_bytes(
-            archive,
-            "statement.html",
-            descriptions[0]["html"].encode("utf-8"),
-        )
-        for row in selected:
-            submission_id = row["submission_id"]
-            raw = by_id[submission_id].get("code_raw")
-            raw = (
-                bytes(raw)
-                if raw is not None
-                else (by_id[submission_id].get("code") or "").encode("utf-8")
+        for problem in problems:
+            prefix = "" if len(problems) == 1 else f"{problem}/"
+            descriptions = pq.read_table(
+                args.root / "descriptions.parquet",
+                filters=[("problem_id", "==", problem)],
+            ).to_pylist()
+            if len(descriptions) != 1:
+                raise RuntimeError(
+                    f"Problem statement missing or duplicated: {problem}"
+                )
+            add_bytes(
+                archive,
+                prefix + "statement.html",
+                descriptions[0]["html"].encode("utf-8"),
             )
-            label = "AC" if row["status"] == "Accepted" else "WA"
-            name = (
-                f"sources/{label}/{row['language']}/"
-                f"{submission_id}{extensions[row['language']]}"
+            manifest = []
+            for row in selected_by_problem[problem]:
+                submission_id = row["submission_id"]
+                raw = by_id[submission_id].get("code_raw")
+                raw = (
+                    bytes(raw)
+                    if raw is not None
+                    else (by_id[submission_id].get("code") or "").encode("utf-8")
+                )
+                label = "AC" if row["status"] == "Accepted" else "WA"
+                relative_name = (
+                    f"sources/{label}/{row['language']}/"
+                    f"{submission_id}{extensions[row['language']]}"
+                )
+                add_bytes(archive, prefix + relative_name, raw)
+                manifest.append(
+                    {
+                        "id": submission_id,
+                        "problem_id": problem,
+                        "label": row["status"],
+                        "language": row["language"],
+                        "dialect": row.get("original_language") or "",
+                        "source": relative_name,
+                        "sha256": hashlib.sha256(raw).hexdigest(),
+                    }
+                )
+            add_bytes(
+                archive,
+                prefix + "manifest.json",
+                json.dumps(manifest, indent=2).encode("utf-8"),
             )
-            add_bytes(archive, name, raw)
-            manifest.append(
+            summaries.append(
                 {
-                    "id": submission_id,
-                    "problem_id": args.problem,
-                    "label": row["status"],
-                    "language": row["language"],
-                    "dialect": row.get("original_language") or "",
-                    "source": name,
-                    "sha256": hashlib.sha256(raw).hexdigest(),
+                    "problem": problem,
+                    "count": len(manifest),
+                    "Accepted": sum(
+                        row["label"] == "Accepted" for row in manifest
+                    ),
+                    "Wrong Answer": sum(
+                        row["label"] == "Wrong Answer" for row in manifest
+                    ),
                 }
             )
-        add_bytes(
-            archive,
-            "manifest.json",
-            json.dumps(manifest, indent=2).encode("utf-8"),
-        )
 
-    print(
-        json.dumps(
-            {
-                "problem": args.problem,
-                "count": len(manifest),
-                "Accepted": sum(
-                    row["label"] == "Accepted" for row in manifest
-                ),
-                "Wrong Answer": sum(
-                    row["label"] == "Wrong Answer" for row in manifest
-                ),
-            }
-        )
-    )
+    print(json.dumps(summaries[0] if len(summaries) == 1 else summaries))
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ from testgen.domain import Case, CaseGenerator, Judge, OracleSource, Result, Sol
 from testgen.pipeline import Pipeline, dynamic_case_bounds, metrics, samples, merge_certified_coverage
 from testgen.progress import ConsoleProgress
 from testgen.llm_contract import LLMTransportError
+from testgen.generation.solutions import GenerationIncompleteError
 from testgen.runtime import RuntimeCatalog
 
 
@@ -411,6 +412,21 @@ class PipelineTests(unittest.TestCase):
             [("1\n2 4\n0 0 5\n1 2 3\n", "6\n")],
         )
 
+    def test_sample_parser_accepts_bulleted_bold_labels_from_statement_ai(self):
+        statement = (
+            "### Ví dụ\n"
+            "**Ví dụ 1**\n"
+            "- **Đầu vào:**\n  ```\n  5\n  1 3 5 2 4\n  ```\n"
+            "- **Đầu ra:**\n  ```\n  5\n  ```\n"
+            "**Ví dụ 2**\n"
+            "- **Đầu vào:**\n  ```\n  4\n  -10 -2 -5 -20\n  ```\n"
+            "- **Đầu ra:**\n  ```\n  -2\n  ```\n"
+        )
+        self.assertEqual(samples(statement), [
+            ("5\n1 3 5 2 4\n", "5\n"),
+            ("4\n-10 -2 -5 -20\n", "-2\n"),
+        ])
+
     def test_pipeline_rejects_unparsed_sample_section(self):
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
             with self.assertRaisesRegex(RuntimeError, "no complete input/output pair"):
@@ -473,6 +489,36 @@ class PipelineTests(unittest.TestCase):
             self.assertIn("oracle_metrics", report)
             self.assertTrue((output / "test-suite.lock.json").is_file())
             self.assertTrue((output / "tests" / "p00004_official_001.in").is_file())
+
+    def test_incomplete_generation_is_degraded_but_unrelated_value_error_is_not(self):
+        class IncompleteSolutions(SolutionGenerator):
+            def generate(self, statement, output):
+                raise GenerationIncompleteError("correct=1/3, validator=True")
+
+        class InvalidConfigurationSolutions(SolutionGenerator):
+            def generate(self, statement, output):
+                raise ValueError("invalid generator configuration")
+
+        statement = (
+            "## Sample Input\n\n```text\n1 2\n```\n\n"
+            "## Output for the Sample Input\n\n```text\n1\n```\n"
+        )
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+            report = Pipeline(
+                IncompleteSolutions(), FakeCases(), FakeJudge(),
+                checker_from_profile({"kind": "TOKEN"}),
+            ).run("p00004", statement, Path(temp) / "incomplete", iterations=1)
+            self.assertEqual(report["quality_status"], "degraded")
+            self.assertEqual(
+                report["degradation_reasons"][0]["error_type"],
+                "GenerationIncompleteError",
+            )
+
+            with self.assertRaisesRegex(ValueError, "invalid generator configuration"):
+                Pipeline(
+                    InvalidConfigurationSolutions(), FakeCases(), FakeJudge(),
+                    checker_from_profile({"kind": "TOKEN"}),
+                ).run("p00004", statement, Path(temp) / "invalid", iterations=1)
 
     def test_oracle_failure_keeps_degraded_testcases_and_report(self):
         class UnavailableSolutions(SolutionGenerator):

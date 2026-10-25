@@ -1,0 +1,155 @@
+{
+  "$defs": {
+    "BaselineCase": {
+      "additionalProperties": false,
+      "description": "Specification-only testcase; no candidate-derived metadata.",
+      "properties": {
+        "input_parts": {
+          "description": "The complete stdin as concatenated safe parts. Even short inputs use a one-element string array. Repeated text must use {text,repeat}; arithmetic integers must use {start,step,count,separator}.",
+          "items": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/RepeatedInputPart"
+              },
+              {
+                "$ref": "#/$defs/SequenceInputPart"
+              }
+            ]
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Input Parts",
+          "type": "array"
+        },
+        "family": {
+          "maxLength": 500,
+          "title": "Family",
+          "type": "string"
+        },
+        "coverage_tags": {
+          "items": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "maxItems": 80,
+          "title": "Coverage Tags",
+          "type": "array"
+        },
+        "rationale": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input_parts",
+        "family",
+        "coverage_tags"
+      ],
+      "title": "BaselineCase",
+      "type": "object"
+    },
+    "RepeatedInputPart": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "description": "Exact text block to concatenate; include required spaces/newlines",
+          "maxLength": 2000,
+          "title": "Text",
+          "type": "string"
+        },
+        "repeat": {
+          "description": "Number of exact repetitions of text; this adds no separator",
+          "maximum": 2000000,
+          "minimum": 0,
+          "title": "Repeat",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "text",
+        "repeat"
+      ],
+      "title": "RepeatedInputPart",
+      "type": "object"
+    },
+    "SequenceInputPart": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "maximum": 1000000000000000000,
+          "minimum": -1000000000000000000,
+          "title": "Start",
+          "type": "integer"
+        },
+        "step": {
+          "maximum": 1000000000000000000,
+          "minimum": -1000000000000000000,
+          "title": "Step",
+          "type": "integer"
+        },
+        "count": {
+          "maximum": 200000,
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "separator": {
+          "description": "Text inserted only between consecutive generated integers",
+          "maxLength": 16,
+          "title": "Separator",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "step",
+        "count",
+        "separator"
+      ],
+      "title": "SequenceInputPart",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "rationale": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Rationale",
+      "type": "string"
+    },
+    "requested_count": {
+      "anyOf": [
+        {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Requested Count"
+    },
+    "cases": {
+      "items": {
+        "$ref": "#/$defs/BaselineCase"
+      },
+      "maxItems": 10,
+      "title": "Cases",
+      "type": "array"
+    }
+  },
+  "required": [
+    "cases"
+  ],
+  "title": "BaselineCasesResponse",
+  "type": "object"
+}

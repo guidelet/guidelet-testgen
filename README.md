@@ -1,5 +1,155 @@
 # Final Testcase Generator
 
+## TestProduct v1.0 — chạy toàn bộ sản phẩm local
+
+Repository này chứa đủ ba phần của sản phẩm:
+
+- `testgen/` và `scripts/serve_api.py`: pipeline sinh/chứng nhận testcase (`:8000`);
+- `apps/platform/`: account, problem, submission và judge worker KtoxzJudge (`:8080`);
+- `apps/web/`: giao diện KtoxzJudge cùng AI Testcase Harness tại `/chat` (`:3000`).
+
+Yêu cầu: Python 3.12, Node.js 22.13+, Docker Linux engine và Ollama. Chuẩn bị
+môi trường sau khi clone:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+cd apps\platform
+npm ci
+cd ..\web
+npm ci
+cd ..\..
+```
+
+Trên Windows, chạy toàn bộ stack bằng một lệnh:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/start_product_windows.ps1
+```
+
+Nếu các cổng mặc định đang được dùng, có thể chọn cổng khác mà không sửa code:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/start_product_windows.ps1 `
+  -WebPort 3100 -ApiPort 8100 -PlatformPort 8180 -LlmPort 8182
+```
+
+Dừng đúng các process do script trên tạo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/stop_product_windows.ps1
+```
+
+Các log runtime và PID nằm trong `tmp/product-dev/` và không được commit. Lần
+chạy đầu KtoxzJudge tạo tài khoản local `admin`; nếu chưa đặt biến môi trường,
+mật khẩu tạm là `admin12345`. Không dùng mật khẩu mặc định khi mở service ra
+ngoài localhost.
+
+Kiểm tra trước khi gửi pull request:
+
+```powershell
+$testTemp = (New-Item -ItemType Directory -Force .test-tmp).FullName
+$env:TEMP = $testTemp
+$env:TMP = $testTemp
+.\.venv\Scripts\python.exe -m pytest -q --basetemp .test-tmp\pytest
+cd apps\platform; npm test; cd ..\web; npm test; cd ..\..
+```
+
+Model GGUF, output pipeline, database SQLite, node_modules và workspace Docker
+đều là dữ liệu local. Chúng đã được ignore và không được thêm bằng `git add -f`.
+
+## Docker: cài máy mới và mở API không cần API key
+
+Máy mới chỉ cần **Git** và **Docker Desktop/Engine có Compose**. Bộ Compose sẽ
+tự build repo, chạy Ollama, tải model local `qwen2.5-coder:7b`, dựng Docker
+sandbox để chấm code và mở API. Không cần cài Python/Ollama trên host và không
+cần API key.
+
+Windows PowerShell (pipeline/API độc lập trên nhánh ổn định):
+
+```powershell
+irm https://raw.githubusercontent.com/ktoxz/CPTestcaseGenerator/Standard/scripts/install-docker.ps1 | iex
+```
+
+Linux/macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ktoxz/CPTestcaseGenerator/Standard/scripts/install-docker.sh | sh
+```
+
+Lần đầu sẽ lâu vì Docker tải image và Ollama tải model. Khi hoàn tất:
+
+- Endpoint sinh testcase: `POST http://localhost:8000/v1/jobs`
+- Theo dõi job: `GET http://localhost:8000/v1/jobs/{job_id}`
+- Lấy testcase: `GET http://localhost:8000/v1/jobs/{job_id}/testcases`
+- Swagger UI: `http://localhost:8000/docs`
+- Health check: `GET http://localhost:8000/healthz`
+
+Ví dụ gửi đề (request trả HTTP `202` cùng `job_id`):
+
+```bash
+curl -X POST http://localhost:8000/v1/jobs \
+  -H "Content-Type: application/json" \
+  -d '{
+    "problem_id": "sum-001",
+    "statement": "# Sum\n\n## Input\nTwo integers a and b.\n\n## Output\nPrint a+b.\n\n## Sample Input\n```text\n1 2\n```\n\n## Sample Output\n```text\n3\n```",
+    "options": {"model": "ollama", "judge": "local", "oracle": false}
+  }'
+```
+
+Nếu repo đã được clone, chạy trực tiếp `docker compose up -d --build --wait`.
+Đổi model/port bằng cách copy `.env.example` thành `.env` rồi sửa giá trị.
+Máy NVIDIA đã cài NVIDIA Container Toolkit có thể chạy:
+
+```bash
+docker compose -f compose.yaml -f compose.gpu.yaml up -d --build --wait
+```
+
+Xem tiến độ tải model và log API bằng `docker compose logs -f model-init api`.
+Dừng service bằng `docker compose down`; các volume vẫn giữ model và kết quả.
+Chỉ dùng `docker compose down -v` khi thực sự muốn xóa toàn bộ model, job và
+cache image sandbox đã tải/build.
+
+## HTTP API
+
+API nhận trực tiếp toàn bộ đề Markdown, lưu snapshot riêng cho mỗi job và chạy
+pipeline bất đồng bộ. Cài dependency và khởi động:
+
+```powershell
+python -m pip install -r requirements.txt
+python scripts/serve_api.py --host 127.0.0.1 --port 8000
+```
+
+Swagger UI: `http://127.0.0.1:8000/docs`. Chế độ Docker ở trên mặc định không
+đặt `TESTGEN_API_KEY`, nên không cần gửi key. Khi chạy thủ công, có thể chủ động
+đặt biến này để bắt buộc header `X-API-Key`. `TESTGEN_API_WORKERS` đổi số job
+nặng chạy đồng thời (mặc định `1`).
+
+Tạo một job bằng cách POST cả đề:
+
+```bash
+curl -X POST http://127.0.0.1:8000/v1/jobs \
+  -H "Content-Type: application/json" \
+  -d '{
+    "problem_id": "sum-001",
+    "statement": "# Sum\n\n## Input\nTwo integers a and b.\n\n## Output\nPrint a+b.\n\n## Sample Input\n```text\n1 2\n```\n\n## Sample Output\n```text\n3\n```",
+    "options": {"model": "ollama", "judge": "local", "oracle": false}
+  }'
+```
+
+Request trả `202` và `job_id`. Dùng các endpoint sau để theo dõi:
+
+- `GET /v1/jobs/{job_id}`: trạng thái và tiến độ.
+- `GET /v1/jobs/{job_id}/logs?tail=200`: log pipeline.
+- `GET /v1/jobs/{job_id}/testcases`: chỉ lấy danh sách input/expected output.
+- `GET /v1/jobs/{job_id}/result`: report JSON khi kết thúc.
+- `GET /v1/jobs/{job_id}/artifacts`: tải ZIP testcase và toàn bộ bằng chứng.
+- `DELETE /v1/jobs/{job_id}`: hủy job.
+- `POST /v1/batches`: body gồm `problems: [{problem_id, statement}, ...]`.
+
+Job và statement đầu vào được lưu tại `output/api/jobs/<job_id>/`; API không
+ghi đè `data/problems`.
+
 Một lệnh Python xử lý **một bài**: backend LLM được chọn sinh code AC/WA ứng viên và input, hai reference độc lập kiểm tra expected output, Docker chấm các ứng viên; thêm `--oracle` để trích tối đa 100 CodeNet Accepted + 100 Wrong Answer từ VPS rồi chấm bằng cùng bộ test. Mỗi vòng ghi báo cáo riêng vào `output/` (tối đa 3 vòng). CodeNet/LLM labels là nhãn ban đầu, không mặc nhiên là chân lý.
 
 ## Cài nhanh
@@ -126,11 +276,13 @@ Không truyền `--model` thì mọi tác vụ dùng `gemma4:31b-cloud` và khô
 
 Dùng `--model claude` để chỉ gọi Claude Code CLI bằng phiên đăng nhập hiện có, hoặc `--model chatgpt` để chỉ gọi Codex CLI qua phiên ChatGPT hiện có; hai chế độ chọn trực tiếp này không chạy chuỗi fallback Ollama. Claude được ghim mặc định ở `fable` với `--claude-effort low`, tránh để CLI tự chọn model suy luận lâu. `--claude-model sonnet` đổi sang model mạnh hơn khi ưu tiên chất lượng hơn thời gian; `--claude-effort low|medium|high|xhigh|max` điều chỉnh thời gian suy luận. Ngoài ra có thể chọn `--ac`, `--wa`, `--cases-per-round`, `--min-iterations`, `--min-total-cases`, `--top-up-rounds`, `--input-repair-attempts`, `--mutant-replacement-rounds`, `--ollama-url`, `--statement` và `--output`. `--judge local|remote|auto` chọn nơi chấm; `--judge-host` ghi đè SSH host fallback KHOI. Hai đề mẫu tải từ VPS nằm ở `data/problems/p00004` và `data/problems/p00005`. Nếu đề khác, đặt `data/problems/pNNNNN/statement.md` và (khuyến nghị) `checker.json` trước khi chạy.
 
-Dùng `--model llama-server` để gọi API OpenAI-compatible tại `--llama-server-url` (mặc định `http://localhost:8080`) với model `--llama-server-model`. Chế độ này gọi trực tiếp một backend, không chạy chuỗi fallback Ollama/Claude. Mỗi request có timeout riêng theo `--llm-timeout`; output batch được phép tới `--llama-server-max-tokens` (mặc định 8192).
+Dùng `--model llama-server` để gọi API OpenAI-compatible tại `--llama-server-url` (mặc định `http://localhost:8080`) với model `--llama-server-model`. Chế độ này gọi trực tiếp một backend, không chạy chuỗi fallback Ollama/Claude. Nếu endpoint yêu cầu Bearer token, đặt biến môi trường `LLAMA_SERVER_API_KEY`; không ghi token vào config hoặc command line. Mỗi request có timeout riêng theo `--llm-timeout`; output batch được phép tới `--llama-server-max-tokens` (mặc định 8192).
 
 Terminal hiển thị tiến độ theo giai đoạn, số code/test đã xử lý, verdict từng code và TPR/TNR sau mỗi vòng. Mỗi response nguyên văn của backend LLM cũng được in giữa marker `LLM OUTPUT BEGIN/END`, kèm tên tác vụ, model, lần thử JSON và số ký tự; response lỗi cú pháp trước khi retry cũng được in đầy đủ. Các bước lâu như inference, tải CodeNet và build image in nhịp trạng thái mỗi 15 giây. Mỗi công đoạn nhỏ còn có dòng `LATENCY` theo mili giây: từng request/parse/log output LLM, từng compile, batch chạy Docker, reference consensus, mutant certification, pool judge và từng bước SSH/export CodeNet. Toàn bộ tiến độ và output LLM ghi ra stderr, JSON tóm tắt cuối cùng vẫn ở stdout; không cần thêm cờ CLI.
 
-Với Ollama, response gốc của từng attempt còn được lưu trong `llm-raw/`. Trước khi gọi model sửa lại, parser tự xử lý Markdown fence, phần giải thích thừa trước/sau JSON, control character chưa escape, trailing comma và root array ở các tác vụ có thể suy ra key. Kết quả sau đó phải có đủ key và đúng kiểu tối thiểu theo từng tác vụ; JSON đúng cú pháp nhưng sai cấu trúc cũng bị từ chối. Chỉ lỗi không thể sửa cục bộ mới tiêu tốn thêm một request repair với temperature 0; tổng cộng tối đa hai attempt JSON trên mỗi Ollama backend.
+Với Ollama, response gốc của từng attempt còn được lưu trong `llm-raw/`. Mọi tác vụ có cấu trúc đều có contract Pydantic riêng trong `testgen/structured_output.py` và file JSON Schema tương ứng trong `schemas/llm/`. Ollama native dùng schema ở `format`; endpoint OpenAI-compatible/llama.cpp dùng `response_format=json_schema` với `strict=true`. Response vẫn phải qua Pydantic sau khi decode, nên provider hỗ trợ schema chưa đầy đủ cũng không thể đưa dữ liệu sai cấu trúc vào pipeline. Sinh lại các file đã commit bằng `python scripts/export_llm_schemas.py`; test sẽ báo lỗi nếu file và model runtime lệch nhau.
+
+Trước khi gọi model sửa lại, parser vẫn có thể xử lý Markdown fence, phần giải thích thừa trước/sau JSON, control character chưa escape, trailing comma và root array cho backend không hỗ trợ constrained decoding. Chỉ lỗi không thể sửa cục bộ mới tiêu tốn thêm một request repair với temperature 0; tổng cộng tối đa hai attempt JSON trên mỗi backend.
 
 Lỗi `INFRA` ở bước kết nối KHOI hoặc lúc compile/chạy sẽ được thử lại tối đa 3 lần (chờ 2 giây, rồi 4 giây; chỉnh trong `config/judge.json`). Nếu vẫn `INFRA`, run dừng và giữ output đã có để kiểm tra, **không tính TPR/TNR trên kết quả chấm thiếu**. Verdict của code như `CE`, `WA`, `RE`, `TLE` không retry. Lỗi build image trong bước chuẩn bị được báo riêng, không coi là verdict của submission.
 
@@ -155,7 +307,7 @@ python scripts/fetch_oracle.py --problem p00004 --limit 100
 wsl -d Ubuntu -u root -- python3 /mnt/d/KLTN/Final_TestcaseGenerator/main.py --problem p00004 --oracle --oracle-limit 100 --oracle-cache /mnt/d/KLTN/Final_TestcaseGenerator/data/problems/p00004/oracle --ollama-url http://<gateway>:11435
 ```
 
-Lệnh `fetch_oracle.py` tải source qua SSH từ VPS, có thể chạy lại cho p00005. Để chấm thuần Windows, bật Docker Desktop Linux engine và dùng trực tiếp `python main.py --problem ... --oracle`.
+Lệnh `fetch_oracle.py` tải source qua SSH từ VPS, có thể chạy lại cho p00005. Với batch nhiều bài, chạy trước `python scripts/prefetch_oracles.py --problems p00004 p00005 --limit 20`. Script dùng một workspace SSH và một archive chung cho cả batch, kiểm tra hash/nhãn/số lượng rồi lưu vào `data/problems/<id>/oracle`. Các lần chạy `main.py --oracle` sau đó tự dùng manifest local và không SSH tới máy chứa CodeNet. Để chấm thuần Windows, bật Docker Desktop Linux engine và dùng trực tiếp `python main.py --problem ... --oracle`.
 
 Chạy kiểm thử không cần LLM/Docker:
 
@@ -181,7 +333,7 @@ Mỗi run ở `output/<problem>/<timestamp>/` chứa `test-model.json`, `generat
 
 CodeNet oracle là tập đánh giá ngoài: chỉ được tải/chấm sau khi mọi vòng LLM hoàn tất và hash của bộ test đã ghi vào `test-suite.lock.json`. Kết quả hay source oracle không đi vào prompt sinh test, feedback hoặc cơ chế sửa input. Pipeline kiểm tra lại hash trước và sau khi chấm oracle; đây là ranh giới bắt buộc để tránh rò rỉ giữa hai nhánh thực nghiệm.
 
-`tpr_label_based` và `tnr_label_based` là tỷ lệ **theo nhãn hiện có**, không phải metric đã xác minh hoàn toàn. `CE` và `INFRA` tách riêng, không được tính là WA bị phát hiện. Các ca tham chiếu bất đồng hoặc validator từ chối được cách ly trong `quarantined`. Đọc [Specs.md](Specs.md) trước khi dùng tỷ lệ này để kết luận chất lượng testcase.
+`tpr_label_based` và `tnr_label_based` là tỷ lệ **theo nhãn hiện có**, không phải metric đã xác minh hoàn toàn. `CE` và `INFRA` tách riêng, không được tính là WA bị phát hiện. Các ca tham chiếu bất đồng hoặc validator từ chối được cách ly trong `quarantined`. Đọc [Specs.md](docs/reference/Specs.md) trước khi dùng tỷ lệ này để kết luận chất lượng testcase.
 
 ## Trạng thái kiểm thử bàn giao
 
@@ -217,3 +369,8 @@ cho mọi bài hoặc khi backend mạng/cloud lỗi. Chưa bao gồm đánh gi�
 Lần xác nhận bản cuối: `output/p03274/latency180-confirmed/report.json`,
 125.922 giây, 24 testcase, coverage 11/11, đạt đủ tiêu chí chất lượng.
 `verification.json` lưu kết quả kiểm tra độc lập 24/24 input và expected output.
+
+
+## Tài liệu dự án
+
+Xem [danh mục tài liệu](docs/README.md) để tìm thiết kế, kế hoạch và báo cáo kỹ thuật.

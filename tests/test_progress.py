@@ -5,6 +5,7 @@ import time
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
+from unittest.mock import patch
 
 from testgen.progress import ConsoleProgress
 
@@ -46,6 +47,31 @@ class ProgressLatencyTests(unittest.TestCase):
         summary = progress.latency_summary()["components"]
         self.assertEqual(summary["test.ok"]["count"], 1)
         self.assertEqual(summary["test.bad"]["count"], 1)
+
+    def test_waiting_emits_typed_machine_readable_events(self):
+        with tempfile.TemporaryDirectory(
+            dir=Path(__file__).resolve().parents[1]
+        ) as directory:
+            path = Path(directory) / "progress.jsonl"
+            with patch.dict("os.environ", {"TESTGEN_PROGRESS_EVENTS": str(path)}):
+                progress = ConsoleProgress(interval_seconds=60)
+                with redirect_stderr(io.StringIO()):
+                    with progress.waiting(
+                        "Build test model", component="generation.test_model"
+                    ):
+                        pass
+            events = [
+                json.loads(line)
+                for line in path.read_text(encoding="utf-8").splitlines()
+            ]
+            self.assertEqual(
+                [event["type"] for event in events],
+                ["stage_started", "stage_completed"],
+            )
+            self.assertEqual(
+                {event["stage"] for event in events},
+                {"generation.test_model"},
+            )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,17 @@
+.git
+.venv
+__pycache__
+.pytest_cache
+.test-tmp
+output
+tmp
+DEMO1_
+reports
+*.log
+*.pyc
+data/raw
+data/problems/*/oracle
+finetune/data
+finetune/artifacts
+finetune/kaggle_upload
+finetune/dist

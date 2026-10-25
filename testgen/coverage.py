@@ -107,6 +107,7 @@ class SandboxSpecModel(BaseModel):
 class TestModelResponse(BaseModel):
     """Strict LLM response contract for specification-only test modelling."""
 
+    __test__ = False
     model_config = ConfigDict(extra="forbid")
 
     checker: CheckerSpecModel = Field(default_factory=CheckerSpecModel)

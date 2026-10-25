@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "checker_python": {
+      "maxLength": 80000,
+      "title": "Checker Python",
+      "type": "string"
+    },
+    "requires_expected_output": {
+      "title": "Requires Expected Output",
+      "type": "boolean"
+    },
+    "reasoning": {
+      "maxLength": 4000,
+      "title": "Reasoning",
+      "type": "string"
+    }
+  },
+  "required": [
+    "checker_python",
+    "requires_expected_output",
+    "reasoning"
+  ],
+  "title": "CheckerResponse",
+  "type": "object"
+}
