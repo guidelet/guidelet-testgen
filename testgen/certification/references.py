@@ -11,6 +11,16 @@ class ReferenceCertification:
     def __init__(self, execution, checker):
         self.execution, self.checker = execution, checker
 
+    def _usable(self, run: Result) -> bool:
+        """A reference answer must contain judgeable output when one is needed."""
+        return (
+            run.verdict == "PASS"
+            and (
+                not self.checker.requires_expected_output
+                or bool(run.actual.strip())
+            )
+        )
+
     def certify(self, solution, compile_result, official_samples):
         sample_results = (self._sample_results(
             solution, official_samples, f"reference-certification-{solution.id}"
@@ -43,10 +53,13 @@ class ReferenceCertification:
             runs.append(run)
             if (
                 len(runs) == 2
-                and runs[0].verdict == "PASS"
-                and run.verdict == "PASS"
+                and self._usable(runs[0])
+                and self._usable(run)
                 and self.checker.accepts_case(
-                    run.actual, runs[0].actual, input_text
+                    run.actual,
+                    (runs[0].actual
+                     if self.checker.requires_expected_output else None),
+                    input_text,
                 )
             ):
                 consensus = run
@@ -54,11 +67,14 @@ class ReferenceCertification:
         if consensus is None:
             consensus = next((
                 run for run in runs
-                if run.verdict == "PASS"
+                if self._usable(run)
                 and sum(
-                    other.verdict == "PASS"
+                    self._usable(other)
                     and self.checker.accepts_case(
-                        other.actual, run.actual, input_text
+                        other.actual,
+                        (run.actual
+                         if self.checker.requires_expected_output else None),
+                        input_text,
                     )
                     for other in runs
                 ) >= 2
@@ -112,7 +128,9 @@ class ReferenceCertification:
                 solution, [(case_id, input_text)], purpose="reference.sample"
             )[0]
             accepted = run.verdict == "PASS" and self.checker.accepts_case(
-                run.actual, expected, input_text
+                run.actual,
+                expected if self.checker.requires_expected_output else None,
+                input_text,
             )
             rows.append({
                 "sample": index,

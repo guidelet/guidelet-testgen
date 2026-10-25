@@ -14,6 +14,8 @@ import time
 from pathlib import Path
 
 from pydantic import BaseModel
+
+from .structured_output import dump_validated_response
 from .llm_contract import LLMRequest, TaskType, SHAPES, LLMResponseError, LLMTransportError
 
 from .infrastructure.llm.ollama import _escape_json_string_controls
@@ -265,9 +267,7 @@ class ClaudeClient:
                 if not isinstance(result, dict):
                     raise ValueError("Claude JSON response must be an object")
                 if response_model is not None:
-                    result = response_model.model_validate(result).model_dump(
-                        mode="json"
-                    )
+                    result = dump_validated_response(response_model, result)
                 if self.progress:
                     self.progress.latency(
                         "claude.parse", time.monotonic() - parse_started,

@@ -1,0 +1,125 @@
+{
+  "$defs": {
+    "Strategy": {
+      "additionalProperties": false,
+      "properties": {
+        "strategy_id": {
+          "maxLength": 500,
+          "title": "Strategy Id",
+          "type": "string"
+        },
+        "explanation": {
+          "default": "",
+          "maxLength": 4000,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "complexity": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Complexity",
+          "type": "string"
+        },
+        "applicability": {
+          "default": "",
+          "maxLength": 4000,
+          "title": "Applicability",
+          "type": "string"
+        },
+        "pitfalls": {
+          "items": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Pitfalls",
+          "type": "array"
+        },
+        "bug_class": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Bug Class",
+          "type": "string"
+        },
+        "failure_condition": {
+          "default": "",
+          "maxLength": 4000,
+          "title": "Failure Condition",
+          "type": "string"
+        },
+        "witness_input": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Witness Input",
+          "type": "string"
+        }
+      },
+      "required": [
+        "strategy_id"
+      ],
+      "title": "Strategy",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "interpretation": {
+      "maxLength": 4000,
+      "title": "Interpretation",
+      "type": "string"
+    },
+    "constraints": {
+      "items": {
+        "maxLength": 4000,
+        "type": "string"
+      },
+      "maxItems": 80,
+      "title": "Constraints",
+      "type": "array"
+    },
+    "correct_strategies": {
+      "items": {
+        "$ref": "#/$defs/Strategy"
+      },
+      "maxItems": 20,
+      "title": "Correct Strategies",
+      "type": "array"
+    },
+    "wrong_strategies": {
+      "items": {
+        "$ref": "#/$defs/Strategy"
+      },
+      "maxItems": 30,
+      "title": "Wrong Strategies",
+      "type": "array"
+    },
+    "validator_requirements": {
+      "items": {
+        "maxLength": 4000,
+        "type": "string"
+      },
+      "maxItems": 80,
+      "title": "Validator Requirements",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "maxLength": 4000,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "interpretation",
+    "constraints",
+    "correct_strategies",
+    "wrong_strategies",
+    "validator_requirements",
+    "warnings"
+  ],
+  "title": "AnalysisResponse",
+  "type": "object"
+}

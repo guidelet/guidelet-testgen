@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "problem_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+      "title": "Problem Id",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "statement": {
+      "maxLength": 120000,
+      "minLength": 80,
+      "title": "Statement",
+      "type": "string"
+    },
+    "assistant_message": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Assistant Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "problem_id",
+    "title",
+    "statement",
+    "assistant_message"
+  ],
+  "title": "StatementDraftResponse",
+  "type": "object"
+}

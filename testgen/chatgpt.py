@@ -12,7 +12,14 @@ import time
 from pathlib import Path
 
 from pydantic import BaseModel
+
+from .structured_output import dump_validated_response
 from .llm_contract import LLMRequest, TaskType, SHAPES, LLMResponseError, LLMTransportError
+from .input_recipe import (
+    COMPACT_RETRY_INSTRUCTION,
+    COMPACT_WITNESS_RETRY_INSTRUCTION,
+    REPAIR_WITNESS_OUTPUT_CONTRACT,
+)
 
 from .infrastructure.llm.ollama import _parse_json_locally
 from .progress import ConsoleProgress
@@ -126,6 +133,16 @@ class ChatGPTClient:
             )
         current_prompt = prompt + schema_instruction
         expected_shape = SHAPES.get(task_type, {})
+        compact_case_task = task_type in {
+            TaskType.GENERATE_CASES,
+            TaskType.REPAIR_CASE,
+            TaskType.REPAIR_CASES,
+        }
+        compact_witness_task = task_type in {
+            TaskType.GENERATE_MUTANTS,
+            TaskType.GENERATE_WITNESSES,
+            TaskType.REPAIR_WITNESSES,
+        }
         last_error: Exception | None = None
         for attempt in range(1, self.json_attempts + 1):
             default_prompt_throttle.wait()
@@ -213,9 +230,7 @@ class ChatGPTClient:
                         + ", wrong_types=" + repr(wrong_types)
                     )
                 if response_model is not None:
-                    result = response_model.model_validate(result).model_dump(
-                        mode="json"
-                    )
+                    result = dump_validated_response(response_model, result)
                 if self.progress:
                     repair_mode = (
                         payload_repair_mode
@@ -240,10 +255,28 @@ class ChatGPTClient:
                     raise LLMResponseError(
                         f"ChatGPT returned invalid JSON after {attempt} attempts: {error}"
                     ) from error
-                current_prompt = (
-                    "Repair the response below. Return one complete JSON object "
-                    "matching the original requested structure, with no Markdown.\n"
-                    f"Parser error: {error}\n<invalid_json>\n{raw}\n</invalid_json>"
-                    + schema_instruction
-                )
+                if compact_case_task:
+                    current_prompt = (
+                        prompt + "\n" + COMPACT_RETRY_INSTRUCTION
+                        + f"\nParser validation error: {error}."
+                        + schema_instruction
+                    )
+                elif compact_witness_task:
+                    current_prompt = (
+                        prompt + "\n" + COMPACT_WITNESS_RETRY_INSTRUCTION
+                        + (
+                            REPAIR_WITNESS_OUTPUT_CONTRACT
+                            if task_type == TaskType.REPAIR_WITNESSES
+                            else ""
+                        )
+                        + f"\nParser validation error: {error}."
+                        + schema_instruction
+                    )
+                else:
+                    current_prompt = (
+                        "Repair the response below. Return one complete JSON object "
+                        "matching the original requested structure, with no Markdown.\n"
+                        f"Parser error: {error}\n<invalid_json>\n{raw}\n</invalid_json>"
+                        + schema_instruction
+                    )
         raise AssertionError(f"unreachable: {last_error}")

@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 
 from testgen.domain import Solution
 from testgen.generation.solutions import SolutionGenerationService
+from testgen.input_recipe import REPAIR_WITNESS_OUTPUT_CONTRACT
 from testgen.llm_contract import LLMTransportError
 
 
@@ -39,6 +40,144 @@ class RecoveryClient:
 
 
 class SolutionGenerationRecoveryTests(unittest.TestCase):
+    def test_repair_witness_prompt_contract_requires_short_candidate_reasoning(self):
+        self.assertIn("exactly solution_id and candidates", REPAIR_WITNESS_OUTPUT_CONTRACT)
+        self.assertIn("exactly one short sentence of at most 160", REPAIR_WITNESS_OUTPUT_CONTRACT)
+        self.assertIn("do not show analysis", REPAIR_WITNESS_OUTPUT_CONTRACT)
+        self.assertIn("Likely equivalent; fallback probe", REPAIR_WITNESS_OUTPUT_CONTRACT)
+        self.assertIn("replace any reasoning longer than 160", REPAIR_WITNESS_OUTPUT_CONTRACT)
+        self.assertIn("never use reason", REPAIR_WITNESS_OUTPUT_CONTRACT)
+        self.assertIn("directly on the witness item", REPAIR_WITNESS_OUTPUT_CONTRACT)
+
+    def test_retry_prioritizes_strict_json_contract_and_previous_feedback(self):
+        class Client:
+            def __init__(self):
+                self.solution_prompts = []
+
+            def ask_json(self, prompt, label="LLM"):
+                if "validator" in label:
+                    return {
+                        "validator_python": "raise SystemExit(0)",
+                        "semantic_probes": [],
+                        "warnings": [],
+                    }
+                self.solution_prompts.append(prompt)
+                if len(self.solution_prompts) == 1:
+                    return {"correct": [{
+                        "language": "Python",
+                        "strategy_id": "metadata-only",
+                    }]}
+                return {"correct": [{
+                    "language": "Python",
+                    "code": "print(1)\n",
+                    "strategy_id": "complete",
+                }]}
+
+        client = Client()
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+            generated = Path(temp)
+            solutions = SolutionGenerationService(
+                client, ac_count=1, wa_count=0, max_rounds=2,
+                retry_delay_seconds=0,
+            ).generate_with_model("statement", {"warnings": []}, generated)
+
+        self.assertEqual(len(solutions), 1)
+        retry_prompt = client.solution_prompts[1]
+        self.assertTrue(retry_prompt.startswith("OUTPUT CONTRACT (mandatory):"))
+        self.assertIn("Output exactly one JSON object and nothing else", retry_prompt)
+        self.assertIn("Do not use Markdown fences", retry_prompt)
+        self.assertIn("missing/non-string/empty fields: code", retry_prompt)
+        self.assertLess(
+            retry_prompt.index("<generation_feedback>"),
+            retry_prompt.index("<analysis>"),
+        )
+
+    def test_validator_replacement_uses_audit_and_persists_probes(self):
+        class Client:
+            def __init__(self):
+                self.prompt = ""
+
+            def ask_json(self, prompt, label="LLM"):
+                self.prompt = prompt
+                return {
+                    "validator_python": "import sys\nsys.exit(0)\n",
+                    "semantic_probes": [
+                        {
+                            "input": "1\n",
+                            "rule": "valid sanity input",
+                            "expected_valid": True,
+                        },
+                        {
+                            "input": "0\n",
+                            "rule": "value must be positive",
+                            "expected_valid": False,
+                        },
+                    ],
+                    "warnings": [],
+                }
+
+        client = Client()
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+            output = Path(temp)
+            output.joinpath("generation.json").write_text(
+                json.dumps({"correct": []}), encoding="utf-8"
+            )
+            replacement = SolutionGenerationService(
+                client, ac_count=1, wa_count=0, retry_delay_seconds=0,
+            ).regenerate_validator(
+                "statement",
+                {"constraints": ["x > 0"], "relations": []},
+                output,
+                {
+                    "validator_python": "raise SystemExit(1)",
+                    "audit": [{
+                        "rule": "valid sanity input",
+                        "expected_valid": True,
+                        "verdict": "RE",
+                        "matched_expectation": False,
+                    }],
+                },
+                1,
+            )
+
+            self.assertIsNotNone(replacement)
+            self.assertIn("<failed_audit>", client.prompt)
+            self.assertIn("raise SystemExit(1)", client.prompt)
+            saved = json.loads(output.joinpath("generation.json").read_text(
+                encoding="utf-8"
+            ))
+            self.assertEqual(len(saved["validator_semantic_probes"]), 2)
+            self.assertIn("input_parts", client.prompt)
+            self.assertIn("string multiplication", client.prompt)
+            self.assertEqual(
+                saved["validator_replacement_history"][0]["round"], 1
+            )
+
+    def test_semantic_probe_recipe_is_expanded_before_it_is_persisted(self):
+        probes = SolutionGenerationService._normalize_semantic_probes([{
+            "input_parts": [
+                "4000\n",
+                {"text": "R", "repeat": 4000},
+                "\n",
+            ],
+            "rule": "maximum length boundary",
+            "expected_valid": True,
+        }])
+
+        self.assertEqual(len(probes), 1)
+        self.assertEqual(probes[0]["input"], "4000\n" + "R" * 4000 + "\n")
+        self.assertNotIn("input_parts", probes[0])
+
+    def test_semantic_probe_rejects_both_literal_and_recipe(self):
+        probes = SolutionGenerationService._normalize_semantic_probes([{
+            "input": "1\n",
+            "input_parts": ["1\n"],
+            "rule": "ambiguous",
+            "expected_valid": True,
+        }])
+
+        self.assertEqual(probes, [])
+
     def test_uses_recovery_rounds_beyond_the_old_two_round_cap(self):
         client = RecoveryClient(fail_rounds=2)
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:

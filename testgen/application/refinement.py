@@ -122,7 +122,8 @@ class RefinementRunner:
             self.store.write_json(refinement_dir / f"feedback-{iteration}.json", feedback)
             with self.execution._waiting(
                 "LLM sinh baseline theo coverage" if iteration == 0
-                else f"LLM sinh testcase thích nghi vòng {iteration + 1}"
+                else f"LLM sinh testcase thích nghi vòng {iteration + 1}",
+                component="generation.testcases",
             ):
                 plan = (
                     self.case_generator.generate_baseline(
@@ -203,7 +204,8 @@ class RefinementRunner:
                 }
                 with self.execution._waiting(
                     f"LLM top-up {missing} testcase vòng {iteration + 1}, "
-                    f"lần {top_up_round}"
+                    f"lần {top_up_round}",
+                    component="generation.testcases",
                 ):
                     top_up_plan = self.case_generator.top_up(
                         statement,
@@ -268,7 +270,8 @@ class RefinementRunner:
                 if survivors:
                     with self.execution._waiting(
                         f"LLM audit batch {len(survivors)} survivor sau vòng "
-                        f"{iteration + 1}"
+                        f"{iteration + 1}",
+                        component="certification.survivor_audit",
                     ):
                         batch_audits = self.case_generator.audit_batch(
                             statement,

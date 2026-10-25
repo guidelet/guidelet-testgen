@@ -1,0 +1,72 @@
+name: testcase-generator
+
+services:
+  docker:
+    image: docker:27-dind
+    privileged: true
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+    command: ["dockerd", "--host=tcp://0.0.0.0:2375", "--tls=false"]
+    volumes:
+      - docker-data:/var/lib/docker
+      - app-workspace:/workspace
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  model-init:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:7b}
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull \"$${OLLAMA_MODEL}\""]
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    depends_on:
+      docker:
+        condition: service_healthy
+      model-init:
+        condition: service_completed_successfully
+    environment:
+      DOCKER_HOST: tcp://docker:2375
+      TESTGEN_OLLAMA_URL: http://ollama:11434
+      TESTGEN_OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:7b}
+      TESTGEN_API_WORKERS: ${TESTGEN_API_WORKERS:-1}
+    ports:
+      - "${TESTGEN_API_PORT:-8000}:8000"
+    volumes:
+      - app-workspace:/workspace
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  app-workspace:
+  docker-data:
+  ollama-data:

@@ -401,7 +401,8 @@ class MutantPoolBuilder:
                 math.ceil(missing * self.policy.mutant_replacement_oversampling),
             )
             with self.execution._waiting(
-                f"LLM sinh {proposal_count} mutant ban đầu từ AC đã xác nhận"
+                f"LLM sinh {proposal_count} mutant ban đầu từ AC đã xác nhận",
+                component="certification.mutants",
             ):
                 derived_initial = generate_replacements(
                     statement,
@@ -449,7 +450,8 @@ class MutantPoolBuilder:
             )
             with self.execution._waiting(
                 f"LLM sinh {proposal_count} đề xuất để lấp {missing} mutant "
-                f"vòng {replacement_round}"
+                f"vòng {replacement_round}",
+                component="certification.mutants",
             ):
                 regeneration_context = [
                     *correct,

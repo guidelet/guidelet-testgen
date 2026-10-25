@@ -18,10 +18,15 @@ def neutral_result(task: TaskType) -> dict:
                 "warnings": ["all configured LLM backends were unavailable"],
                 "coverage_obligations": []}
     keys = {TaskType.GENERATE_MUTANTS: "wrong", TaskType.REPAIR_WITNESSES: "witnesses",
-            TaskType.REPAIR_CASES: "repairs", TaskType.AUDIT_BATCH: "audits"}
+            TaskType.REPAIR_CASES: "repairs", TaskType.AUDIT_BATCH: "audits",
+            TaskType.REPAIR_COVERAGE_EVIDENCE: "cases"}
     if task in keys:
         return {keys[task]: []}
-    if task == TaskType.GENERATE_CASES:
+    if task in {
+        TaskType.GENERATE_CASES,
+        TaskType.GENERATE_BASELINE_CASES,
+        TaskType.GENERATE_ADAPTIVE_CASES,
+    }:
         return {"requested_count": 0, "rationale": "LLM unavailable", "cases": []}
     if task == TaskType.AUDIT:
         return {"classification": "insufficient_evidence", "revised_bug_hypothesis": "",

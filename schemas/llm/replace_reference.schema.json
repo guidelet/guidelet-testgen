@@ -1,0 +1,75 @@
+{
+  "$defs": {
+    "ReferenceSolutionCandidate": {
+      "additionalProperties": false,
+      "description": "Complete source contract used only for trusted reference generation.",
+      "properties": {
+        "language": {
+          "maxLength": 500,
+          "title": "Language",
+          "type": "string"
+        },
+        "code": {
+          "maxLength": 120000,
+          "title": "Code",
+          "type": "string"
+        },
+        "strategy_id": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Strategy Id",
+          "type": "string"
+        },
+        "approach": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Approach",
+          "type": "string"
+        },
+        "time_complexity": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Time Complexity",
+          "type": "string"
+        },
+        "space_complexity": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Space Complexity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "language",
+        "code"
+      ],
+      "title": "ReferenceSolutionCandidate",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "correct": {
+      "items": {
+        "$ref": "#/$defs/ReferenceSolutionCandidate"
+      },
+      "maxItems": 10,
+      "title": "Correct",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "maxLength": 4000,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "correct"
+  ],
+  "title": "ReferencesResponse",
+  "type": "object"
+}

@@ -1,0 +1,57 @@
+"""Thin submission controller with a backend-enforced readiness gate."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from ...model.entities import Submission
+from ...model.use_cases import (
+    SubmissionNotFoundError,
+    SubmissionService,
+    SuiteNotReadyForSubmissionError,
+)
+from ..schemas import CreateSubmissionRequest, SubmissionResponse
+
+
+def create_submission_router(
+    service: SubmissionService,
+    authenticate: Callable[[], None],
+    submit: Callable[..., Submission],
+) -> APIRouter:
+    router = APIRouter(
+        prefix="/v1",
+        tags=["submissions"],
+        dependencies=[Depends(authenticate)],
+    )
+
+    @router.post(
+        "/chats/{chat_id}/submissions",
+        response_model=SubmissionResponse,
+        status_code=status.HTTP_202_ACCEPTED,
+    )
+    def create_submission(
+        chat_id: str, body: CreateSubmissionRequest,
+    ) -> SubmissionResponse:
+        try:
+            submission = submit(
+                chat_id=chat_id, language=body.language, source=body.source,
+            )
+        except SuiteNotReadyForSubmissionError:
+            raise HTTPException(status_code=409, detail="SUITE_NOT_READY") from None
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from None
+        return SubmissionResponse.from_entity(submission)
+
+    @router.get(
+        "/submissions/{submission_id}", response_model=SubmissionResponse,
+    )
+    def get_submission(submission_id: str) -> SubmissionResponse:
+        try:
+            submission = service.get(submission_id)
+        except SubmissionNotFoundError:
+            raise HTTPException(status_code=404, detail="submission not found") from None
+        return SubmissionResponse.from_entity(submission)
+
+    return router

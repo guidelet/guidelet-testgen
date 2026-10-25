@@ -1,0 +1,95 @@
+{
+  "$defs": {
+    "Counterexample": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "maxLength": 2000,
+          "title": "Input",
+          "type": "string"
+        },
+        "predicted_expected": {
+          "default": "",
+          "maxLength": 256,
+          "title": "Predicted Expected",
+          "type": "string"
+        },
+        "predicted_candidate_output": {
+          "default": "",
+          "maxLength": 256,
+          "title": "Predicted Candidate Output",
+          "type": "string"
+        },
+        "why_outputs_differ": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Why Outputs Differ",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input"
+      ],
+      "title": "Counterexample",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "classification": {
+      "enum": [
+        "counterexample_found",
+        "likely_equivalent",
+        "nondeterministic_ub",
+        "insufficient_evidence"
+      ],
+      "title": "Classification",
+      "type": "string"
+    },
+    "revised_bug_hypothesis": {
+      "maxLength": 4000,
+      "title": "Revised Bug Hypothesis",
+      "type": "string"
+    },
+    "reasoning": {
+      "maxLength": 4000,
+      "title": "Reasoning",
+      "type": "string"
+    },
+    "confidence": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "failed_hypotheses": {
+      "items": {
+        "maxLength": 4000,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Failed Hypotheses",
+      "type": "array"
+    },
+    "counterexample": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Counterexample"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "classification",
+    "revised_bug_hypothesis",
+    "reasoning",
+    "confidence",
+    "failed_hypotheses",
+    "counterexample"
+  ],
+  "title": "AuditResponse",
+  "type": "object"
+}

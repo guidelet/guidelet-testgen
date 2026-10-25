@@ -29,7 +29,7 @@ class Solution:
 class Case:
     id: str
     input: str
-    expected: str
+    expected: str | None
     family: str
     iteration: int
     coverage_tags: tuple[str, ...] = field(default_factory=tuple)
@@ -68,6 +68,17 @@ class SolutionGenerator(ABC):
         """Generate replacement references; unsupported generators return none."""
         return []
 
+    def regenerate_validator(
+        self,
+        statement: str,
+        test_model: dict,
+        output: Path,
+        rejected: dict,
+        round_number: int,
+    ) -> Solution | None:
+        """Generate a replacement validator; unsupported generators return none."""
+        return None
+
     def regenerate_wrong(
         self,
         statement: str,
@@ -95,6 +106,16 @@ class SolutionGenerator(ABC):
 
 
 class CaseGenerator(ABC):
+    def generate_output_checker(
+        self,
+        statement: str,
+        test_model: dict,
+        official_samples: list[tuple[str, str]],
+        rejection_feedback: list[dict] | None = None,
+    ) -> dict:
+        """Generate an input-aware output checker; unsupported generators opt out."""
+        raise NotImplementedError("output-checker generation is unsupported")
+
     def build_test_model(self, statement: str) -> dict:
         """Build a specification-derived model without candidate or oracle data."""
         return {

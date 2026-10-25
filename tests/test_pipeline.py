@@ -12,6 +12,8 @@ from testgen.coverage import coverage_summary, normalize_test_model
 from testgen.domain import Case, CaseGenerator, Judge, OracleSource, Result, Solution, SolutionGenerator
 from testgen.pipeline import Pipeline, dynamic_case_bounds, metrics, samples, merge_certified_coverage
 from testgen.progress import ConsoleProgress
+from testgen.llm_contract import LLMTransportError
+from testgen.generation.solutions import GenerationIncompleteError
 from testgen.runtime import RuntimeCatalog
 
 
@@ -49,6 +51,113 @@ class FakeJudge(Judge):
 
 
 class PipelineTests(unittest.TestCase):
+    def test_validator_must_reject_generated_semantic_probes(self):
+        class ProbedSolutions(FakeSolutions):
+            def generate(self, statement, output):
+                solutions = super().generate(statement, output)
+                (output / "generation.json").write_text(json.dumps({
+                    "validator_semantic_probes": [{
+                        "input": "unreachable\n",
+                        "rule": "state must be reachable",
+                        "expected_valid": False,
+                    }],
+                }), encoding="utf-8")
+                return solutions
+
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+            with self.assertRaisesRegex(
+                RuntimeError, "mismatched semantic probes"
+            ):
+                Pipeline(
+                    ProbedSolutions(), FakeCases(), FakeJudge(),
+                    checker_from_profile({"kind": "TOKEN"}),
+                ).run("p00004", "statement", Path(temp), iterations=1)
+
+    def test_validator_may_accept_positive_semantic_probe(self):
+        class ProbedSolutions(FakeSolutions):
+            def generate(self, statement, output):
+                solutions = super().generate(statement, output)
+                (output / "generation.json").write_text(json.dumps({
+                    "validator_semantic_probes": [{
+                        "input": "1 2\n",
+                        "rule": "positive sanity input",
+                        "expected_valid": True,
+                    }],
+                }), encoding="utf-8")
+                return solutions
+
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+            output = Path(temp)
+            Pipeline(
+                ProbedSolutions(), FakeCases(), FakeJudge(),
+                checker_from_profile({"kind": "TOKEN"}),
+                min_total_cases=1,
+                top_up_rounds=0,
+            ).run("p00004", "statement", output, iterations=1)
+            audit = json.loads((
+                output / "generated" / "validator-semantic-audit.json"
+            ).read_text(encoding="utf-8"))
+            self.assertTrue(audit[0]["matched_expectation"])
+
+    def test_failed_semantic_audit_regenerates_validator(self):
+        class RecoveringSolutions(FakeSolutions):
+            def __init__(self):
+                self.replacement_calls = 0
+
+            def generate(self, statement, output):
+                solutions = super().generate(statement, output)
+                (output / "generation.json").write_text(json.dumps({
+                    "validator_semantic_probes": [{
+                        "input": "unreachable\n",
+                        "rule": "state must be reachable",
+                        "expected_valid": False,
+                    }],
+                }), encoding="utf-8")
+                return solutions
+
+            def regenerate_validator(
+                self, statement, test_model, output, rejected, round_number,
+            ):
+                self.replacement_calls += 1
+                source = output / f"validator-replacement-{round_number:02d}.py"
+                source.write_text("# replacement", encoding="utf-8")
+                payload = json.loads((output / "generation.json").read_text(
+                    encoding="utf-8"
+                ))
+                payload["validator_semantic_probes"] = [{
+                    "input": "unreachable\n",
+                    "rule": "state must be reachable",
+                    "expected_valid": False,
+                }]
+                (output / "generation.json").write_text(
+                    json.dumps(payload), encoding="utf-8"
+                )
+                return Solution(
+                    f"validator-replacement-{round_number:02d}",
+                    "validator", "Python", source,
+                )
+
+        class RecoveryJudge(FakeJudge):
+            def execute(self, solution, case_id, input_text):
+                if solution.id.startswith("validator-replacement"):
+                    return Result(
+                        solution.id,
+                        "RE" if input_text == "unreachable\n" else "PASS",
+                        case_id,
+                    )
+                return super().execute(solution, case_id, input_text)
+
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+            generator = RecoveringSolutions()
+            report = Pipeline(
+                generator, FakeCases(), RecoveryJudge(),
+                checker_from_profile({"kind": "TOKEN"}),
+                min_total_cases=1,
+                top_up_rounds=0,
+            ).run("p00004", "statement", Path(temp), iterations=1)
+            self.assertEqual(generator.replacement_calls, 1)
+            self.assertNotEqual(report["stop_reason"], "degraded_official_samples")
+
     def test_duplicate_proposal_preserves_sample_coverage_without_counting_new_case(self):
         cases = [Case("sample", "1\n", "7\n", "official-sample", 0, ("old",))]
         updated = merge_certified_coverage(cases, "1\n", ("boundary", "old"))
@@ -303,6 +412,21 @@ class PipelineTests(unittest.TestCase):
             [("1\n2 4\n0 0 5\n1 2 3\n", "6\n")],
         )
 
+    def test_sample_parser_accepts_bulleted_bold_labels_from_statement_ai(self):
+        statement = (
+            "### Ví dụ\n"
+            "**Ví dụ 1**\n"
+            "- **Đầu vào:**\n  ```\n  5\n  1 3 5 2 4\n  ```\n"
+            "- **Đầu ra:**\n  ```\n  5\n  ```\n"
+            "**Ví dụ 2**\n"
+            "- **Đầu vào:**\n  ```\n  4\n  -10 -2 -5 -20\n  ```\n"
+            "- **Đầu ra:**\n  ```\n  -2\n  ```\n"
+        )
+        self.assertEqual(samples(statement), [
+            ("5\n1 3 5 2 4\n", "5\n"),
+            ("4\n-10 -2 -5 -20\n", "-2\n"),
+        ])
+
     def test_pipeline_rejects_unparsed_sample_section(self):
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
             with self.assertRaisesRegex(RuntimeError, "no complete input/output pair"):
@@ -326,6 +450,108 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(report["llm_metrics"]["tpr_label_based"], 1.0)
             self.assertEqual(report["llm_metrics"]["tnr_label_based"], 1.0)
             self.assertTrue((output / "report.json").exists())
+
+    def test_generation_failure_returns_locked_degraded_samples_and_runs_oracle(self):
+        class UnavailableSolutions(SolutionGenerator):
+            def generate(self, statement, output):
+                raise LLMTransportError("all generation providers unavailable")
+
+        class FakeOracle:
+            def fetch(self, problem_id, output, per_label):
+                output.mkdir(parents=True, exist_ok=True)
+                source = output / "oracle.py"
+                source.write_text("# oracle", encoding="utf-8")
+                return [
+                    Solution("oracle-ac", "CodeNet Accepted", "Python", source),
+                    Solution("oracle-wa", "CodeNet Wrong Answer", "Python", source),
+                ]
+
+        statement = (
+            "## Sample Input\n\n```text\n1 2\n```\n\n"
+            "## Output for the Sample Input\n\n```text\n1.000\n```\n"
+        )
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+            output = Path(temp)
+            report = Pipeline(
+                UnavailableSolutions(), FakeCases(), FakeJudge(),
+                checker_from_profile({"kind": "TOKEN"}),
+                oracle=FakeOracle(),
+            ).run(
+                "p00004", statement, output, iterations=1,
+                use_oracle=True, oracle_limit=1,
+            )
+
+            self.assertEqual(report["quality_status"], "degraded")
+            self.assertEqual(report["stop_reason"], "degraded_official_samples")
+            self.assertEqual(report["oracle_status"], "completed")
+            self.assertEqual(len(report["cases"]), 1)
+            self.assertEqual(report["cases"][0]["family"], "official-sample")
+            self.assertIn("oracle_metrics", report)
+            self.assertTrue((output / "test-suite.lock.json").is_file())
+            self.assertTrue((output / "tests" / "p00004_official_001.in").is_file())
+
+    def test_incomplete_generation_is_degraded_but_unrelated_value_error_is_not(self):
+        class IncompleteSolutions(SolutionGenerator):
+            def generate(self, statement, output):
+                raise GenerationIncompleteError("correct=1/3, validator=True")
+
+        class InvalidConfigurationSolutions(SolutionGenerator):
+            def generate(self, statement, output):
+                raise ValueError("invalid generator configuration")
+
+        statement = (
+            "## Sample Input\n\n```text\n1 2\n```\n\n"
+            "## Output for the Sample Input\n\n```text\n1\n```\n"
+        )
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+            report = Pipeline(
+                IncompleteSolutions(), FakeCases(), FakeJudge(),
+                checker_from_profile({"kind": "TOKEN"}),
+            ).run("p00004", statement, Path(temp) / "incomplete", iterations=1)
+            self.assertEqual(report["quality_status"], "degraded")
+            self.assertEqual(
+                report["degradation_reasons"][0]["error_type"],
+                "GenerationIncompleteError",
+            )
+
+            with self.assertRaisesRegex(ValueError, "invalid generator configuration"):
+                Pipeline(
+                    InvalidConfigurationSolutions(), FakeCases(), FakeJudge(),
+                    checker_from_profile({"kind": "TOKEN"}),
+                ).run("p00004", statement, Path(temp) / "invalid", iterations=1)
+
+    def test_oracle_failure_keeps_degraded_testcases_and_report(self):
+        class UnavailableSolutions(SolutionGenerator):
+            def generate(self, statement, output):
+                raise LLMTransportError("generation unavailable")
+
+        class UnavailableOracle:
+            def fetch(self, problem_id, output, per_label):
+                raise RuntimeError("oracle host unavailable")
+
+        statement = (
+            "## Sample Input\n\n```text\n1 2\n```\n\n"
+            "## Output for the Sample Input\n\n```text\n1.000\n```\n"
+        )
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+            output = Path(temp)
+            report = Pipeline(
+                UnavailableSolutions(), FakeCases(), FakeJudge(),
+                checker_from_profile({"kind": "TOKEN"}),
+                oracle=UnavailableOracle(),
+            ).run(
+                "p00004", statement, output, iterations=1,
+                use_oracle=True, oracle_limit=1,
+            )
+
+            self.assertEqual(report["quality_status"], "degraded")
+            self.assertEqual(report["oracle_status"], "failed")
+            self.assertEqual(len(report["cases"]), 1)
+            self.assertEqual(report["degradation_reasons"][-1]["stage"], "oracle")
+            persisted = json.loads(
+                (output / "report.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(persisted["oracle_status"], "failed")
 
     def test_failed_references_are_replenished_before_pipeline_aborts(self):
         class ReferenceReplacingSolutions(SolutionGenerator):
@@ -1092,6 +1318,11 @@ class PipelineTests(unittest.TestCase):
                 return {"requested_count": 1, "rationale": "cover zero", "cases": [{
                     "input": "1 2\n", "family": "boundary",
                     "coverage_tags": ["zero-boundary"],
+                    "coverage_evidence": [{
+                        "tag": "zero-boundary",
+                        "input_excerpt": "1",
+                        "rationale": "the first field is the exercised boundary",
+                    }],
                 }]}
 
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:

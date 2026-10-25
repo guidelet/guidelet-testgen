@@ -1,0 +1,214 @@
+{
+  "$defs": {
+    "RepeatedInputPart": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "description": "Exact text block to concatenate; include required spaces/newlines",
+          "maxLength": 2000,
+          "title": "Text",
+          "type": "string"
+        },
+        "repeat": {
+          "description": "Number of exact repetitions of text; this adds no separator",
+          "maximum": 2000000,
+          "minimum": 0,
+          "title": "Repeat",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "text",
+        "repeat"
+      ],
+      "title": "RepeatedInputPart",
+      "type": "object"
+    },
+    "SequenceInputPart": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "maximum": 1000000000000000000,
+          "minimum": -1000000000000000000,
+          "title": "Start",
+          "type": "integer"
+        },
+        "step": {
+          "maximum": 1000000000000000000,
+          "minimum": -1000000000000000000,
+          "title": "Step",
+          "type": "integer"
+        },
+        "count": {
+          "maximum": 200000,
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "separator": {
+          "description": "Text inserted only between consecutive generated integers",
+          "maxLength": 16,
+          "title": "Separator",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "step",
+        "count",
+        "separator"
+      ],
+      "title": "SequenceInputPart",
+      "type": "object"
+    },
+    "WitnessCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input"
+        },
+        "input_parts": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/RepeatedInputPart"
+                  },
+                  {
+                    "$ref": "#/$defs/SequenceInputPart"
+                  }
+                ]
+              },
+              "maxItems": 64,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Parts"
+        },
+        "reasoning": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Reasoning",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reasoning"
+      ],
+      "title": "WitnessCandidate",
+      "type": "object"
+    },
+    "WitnessRow": {
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "anyOf": [
+            {
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Index"
+        },
+        "solution_id": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Solution Id",
+          "type": "string"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input"
+        },
+        "input_parts": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/RepeatedInputPart"
+                  },
+                  {
+                    "$ref": "#/$defs/SequenceInputPart"
+                  }
+                ]
+              },
+              "maxItems": 64,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Parts"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/WitnessCandidate"
+          },
+          "maxItems": 2,
+          "title": "Candidates",
+          "type": "array"
+        }
+      },
+      "title": "WitnessRow",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "witnesses": {
+      "items": {
+        "$ref": "#/$defs/WitnessRow"
+      },
+      "maxItems": 20,
+      "title": "Witnesses",
+      "type": "array"
+    }
+  },
+  "required": [
+    "witnesses"
+  ],
+  "title": "WitnessesResponse",
+  "type": "object"
+}

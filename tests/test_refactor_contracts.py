@@ -50,11 +50,21 @@ def test_transport_shape_depends_on_task_not_label(label):
     class Response(io.BytesIO):
         def __enter__(self): return self
         def __exit__(self, *args): self.close()
-    envelope = {"message": {"content": '[{"input":"1\n","family":"boundary"}]'}}
+    case = {
+        "input_parts": ["1\n"],
+        "family": "boundary",
+        "coverage_tags": [],
+        "target_solution_ids": [],
+        "hypothesis_id": "",
+        "predicted_expected": "",
+        "predicted_candidate_output": "",
+        "reason_for_difference": "",
+    }
+    envelope = {"message": {"content": json.dumps([case])}}
     with patch("urllib.request.urlopen", return_value=Response(json.dumps(envelope).encode())):
         result = OllamaClient("http://typed-test", "model").ask(
             LLMRequest(TaskType.GENERATE_CASES, "p", label=label))
-    assert result["cases"][0]["input"] == "1\n"
+    assert result["cases"][0]["input_parts"] == ["1\n"]
 
 
 def checkpoint():
@@ -62,6 +72,22 @@ def checkpoint():
     report = {"problem_id": "p", "test_suite_lock": suite_lock(list(cases)),
               "cases": [dict(c.__dict__) for c in cases]}
     return RunCheckpoint(1, "suite_locked", "p", cases, report)
+
+
+def test_nullable_expected_output_is_checkpointed_and_locked():
+    cases = (Case("p_i0_001", "1\n", None, "semantic", 0),)
+    lock = suite_lock(list(cases))
+    assert lock["cases"][0]["expected_sha256"] is None
+    report = {
+        "problem_id": "p", "test_suite_lock": lock,
+        "cases": [dict(cases[0].__dict__)],
+    }
+    saved = RunCheckpoint(1, "suite_locked", "p", cases, report)
+    with TemporaryDirectory(dir=ROOT / "tmp") as directory:
+        path = Path(directory) / "checkpoint.json"
+        store = FileRunStore()
+        store.checkpoint(path, saved)
+        assert store.restore(path).cases == cases
 
 
 def test_atomic_write_keeps_previous_commit_when_replace_fails():
@@ -131,6 +157,129 @@ def test_certification_batch_preserves_identity_and_requests_repair_without_llm(
     duplicate = certifier.validate_batch("topup", certifier.index_proposals([{"input": "good"}], "topup"), 0)
     assert duplicate.rejected[0]["reason"] == "duplicate input"
     assert len(state.cases) == 1
+
+
+def test_semantic_checker_certifies_cases_without_expected_output():
+    class Judge:
+        def execute_many(self, solution, jobs):
+            return [
+                Result(solution.id, "PASS", case_id, "7\n")
+                for case_id, _input_text in jobs
+            ]
+
+    class SemanticChecker:
+        requires_expected_output = False
+
+        def accepts_case(self, actual, expected, input_text):
+            assert expected is None
+            return actual == "7\n" and input_text == "good\n"
+
+    checker = SemanticChecker()
+    execution = ExecutionService(Judge(), checker)
+    refs = [Solution(name, "candidate_ac", "Python", Path(name)) for name in ("a", "b")]
+    state = CaseCertificationState([], set(), {}, [])
+    certifier = CaseCertification(
+        execution, ReferenceCertification(execution, checker), checker,
+        Solution("validator", "validator", "Python", Path("v")), refs,
+        {}, "p", 0, state,
+    )
+    result = certifier.validate_batch(
+        "initial",
+        certifier.index_proposals([{"input": "good", "family": "semantic"}], "initial"),
+        0,
+    )
+    assert len(result.accepted) == 1
+    assert result.accepted[0].expected is None
+
+
+def test_reference_consensus_rejects_empty_expected_output():
+    class Judge:
+        def execute_many(self, solution, jobs):
+            return [
+                Result(solution.id, "PASS", case_id, "\n")
+                for case_id, _input_text in jobs
+            ]
+
+    checker = checker_from_profile({"kind": "TOKEN"})
+    execution = ExecutionService(Judge(), checker)
+    references = ReferenceCertification(execution, checker)
+    refs = [
+        Solution(name, "candidate_ac", "Python", Path(name))
+        for name in ("a", "b")
+    ]
+    assert references._reference_consensus(refs, "case", "input\n") is None
+
+
+def test_coverage_claim_requires_input_anchored_evidence():
+    class Judge:
+        def execute_many(self, solution, jobs):
+            return [
+                Result(solution.id, "PASS", case_id, "7\n")
+                for case_id, _input_text in jobs
+            ]
+
+    checker = checker_from_profile({"kind": "TOKEN"})
+    execution = ExecutionService(Judge(), checker)
+    refs = [Solution(name, "candidate_ac", "Python", Path(name)) for name in ("a", "b")]
+    model = {"coverage_obligations": [{"id": "reachable"}]}
+    state = CaseCertificationState([], set(), {}, [])
+    certifier = CaseCertification(
+        execution, ReferenceCertification(execution, checker), checker,
+        Solution("validator", "validator", "Python", Path("v")), refs,
+        model, "p", 0, state,
+    )
+    result = certifier.validate_batch(
+        "initial",
+        certifier.index_proposals([
+            {
+                "input": "1 2 3",
+                "family": "semantic",
+                "coverage_tags": ["reachable"],
+            },
+            {
+                "input": "3 2 1",
+                "family": "semantic",
+                "coverage_tags": ["reachable"],
+                "coverage_evidence": [{
+                    "tag": "reachable",
+                    "input_excerpt": "3 2 1",
+                    "rationale": "this concrete state exercises the relation",
+                }],
+            },
+            {
+                "input": "x\nx\nx\nEND\n",
+                "family": "global-count",
+                "coverage_tags": ["reachable"],
+                "coverage_evidence": [{
+                    "tag": "reachable",
+                    "input_fact": {
+                        "kind": "nonempty_line_count",
+                        "value": 4,
+                    },
+                    "rationale": "the complete input has four non-empty lines",
+                }],
+            },
+            {
+                "input": "x\nEND\n",
+                "family": "false-global-count",
+                "coverage_tags": ["reachable"],
+                "coverage_evidence": [{
+                    "tag": "reachable",
+                    "input_fact": {
+                        "kind": "nonempty_line_count",
+                        "value": 99,
+                    },
+                    "rationale": "an incorrect line count must not be trusted",
+                }],
+            },
+        ], "initial"),
+        0,
+    )
+    assert result.accepted[0].coverage_tags == ()
+    assert result.accepted[1].coverage_tags == ("reachable",)
+    assert result.accepted[2].coverage_tags == ("reachable",)
+    assert result.accepted[3].coverage_tags == ()
+    assert state.intents[result.accepted[0].id]["rejected_coverage_claims"] == ["reachable"]
 
 
 def test_standalone_generator_does_not_read_neighbor_model():

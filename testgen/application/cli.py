@@ -49,6 +49,10 @@ def main() -> None:
         help="Run existing pNNNNN problem directories in the inclusive range",
     )
     parser.add_argument("--statement", type=Path, help="Override Markdown statement path")
+    parser.add_argument(
+        "--auto-checker", action="store_true",
+        help="Infer the checker from the supplied statement and ignore a stored problem checker",
+    )
     parser.add_argument("--oracle", action="store_true", help="Fetch bounded CodeNet AC/WA pool from configured SSH host")
     parser.add_argument("--resume-oracle", type=Path,
                         help="Resume CodeNet judging from an existing output with certified tests")
@@ -95,10 +99,12 @@ def main() -> None:
                         help="Candidate witness inputs per mutant (capped at 2)")
     parser.add_argument("--ollama-url", default=settings["ollama_url"])
     parser.add_argument(
-        "--model", choices=("ollama", "llama-server", "claude", "chatgpt"),
+        "--model",
+        choices=("ollama", "task-router", "llama-server", "claude", "chatgpt"),
         default="ollama",
         help=(
-            "LLM backend; omit for Ollama, or select llama-server/claude/chatgpt"
+            "LLM backend; task-router sends fine-tuned testcase tasks to "
+            "llama-server and every other task to Ollama"
         ),
     )
     parser.add_argument(
@@ -129,7 +135,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--llama-server-max-tokens", type=int,
-        default=settings.get("llama_server_max_tokens", 8192),
+        default=settings.get("llama_server_max_tokens", 32768),
         help="Maximum completion tokens per llama-server request",
     )
     parser.add_argument(
@@ -143,7 +149,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--ollama-max-tokens", type=int,
-        default=settings.get("ollama_max_tokens", 16384),
+        default=settings.get("ollama_max_tokens", 32768),
         help="Maximum completion tokens per Ollama request",
     )
     parser.add_argument(
@@ -252,8 +258,13 @@ def main() -> None:
     statement_path = args.statement or ROOT / "data" / "problems" / args.problem / "statement.md"
     if not statement_path.is_file():
         parser.error(f"Missing statement: {statement_path}")
-    profile_path = ROOT / "data" / "problems" / args.problem / "checker.json"
-    profile = json.loads(profile_path.read_text(encoding="utf-8")) if profile_path.exists() else settings["default_checker"]
+    stored_profile_path = ROOT / "data" / "problems" / args.problem / "checker.json"
+    profile_path = None if args.auto_checker else stored_profile_path
+    profile = (
+        json.loads(profile_path.read_text(encoding="utf-8"))
+        if profile_path is not None and profile_path.exists()
+        else settings["default_checker"]
+    )
     if profile.get("kind") == "PYTHON_SCRIPT":
         raw_script = profile.get("script")
         if not isinstance(raw_script, str) or not raw_script.strip():
@@ -261,6 +272,8 @@ def main() -> None:
         relative_script = Path(raw_script)
         if relative_script.is_absolute():
             parser.error("PYTHON_SCRIPT path must be relative to checker.json")
+        if profile_path is None:
+            parser.error("PYTHON_SCRIPT cannot be used with --auto-checker")
         checker_root = profile_path.parent.resolve()
         script_path = (checker_root / relative_script).resolve()
         if not script_path.is_relative_to(checker_root) or not script_path.is_file():
@@ -282,6 +295,7 @@ def main() -> None:
     store.write_json(run_config_path, {
             "problem": args.problem,
             "statement": str(statement_path),
+            "auto_checker": args.auto_checker,
             "pipeline_config": str(args.config),
             "judge_config": str(args.judge_config),
             "runtime_config": str(args.runtime_config),
@@ -289,24 +303,40 @@ def main() -> None:
             "model": args.model,
             "code_model": args.model if args.code_model == "same" else args.code_model,
             "code_claude_model": args.claude_model if args.code_model == "claude" else None,
-            "ollama_model": args.ollama_model if args.model == "ollama" else None,
-            "ollama_url": args.ollama_url if args.model == "ollama" else None,
+            "ollama_model": (
+                args.ollama_model if args.model in {"ollama", "task-router"} else None
+            ),
+            "ollama_url": (
+                args.ollama_url if args.model in {"ollama", "task-router"} else None
+            ),
             "ollama_fallback_model": (
                 args.ollama_fallback_model if args.model == "ollama" else None
             ),
             "llm_fallback_enabled": (
                 args.llm_fallback if args.model == "ollama" else False
             ),
-            "ollama_think": False if args.model == "ollama" else None,
+            "ollama_think": (
+                False if args.model in {"ollama", "task-router"} else None
+            ),
             "llama_server_url": (
-                args.llama_server_url if args.model == "llama-server" else None
+                args.llama_server_url
+                if args.model in {"llama-server", "task-router"} else None
             ),
             "llama_server_model": (
-                args.llama_server_model if args.model == "llama-server" else None
+                args.llama_server_model
+                if args.model in {"llama-server", "task-router"} else None
             ),
             "llama_server_max_tokens": (
                 args.llama_server_max_tokens
-                if args.model == "llama-server" else None
+                if args.model in {"llama-server", "task-router"} else None
+            ),
+            "task_routing": (
+                {
+                    "generate_cases": args.llama_server_model,
+                    "repair_witnesses": args.llama_server_model,
+                    "default": args.ollama_model,
+                }
+                if args.model == "task-router" else None
             ),
             "llm_timeout_seconds": args.llm_timeout,
             "ollama_timeout_seconds": args.ollama_timeout,
@@ -367,7 +397,7 @@ def main() -> None:
     pipeline = build_pipeline(
         args, parser, settings, judge_settings, catalog, checker,
         progress, output, problem_oracle_cache, oracle_settings_path, ROOT,
-        auto_checker=not profile_path.exists(),
+        auto_checker=args.auto_checker or profile_path is None or not profile_path.exists(),
         auto_sandbox=args.sandbox_config.resolve() == (ROOT / "config" / "sandbox.json").resolve(),
     )
     try:
@@ -391,6 +421,9 @@ def main() -> None:
     except InfrastructureError as exc:
         raise SystemExit(f"Judge infrastructure failed; partial output: {output}\n{exc}") from None
     print(json.dumps({"report": str(output / "report.json"), "cases": len(report["cases"]),
+                      "quality_status": report.get("quality_status"),
+                      "degradation_reasons": report.get("degradation_reasons", []),
+                      "oracle_status": report.get("oracle_status"),
                       "llm_metrics": report["llm_metrics"],
                       "llm_holdout_metrics": report.get("llm_holdout_metrics"),
                       "coverage": report.get("coverage"),
