@@ -3,6 +3,8 @@ __pycache__/
 *.pyc
 data/raw/*.parquet
 data/problems/*/oracle/
+# Raw copies created while normalizing statements are local provenance artifacts.
+data/problems/*/statement.original.md
 
 # Local environments and caches
 .venv/

@@ -333,7 +333,7 @@ Mỗi run ở `output/<problem>/<timestamp>/` chứa `test-model.json`, `generat
 
 CodeNet oracle là tập đánh giá ngoài: chỉ được tải/chấm sau khi mọi vòng LLM hoàn tất và hash của bộ test đã ghi vào `test-suite.lock.json`. Kết quả hay source oracle không đi vào prompt sinh test, feedback hoặc cơ chế sửa input. Pipeline kiểm tra lại hash trước và sau khi chấm oracle; đây là ranh giới bắt buộc để tránh rò rỉ giữa hai nhánh thực nghiệm.
 
-`tpr_label_based` và `tnr_label_based` là tỷ lệ **theo nhãn hiện có**, không phải metric đã xác minh hoàn toàn. `CE` và `INFRA` tách riêng, không được tính là WA bị phát hiện. Các ca tham chiếu bất đồng hoặc validator từ chối được cách ly trong `quarantined`. Đọc [Specs.md](docs/reference/Specs.md) trước khi dùng tỷ lệ này để kết luận chất lượng testcase.
+`tpr_label_based` và `tnr_label_based` là tỷ lệ **theo nhãn hiện có**, không phải metric đã xác minh hoàn toàn. `CE` và `INFRA` tách riêng, không được tính là WA bị phát hiện. Các ca tham chiếu bất đồng hoặc validator từ chối được cách ly trong `quarantined`. Đọc [kiến trúc và quy tắc đánh giá](docs/README.md#trust-và-metric) trước khi dùng tỷ lệ này để kết luận chất lượng testcase.
 
 ## Trạng thái kiểm thử bàn giao
 
