@@ -7,20 +7,28 @@ chúng vẫn có thể được xem trong Git history trước commit dọn tài
 ## Bức tranh tổng thể
 
 ```text
-apps/web (:3000)
-    -> apps/platform (:8080)       account, problem, submission, judge worker
-    -> Testcase API (:8000)        chat, generation job, certified suite
+KtoxzJudge (repo riêng)
+    web (:3000) -> platform (:8080) -> HTTP JudgePort
+    web server proxy -> Testcase API (:8000)  chat, generation job, certified suite
            -> Ollama (:11434)      structured LLM responses
            -> Docker               compile, validator, checker, hidden tests
 ```
 
-- `testgen/domain` chứa quy tắc nghiệp vụ và interface; không phụ thuộc HTTP,
+- `testgen/model` và `testgen/domain.py` chứa quy tắc nghiệp vụ và interface; không phụ thuộc HTTP,
   UI hay process runner.
 - `testgen/application` điều phối use case và pipeline.
 - `testgen/infrastructure` hiện thực Ollama, Docker, persistence và oracle.
 - `testgen/api` cùng `scripts/serve_api.py` là controller/composition root.
-- `apps/platform` là backend KtoxzJudge; `apps/web` là View dùng chung cho trang
-  judge và AI harness tại `/chat`.
+- KtoxzJudge giữ website, platform DB và worker ở repo riêng. TestcaseGenerator
+  giữ pipeline, artifact, runtime catalog và Docker judge. Không dùng chung filesystem.
+
+API `/v1/judge/languages` và `/v1/judge/evaluate` là contract chấm dành cho
+platform bên ngoài. `OnlineJudgePort` là abstract interface; `DockerOnlineJudge`
+hiện thực bằng máy chấm hiện có. Phía KtoxzJudge dùng `JudgePort` và
+`TestgenHttpJudge`. Request yêu cầu `mode=ONLINE_JUDGE`; lỗi hạ tầng trả `503`,
+lỗi code trả `CE`/`WA`/`RE`/`TLE`, đáp án đúng trả `AC`. Bản đầu hỗ trợ checker
+`TOKEN`, `EXACT`, `CASE_INSENSITIVE_TOKEN`; checker sinh riêng của AI harness vẫn
+được chấm qua API submission gắn với suite đã chứng nhận.
 
 ## Luồng testcase
 

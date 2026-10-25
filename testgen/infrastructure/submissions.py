@@ -19,12 +19,7 @@ from ..model.repositories import TestSuiteRepository
 from ..model.use_cases import SubmissionService
 from .file_run_store import FileRunStore
 from ..suite import suite_lock
-
-
-LANGUAGES = {
-    "python3": ("Python", "Python3", ".py"),
-    "cpp20": ("C++", "C++20", ".cpp"),
-}
+from ..runtime import RuntimeCatalog
 
 
 class SubmissionManager:
@@ -42,18 +37,21 @@ class SubmissionManager:
         self.service = service
         self.suites = suites
         self.store = FileRunStore()
+        self.catalog = RuntimeCatalog()
+        self.languages = {r.id: r for r in self.catalog.runtimes
+                          if not self.catalog.images[r.image].get("oracle_only", False)}
         self.judge_factory = judge_factory or (lambda path: DockerJudge(path))
         self.executor = ThreadPoolExecutor(
             max_workers=max_workers, thread_name_prefix="testgen-submit"
         )
 
     def submit(self, *, chat_id: str, language: str, source: str) -> Submission:
-        if language not in LANGUAGES:
-            raise ValueError("language must be python3 or cpp20")
+        if language not in self.languages:
+            raise ValueError("unsupported language")
         submission_id = f"sub_{uuid.uuid4().hex}"
         submission_dir = self.root / submission_id
         submission_dir.mkdir(parents=True)
-        extension = LANGUAGES[language][2]
+        extension = self.languages[language].extension
         source_path = submission_dir / f"main{extension}"
         submission = self.service.create(
             chat_id=chat_id,
@@ -102,13 +100,13 @@ class SubmissionManager:
             if recalculated_lock["sha256"] != suite.suite_sha256:
                 raise RuntimeError("testcase content no longer matches suite lock")
 
-            language, dialect, _extension = LANGUAGES[submission.language]
+            runtime = self.languages[submission.language]
             solution = Solution(
                 submission.id,
                 "user_submission",
-                language,
+                runtime.language,
                 Path(submission.source_path),
-                dialect=dialect,
+                dialect=runtime.dialects[0],
             )
             judge = self.judge_factory(self.root / submission.id / "sandbox")
             compile_result = judge.compile(solution)
@@ -127,6 +125,8 @@ class SubmissionManager:
                 solution,
                 [(f"case-{ordinal}", input_text) for ordinal, input_text, _ in cases],
             )
+            if len(execution) != len(cases):
+                raise RuntimeError("judge returned an incomplete testcase result set")
             results: list[SubmissionCaseResult] = []
             for (ordinal, input_text, expected), result in zip(cases, execution):
                 if result.verdict != "PASS":

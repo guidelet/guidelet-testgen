@@ -39,6 +39,7 @@ class DockerJudge(Judge):
             "--label", "testgen.owner=Final_TestcaseGenerator",
             "--label", f"testgen.run={self.run_id}",
             "-i", "--network", "none", "--read-only",
+            "--env", "ONLINE_JUDGE=1",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "--pids-limit", str(self.limits["pids_limit"]),
             "--memory", self.limits["memory"], "--memory-swap", self.limits["memory"],
@@ -84,8 +85,12 @@ class DockerJudge(Judge):
             return Result(solution.id, "INFRA", stderr=str(exc))
         image = self.catalog.images[runtime.image]["tag"]
         shutil.copyfile(solution.source, source / runtime.source_file)
+        compile_command = runtime.compile
+        if runtime.language in {"C", "C++"}:
+            compiler, separator, arguments = compile_command.partition(" ")
+            compile_command = f"{compiler} -DONLINE_JUDGE{separator}{arguments}"
         code, _out, err, timed_out = self._run(
-            image, source, work, runtime.compile,
+            image, source, work, compile_command,
             timeout=self.limits["compile_timeout_seconds"])
         if timed_out:
             return Result(solution.id, "INFRA", stderr="compile timeout")

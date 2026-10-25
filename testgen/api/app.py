@@ -23,6 +23,8 @@ from ..infrastructure.persistence import SqliteChatRepository
 from ..infrastructure.llm.ollama import OllamaClient
 from ..infrastructure.statements import OllamaStatementComposer
 from ..infrastructure.submissions import SubmissionManager
+from ..infrastructure.online_judge import DockerOnlineJudge
+from ..controller.http.online_judge import create_online_judge_router
 from ..model.entities import Chat
 from ..model.use_cases import (
     ChatService,
@@ -265,6 +267,9 @@ def create_app(
     app.include_router(generation_router)
     app.include_router(suite_router)
     app.include_router(submission_router)
+    app.include_router(create_online_judge_router(
+        DockerOnlineJudge(resolved_jobs_root.parent / "online-judge"), authenticate,
+    ))
 
     @app.get("/", include_in_schema=False)
     def swagger() -> RedirectResponse:

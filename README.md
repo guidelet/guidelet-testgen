@@ -1,49 +1,37 @@
 # Final Testcase Generator
 
-## TestProduct v1.0 — chạy toàn bộ sản phẩm local
+## TestcaseGenerator service
 
-Repository này chứa đủ ba phần của sản phẩm:
+Repository này chứa pipeline sinh/chứng nhận testcase và máy chấm dùng chung.
+Website, account, admin và queue của KtoxzJudge nằm ở repo độc lập
+`D:/Github/KtoxzJudge`; hai service nối với nhau qua HTTP.
 
-- `testgen/` và `scripts/serve_api.py`: pipeline sinh/chứng nhận testcase (`:8000`);
-- `apps/platform/`: account, problem, submission và judge worker KtoxzJudge (`:8080`);
-- `apps/web/`: giao diện KtoxzJudge cùng AI Testcase Harness tại `/chat` (`:3000`).
-
-Yêu cầu: Python 3.12, Node.js 22.13+, Docker Linux engine và Ollama. Chuẩn bị
-môi trường sau khi clone:
+Yêu cầu: Python 3.12, Docker Linux engine và Ollama. Chuẩn bị môi trường:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-cd apps\platform
-npm ci
-cd ..\web
-npm ci
-cd ..\..
 ```
 
-Trên Windows, chạy toàn bộ stack bằng một lệnh:
+Khởi động service:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/start_product_windows.ps1
+$env:TESTGEN_API_KEY = '<private-service-key>'
+.\.venv\Scripts\python.exe scripts/serve_api.py --host 127.0.0.1 --port 8000
 ```
 
-Nếu các cổng mặc định đang được dùng, có thể chọn cổng khác mà không sửa code:
+Đặt `TESTGEN_API_URL=http://127.0.0.1:8000` và cùng `TESTGEN_API_KEY` ở
+KtoxzJudge. Website khởi động độc lập theo README của repo đó.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/start_product_windows.ps1 `
-  -WebPort 3100 -ApiPort 8100 -PlatformPort 8180 -LlmPort 8182
-```
+Máy chấm có hai endpoint bảo vệ bằng `X-API-Key`:
 
-Dừng đúng các process do script trên tạo:
+- `GET /v1/judge/languages`: runtime IDs lấy từ `config/runtimes.json`.
+- `POST /v1/judge/evaluate`: source, language, tests, limits và `mode: ONLINE_JUDGE`.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/stop_product_windows.ps1
-```
-
-Các log runtime và PID nằm trong `tmp/product-dev/` và không được commit. Lần
-chạy đầu KtoxzJudge tạo tài khoản local `admin`; nếu chưa đặt biến môi trường,
-mật khẩu tạm là `admin12345`. Không dùng mật khẩu mặc định khi mở service ra
-ngoài localhost.
+Image `testgen-judge:local` phải có sẵn: `docker build -t testgen-judge:local docker`.
+C/C++ được compile với `-DONLINE_JUDGE`; mọi container có `ONLINE_JUDGE=1`.
+API không nhận lệnh compile, Docker command hay đường dẫn source từ client.
+Một request chấm đồng thời; khi bận trả `503` cùng `Retry-After`.
 
 Kiểm tra trước khi gửi pull request:
 
@@ -52,7 +40,6 @@ $testTemp = (New-Item -ItemType Directory -Force .test-tmp).FullName
 $env:TEMP = $testTemp
 $env:TMP = $testTemp
 .\.venv\Scripts\python.exe -m pytest -q --basetemp .test-tmp\pytest
-cd apps\platform; npm test; cd ..\web; npm test; cd ..\..
 ```
 
 Model GGUF, output pipeline, database SQLite, node_modules và workspace Docker

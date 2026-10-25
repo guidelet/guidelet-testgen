@@ -2,20 +2,18 @@
 
 ## Local setup
 
-Follow the `TestProduct v1.0` section in `README.md`. Keep Python dependencies
-inside `.venv`; install Node dependencies with `npm ci` separately in
-`apps/platform` and `apps/web`.
+Follow the service setup in `README.md`. Keep Python dependencies inside `.venv`.
+KtoxzJudge is an independent repository with its own setup and release cycle.
 
 ## Before committing
 
-Run all three checks:
+Run the Python regression suite:
 
 ```powershell
 $testTemp = (New-Item -ItemType Directory -Force .test-tmp).FullName
 $env:TEMP = $testTemp
 $env:TMP = $testTemp
 .\.venv\Scripts\python.exe -m pytest -q --basetemp .test-tmp\pytest
-cd apps\platform; npm test; cd ..\web; npm test; cd ..\..
 ```
 
 Do not commit generated outputs, SQLite databases, worktrees, model weights,
@@ -29,8 +27,11 @@ particular, do not force-add `*.gguf`, `output/`, `DEMO1_/`, `.worktrees/`,
 - `testgen/controller`: HTTP transport schemas and routes.
 - `testgen/infrastructure`: persistence, LLM, statement and submission adapters.
 - `testgen/application`: pipeline orchestration.
-- `apps/platform`: KtoxzJudge accounts/problems/submissions and judge worker.
-- `apps/web`: KtoxzJudge UI and AI harness.
+- `testgen/model/online_judge.py`: abstract judging service port.
+- `testgen/infrastructure/online_judge.py`: shared Docker judge adapter.
+
+External platforms use HTTP contracts. Never import another repository's source
+or require a machine-local installation path to judge a submission.
 
 Keep hidden testcase bodies inside the backend and artifacts. Public API and UI
 responses may expose only testcase ordinal, verdict, timing and aggregate

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,7 +11,7 @@ from ...model.entities import Submission
 
 class CreateSubmissionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    language: Literal["python3", "cpp20"]
+    language: str = Field(min_length=1, max_length=30, pattern=r"^[a-zA-Z0-9]+$")
     source: str = Field(min_length=1, max_length=1_000_000)
 
 

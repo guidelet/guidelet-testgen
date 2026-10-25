@@ -44,8 +44,8 @@ class SubmissionService:
         source_path: str,
         submission_id: str | None = None,
     ) -> Submission:
-        if language not in {"python3", "cpp20"}:
-            raise ValueError("language must be python3 or cpp20")
+        if not language or len(language) > 30 or not language.isalnum():
+            raise ValueError("invalid runtime ID")
         if not source.strip() or len(source) > 1_000_000:
             raise ValueError("source must contain 1..1000000 characters")
         chat = self.chats.get(chat_id)
