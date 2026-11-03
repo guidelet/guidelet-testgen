@@ -109,10 +109,12 @@ class RetryTests(TestCase):
                 raise subprocess.TimeoutExpired(args, kwargs["timeout"])
 
             with patch("testgen.docker_judge.subprocess.run", side_effect=fake_run):
-                code, _out, err, timed_out = judge._run(
+                code, _out, err, timed_out, oom_killed, memory_kb = judge._run(
                     "test:local", Path(directory), Path(directory), "true", timeout=5)
             self.assertEqual(code, 125)
             self.assertFalse(timed_out)
+            self.assertFalse(oom_killed)
+            self.assertIsNone(memory_kb)
             self.assertIn("not code TLE", err)
             self.assertEqual(calls[0][calls[0].index("--name") + 1], calls[1][3])
 
@@ -122,11 +124,12 @@ class RetryTests(TestCase):
             captured = {}
 
             def fake_run(args, **kwargs):
-                captured.update(kwargs)
+                if "input" in kwargs:
+                    captured.update(kwargs)
                 return subprocess.CompletedProcess(args, 0, b"k\n", b"")
 
             with patch("testgen.docker_judge.subprocess.run", side_effect=fake_run):
-                code, out, err, timed_out = judge._run(
+                code, out, err, timed_out, oom_killed, memory_kb = judge._run(
                     "test:local", Path(directory), Path(directory), "cat",
                     input_text="k\n", timeout=5,
                 )
@@ -134,7 +137,10 @@ class RetryTests(TestCase):
             self.assertEqual(captured["input"], b"k\n")
             self.assertNotIn("text", captured)
             self.assertNotIn("encoding", captured)
-            self.assertEqual((code, out, err, timed_out), (0, "k\n", "", False))
+            self.assertEqual(
+                (code, out, err, timed_out, oom_killed, memory_kb),
+                (0, "k\n", "", False, False, None),
+            )
 
     def test_file_store_preserves_lf_on_windows(self):
         with TemporaryDirectory() as directory:

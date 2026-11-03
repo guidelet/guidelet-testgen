@@ -12,6 +12,9 @@ from testgen.generation.test_model import build_test_model, _statement_sandbox_l
 from testgen.retrying_judge import RetryingJudge
 
 
+TEST_TMP = Path(__file__).resolve().parents[1] / ".test-tmp"
+
+
 class TestModelSpecTests(unittest.TestCase):
     def test_test_model_generation_is_required(self):
         class Client:
@@ -91,7 +94,7 @@ class TestModelSpecTests(unittest.TestCase):
         class Generator:
             cases_per_round = 10
 
-        with TemporaryDirectory() as directory:
+        with TemporaryDirectory(dir=TEST_TMP, ignore_cleanup_errors=True) as directory:
             backend = DockerJudge(Path(directory))
             judge = RetryingJudge(backend)
             pipeline = RunPipeline(
@@ -106,7 +109,7 @@ class TestModelSpecTests(unittest.TestCase):
             pipeline._apply_test_model_specs(model)
             self.assertEqual(pipeline.checker.kind, "FLOAT")
             self.assertEqual(pipeline.execution.checker.kind, "FLOAT")
-            self.assertEqual(backend.limits["run_timeout_seconds"], 5)
+            self.assertEqual(backend.limits["run_timeout_seconds"], 3.0)
             self.assertEqual(backend.limits["memory"], "1024m")
 
     def test_pipeline_test_model_is_preserved_for_solution_generation(self):
@@ -141,7 +144,7 @@ class TestModelSpecTests(unittest.TestCase):
         class Generator:
             cases_per_round = 10
 
-        with TemporaryDirectory() as directory:
+        with TemporaryDirectory(dir=TEST_TMP, ignore_cleanup_errors=True) as directory:
             pipeline = RunPipeline(
                 Generator(), Generator(), DockerJudge(Path(directory)),
                 checker_from_profile({"kind": "TOKEN"}), auto_checker=True,

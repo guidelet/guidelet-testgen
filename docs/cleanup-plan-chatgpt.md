@@ -83,6 +83,61 @@ Việc cần làm:
 Tiêu chí chấp nhận: toàn bộ test pass, hoặc các test còn lại được skip có lý
 do ghi trong log.
 
+### Quyết định của reviewer cho bước 0 (2026-11-04, sau commit `804c1507`)
+
+ChatGPT đã dừng đúng quy định khi phát hiện khác biệt không chỉ là thêm khóa.
+Reviewer đã kiểm tra lại và đưa ra các quyết định sau. Hãy tiếp tục bước 0
+theo các quyết định này rồi chuyển sang bước V.
+
+1. **Dòng thực thi thứ 6 trong golden `repair` được chấp nhận. Regenerate cả 3 golden.**
+   - Reviewer đã chạy scenario `repair` trên code **trước** khi thêm phần thực
+     nghiệm CH2 và cũng ra đúng 6 dòng. Vậy khác biệt này không do phần thực
+     nghiệm gây ra.
+   - Nguyên nhân: `ExecutionService._judge_pool` chạy cả batch (`batch_size`
+     case) qua `_execute_many` và ghi log từng kết quả trong batch, rồi mới
+     `break` sau batch đầu tiên có lỗi. Golden cũ được ghi khi pipeline còn
+     dừng ngay sau từng case. Mutant `wa1` vẫn bị giết ở `fixture_i0_001`.
+     Verdict, danh sách case, metric và `iterations_used` đều giữ nguyên. Chỉ
+     có thêm một dòng ghi log cho case thứ hai trong cùng batch.
+   - Việc cần làm: thêm `scripts/regenerate_parity_fixtures.py` (hoặc một hàm
+     trong `tests/fixtures/refactor/`). Hàm này dùng chính `run()` của
+     `tests/test_refactor_parity.py`, rồi ghi lại 3 file JSON. **Bỏ 3 khóa**
+     `quality_status`, `degradation_reasons`, `oracle_status` khỏi `report` và
+     `artifacts["report.json"]` trước khi ghi, vì test tự chèn lại 3 khóa này.
+   - Ghi vào log: số dòng `executions-llm.jsonl` cũ và mới của từng scenario,
+     kèm câu "chấp nhận theo quyết định reviewer bước 0.1".
+2. **`test_pipeline_applies_generated_specs_before_execution`: sửa kỳ vọng
+   thành `3.0`.**
+   - So với commit `cc4464c`, `DockerJudge.apply_sandbox_spec` trong snapshot
+     đã bỏ hệ số dư `ceil(time_limit * 1.5)`. Timeout giờ bằng đúng time limit
+     của đề.
+   - Cách mới khớp với đề cương (mục 3.5: "Máy chấm áp dụng đúng giới hạn thời
+     gian và bộ nhớ ghi trong đề"), nên giữ hành vi mới và sửa test thành
+     `assertEqual(backend.limits["run_timeout_seconds"], 3.0)`.
+   - Ghi vào log: đây là thay đổi hành vi có chủ đích, đến từ snapshot WIP chứ
+     không phải từ kế hoạch dọn dẹp. Thêm cảnh báo để người dùng biết: bỏ hệ số
+     dư có thể làm reference Python chậm bị TLE trên đề có giới hạn chặt.
+3. **`test_generated_special_checker_is_never_executed`** fail vì lỗi cleanup
+   của `TemporaryDirectory` trên Windows, không phải lỗi sản phẩm. Đổi test
+   sang dùng fixture `tmp_path` của pytest, hoặc dùng
+   `TemporaryDirectory(dir=ROOT / ".test-tmp", ignore_cleanup_errors=True)`.
+   Không đổi assertion.
+4. **`test_admin_chat_archive.py::test_admin_sees_other_users_statement_tests_and_messages`
+   bị treo.** Không được để nó chặn baseline.
+   - Chạy riêng test này một lần với
+     `python -X faulthandler -m pytest <test> -p no:cacheprovider -s` và một
+     timer khoảng 60 giây (ví dụ `faulthandler.dump_traceback_later(60)` trong
+     `conftest.py` tạm), để lấy stack trace của chỗ treo.
+   - Ghi stack trace vào log.
+   - Nếu chỗ treo nằm ngoài vùng cấm, có thể sửa trong một commit riêng
+     `cleanup(step 0): fix hanging admin archive test`. Nếu không sửa được
+     trong 30 phút, đánh dấu `pytest.mark.skip(reason="hangs on Windows:
+     <stack summary>")` và ghi rõ trong log.
+5. **Lệnh baseline chính thức trên Windows** từ giờ là:
+   `python -m pytest -q -p no:cacheprovider --basetemp .test-tmp/pytest-<tên-bước>`.
+   Tiêu chí của bước 0 là toàn bộ test pass, hoặc mọi test bị skip đều có lý
+   do ghi trong log.
+
 ## Bước V — Kiểm chứng thực nghiệm CH2 trên máy KHOI (làm ngay sau bước 0, lặp lại ở cuối)
 
 Phần thực nghiệm mới chỉ được kiểm bằng unit test, chưa chạy với LLM và Docker
