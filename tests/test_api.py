@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from threading import Event
 import time
 from tempfile import TemporaryDirectory
 import unittest
@@ -323,6 +324,67 @@ class SubmissionManagerTests(unittest.TestCase):
                 self.assertNotIn("input", public)
                 self.assertNotIn("expected", public)
             finally:
+                manager.shutdown()
+
+    def test_submission_exposes_each_verdict_before_next_case_finishes(self) -> None:
+        workspace = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
+            root = Path(temp)
+            repository = SqliteChatRepository(root / "product.db")
+            chats = ChatService(repository)
+            progress = GenerationProgressService(repository, chats)
+            suites = SuitePublicationService(repository)
+            submissions = SubmissionService(repository, repository, repository)
+            chat = chats.create(problem_id="sum-live", statement=STATEMENT)
+            job_id = "20261026-120000-0123456789"
+            progress.queued(job_id, chat_id=chat.id,
+                            problem_version_id=chat.problem_version.id, total_units=1)
+            run = root / "run"
+            run.mkdir()
+            cases = [Case(f"hidden-{number}", "1 2\n", "3\n", "test", 0)
+                     for number in (1, 2)]
+            (run / "report.json").write_text(json.dumps({
+                "quality_status": "qualified",
+                "cases": [{"id": case.id, "input": case.input, "expected": case.expected}
+                          for case in cases],
+                "test_suite_lock": suite_lock(cases),
+            }), encoding="utf-8")
+            suites.publish(chat_id=chat.id, problem_version_id=chat.problem_version.id,
+                           generation_job_id=job_id, report=json.loads((run / "report.json").read_text()),
+                           artifact_path=str(run), minimum_cases=1)
+            release_second = Event()
+
+            class BlockingJudge(FakeSubmissionJudge):
+                def execute_many(self, solution, batch):
+                    if batch[0][0] == "case-2":
+                        if not release_second.wait(5):
+                            raise TimeoutError("second testcase was not released")
+                    return super().execute_many(solution, batch)
+
+            manager = SubmissionManager(root / "submissions", submissions, repository,
+                                        judge_factory=BlockingJudge)
+            try:
+                created = manager.submit(chat_id=chat.id, language="python3", source="print(3)\n")
+                deadline = time.time() + 5
+                while time.time() < deadline:
+                    current = submissions.get(created.id)
+                    if len(current.results) == 1:
+                        break
+                    time.sleep(0.02)
+                self.assertEqual(current.status.value, "running")
+                self.assertEqual(current.passed_cases, 1)
+                self.assertEqual([(item.ordinal, item.verdict.value) for item in current.results], [(1, "AC")])
+                release_second.set()
+                deadline = time.time() + 5
+                while time.time() < deadline:
+                    current = submissions.get(created.id)
+                    if current.status.value == "completed":
+                        break
+                    time.sleep(0.02)
+                self.assertEqual(current.status.value, "completed")
+                self.assertEqual(len(current.results), 2)
+            finally:
+                release_second.set()
                 manager.shutdown()
 
     def test_product_job_persists_monotonic_typed_progress(self) -> None:

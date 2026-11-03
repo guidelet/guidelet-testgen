@@ -21,6 +21,31 @@ def make_problem(root: Path, name: str, *, statement: bool = True) -> None:
 
 
 class MainBatchTests(unittest.TestCase):
+    def test_batch_marks_suite_below_fixed_floor_failed(self) -> None:
+        TEST_TMP.mkdir(exist_ok=True)
+        with TemporaryDirectory(dir=TEST_TMP) as directory:
+            root = Path(directory)
+            problems = root / "data" / "problems"
+            problems.mkdir(parents=True)
+            make_problem(problems, "p02548")
+            output = root / "output"
+            args = argparse.Namespace(
+                statement=None, resume_oracle=None, oracle_cache=None,
+                problem_range=None, problems=["p02548"], output=output,
+                batch_fail_fast=False, min_total_cases=18,
+            )
+            def fake_run(command, **kwargs):
+                dest = Path(command[command.index("--output") + 1])
+                dest.mkdir(parents=True)
+                (dest / "report.json").write_text(json.dumps({"cases": [{}] * 4}), encoding="utf-8")
+                return subprocess.CompletedProcess(command, 0)
+            with patch("main.ROOT", root), patch("main.subprocess.run", side_effect=fake_run), \
+                    redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+                run_batch(args, [], argparse.ArgumentParser())
+            saved = json.loads((output / "batch-report.json").read_text(encoding="utf-8"))
+            self.assertTrue(saved["results"][0]["below_case_floor"])
+            self.assertEqual(saved["results"][0]["status"], "failed")
+
     def test_batch_emits_and_saves_result_before_starting_next_problem(self):
         TEST_TMP.mkdir(exist_ok=True)
         with TemporaryDirectory(dir=TEST_TMP) as directory:

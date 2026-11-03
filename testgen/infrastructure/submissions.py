@@ -38,6 +38,7 @@ class SubmissionManager:
         self.suites = suites
         self.store = FileRunStore()
         self.catalog = RuntimeCatalog()
+        self.max_workers = max_workers
         self.languages = {r.id: r for r in self.catalog.runtimes
                           if not self.catalog.images[r.image].get("oracle_only", False)}
         self.judge_factory = judge_factory or (lambda path: DockerJudge(path))
@@ -109,6 +110,11 @@ class SubmissionManager:
                 dialect=runtime.dialects[0],
             )
             judge = self.judge_factory(self.root / submission.id / "sandbox")
+            limits = report.get("resource_limits") or report.get("test_model", {}).get("sandbox")
+            if isinstance(limits, dict) and {"time_limit_seconds", "memory_limit_mb"} <= limits.keys():
+                configure = getattr(judge, "apply_sandbox_spec", None)
+                if configure is not None:
+                    configure(limits)
             compile_result = judge.compile(solution)
             if compile_result.verdict != "PASS":
                 verdict = self._verdict(compile_result.verdict)
@@ -121,14 +127,14 @@ class SubmissionManager:
                 return
 
             checker = self._checker(artifact_root, report)
-            execution = judge.execute_many(
-                solution,
-                [(f"case-{ordinal}", input_text) for ordinal, input_text, _ in cases],
-            )
-            if len(execution) != len(cases):
-                raise RuntimeError("judge returned an incomplete testcase result set")
             results: list[SubmissionCaseResult] = []
-            for (ordinal, input_text, expected), result in zip(cases, execution):
+            for ordinal, input_text, expected in cases:
+                execution = judge.execute_many(
+                    solution, [(f"case-{ordinal}", input_text)],
+                )
+                if len(execution) != 1:
+                    raise RuntimeError("judge returned an incomplete testcase result set")
+                result = execution[0]
                 if result.verdict != "PASS":
                     verdict = self._verdict(result.verdict)
                 else:
@@ -137,7 +143,9 @@ class SubmissionManager:
                         if checker.accepts_case(result.actual, expected, input_text)
                         else SubmissionVerdict.WA
                     )
-                results.append(SubmissionCaseResult(ordinal, verdict))
+                case_result = SubmissionCaseResult(ordinal, verdict)
+                results.append(case_result)
+                self.service.record_case(submission.id, case_result)
             overall = next(
                 (result.verdict for result in results if result.verdict != SubmissionVerdict.AC),
                 SubmissionVerdict.AC,
@@ -147,7 +155,7 @@ class SubmissionManager:
             self.service.complete(
                 submission.id,
                 verdict=SubmissionVerdict.INFRA,
-                results=[],
+                results=list(self.service.get(submission.id).results),
                 error=f"{type(error).__name__}: {error}",
             )
 
@@ -158,6 +166,7 @@ class SubmissionManager:
             "WA": SubmissionVerdict.WA,
             "RE": SubmissionVerdict.RE,
             "TLE": SubmissionVerdict.TLE,
+            "MLE": SubmissionVerdict.MLE,
             "INFRA": SubmissionVerdict.INFRA,
         }.get(raw, SubmissionVerdict.INFRA)
 

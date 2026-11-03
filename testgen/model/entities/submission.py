@@ -19,6 +19,7 @@ class SubmissionVerdict(StrEnum):
     CE = "CE"
     RE = "RE"
     TLE = "TLE"
+    MLE = "MLE"
     INFRA = "INFRA"
 
 

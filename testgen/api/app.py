@@ -22,9 +22,11 @@ from ..controller.http import (
 from ..infrastructure.persistence import SqliteChatRepository
 from ..infrastructure.llm.ollama import OllamaClient
 from ..infrastructure.statements import OllamaStatementComposer
+from ..infrastructure.conversation_responder import OllamaConversationResponder
 from ..infrastructure.submissions import SubmissionManager
 from ..infrastructure.online_judge import DockerOnlineJudge
 from ..controller.http.online_judge import create_online_judge_router
+from ..controller.schemas.chats import ChatDetailResponse, ChatResponse
 from ..model.entities import Chat
 from ..model.use_cases import (
     ChatService,
@@ -33,7 +35,9 @@ from ..model.use_cases import (
     SuitePublicationService,
     SubmissionService,
 )
+from ..model.use_cases.chats import request_owner
 from .jobs import JobManager
+from .judge_operations import JudgeOperationManager
 from .models import (
     CreateBatchRequest,
     CreateJobRequest,
@@ -145,6 +149,8 @@ def create_app(
         ))
     conversation_service = ConversationService(
         chat_service, chat_repository, statement_composer,
+        responder=(OllamaConversationResponder(statement_composer.client)
+                   if hasattr(statement_composer, "client") else None),
     )
     generation_progress = GenerationProgressService(chat_repository, chat_service)
     suite_publication = SuitePublicationService(chat_repository)
@@ -155,7 +161,9 @@ def create_app(
         resolved_jobs_root.parent / "submissions",
         submission_service,
         chat_repository,
-        max_workers=max_workers or int(os.environ.get("TESTGEN_API_WORKERS", "1")),
+        max_workers=(max_workers if max_workers is not None else
+                     int(os.environ.get("TESTGEN_SUBMISSION_WORKERS",
+                                        os.environ.get("TESTGEN_API_WORKERS", "1")))),
     )
     manager = JobManager(
         project_root,
@@ -164,12 +172,18 @@ def create_app(
         progress=generation_progress,
         suite_publisher=suite_publication.publish,
     )
+    online_judge = DockerOnlineJudge(resolved_jobs_root.parent / "online-judge")
+    judge_operations = JudgeOperationManager(
+        resolved_jobs_root.parent / "online-judge" / "operations.sqlite3", online_judge,
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         yield
-        manager.shutdown()
+        manager.shutdown(wait=False)
+        judge_operations.shutdown()
         submission_manager.shutdown()
+        conversation_service.shutdown()
 
     app = FastAPI(
         title="Testcase Generator API",
@@ -193,6 +207,20 @@ def create_app(
     app.state.suite_publication = suite_publication
     app.state.submissions = submission_service
     app.state.submission_manager = submission_manager
+
+    @app.middleware("http")
+    async def bind_product_account(request: Request, call_next):
+        expected = os.environ.get("TESTGEN_API_KEY")
+        supplied = request.headers.get("x-api-key")
+        owner = request.headers.get("x-product-user-id", "")
+        trusted = expected and supplied and hmac.compare_digest(supplied, expected)
+        if owner and trusted and not (owner.startswith("usr_") and len(owner) <= 80):
+            return PlainTextResponse("invalid product user", status_code=400)
+        token = request_owner.set(owner if owner and trusted else "legacy")
+        try:
+            return await call_next(request)
+        finally:
+            request_owner.reset(token)
     api_key_header = APIKeyHeader(
         name="X-API-Key",
         scheme_name="TestGenApiKey",
@@ -204,6 +232,11 @@ def create_app(
         expected = os.environ.get("TESTGEN_API_KEY")
         if expected and (x_api_key is None or not hmac.compare_digest(x_api_key, expected)):
             raise HTTPException(status_code=401, detail="invalid or missing API key")
+
+    def authenticate_admin(request: Request) -> None:
+        authenticate(request.headers.get("x-api-key"))
+        if not os.environ.get("TESTGEN_API_KEY") or request.headers.get("x-product-role") != "ADMIN":
+            raise HTTPException(status_code=403, detail="admin access required")
 
     def links(request: Request, job_id: str) -> dict[str, str]:
         base = str(request.base_url).rstrip("/")
@@ -267,8 +300,43 @@ def create_app(
     app.include_router(generation_router)
     app.include_router(suite_router)
     app.include_router(submission_router)
+
+    @app.get("/v1/admin-chats", dependencies=[Depends(authenticate_admin)])
+    def list_admin_chats(limit: int = Query(default=500, ge=1, le=1000),
+                         offset: int = Query(default=0, ge=0)) -> list[dict]:
+        return [
+            {**ChatResponse.from_entity(chat).model_dump(mode="json"), "owner_id": chat.owner_id}
+            for chat in chat_repository.list_all_for_admin(limit, offset)
+        ]
+
+    @app.get("/v1/admin-chats/{chat_id}", dependencies=[Depends(authenticate_admin)])
+    def get_admin_chat(chat_id: str) -> dict:
+        chat = chat_repository.get(chat_id)
+        if chat is None:
+            raise HTTPException(status_code=404, detail="chat not found")
+        detail = ChatDetailResponse.from_conversation(
+            chat, chat_repository.list_messages(chat_id),
+        ).model_dump(mode="json")
+        suite = chat_repository.get_chat_suite(chat_id)
+        cases: list[dict] = []
+        testcase_error = None
+        if suite:
+            report_path = Path(suite.artifact_path) / "report.json"
+            try:
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                cases = [
+                    {"ordinal": index, "input": case.get("input", ""),
+                     "expected": case.get("expected"), "family": case.get("family", "")}
+                    for index, case in enumerate(report.get("cases", []), 1)
+                    if isinstance(case, dict)
+                ]
+            except (OSError, ValueError):
+                testcase_error = "Không đọc được file testcase đã lưu"
+        return {**detail, "owner_id": chat.owner_id, "testcases": cases,
+                "suite_status": suite.status.value if suite else None,
+                "testcase_error": testcase_error}
     app.include_router(create_online_judge_router(
-        DockerOnlineJudge(resolved_jobs_root.parent / "online-judge"), authenticate,
+        online_judge, authenticate, judge_operations,
     ))
 
     @app.get("/", include_in_schema=False)
@@ -276,9 +344,9 @@ def create_app(
         return RedirectResponse(url="/docs")
 
     @app.get("/healthz", tags=["system"])
-    def health() -> dict[str, str]:
+    def health() -> dict[str, str | int]:
         """Return API process health without starting an LLM or judge operation."""
-        return {"status": "ok"}
+        return {"status": "ok", "submission_workers": submission_manager.max_workers}
 
     @app.post(
         "/v1/jobs", response_model=JobStatus, status_code=status.HTTP_202_ACCEPTED,
@@ -296,6 +364,12 @@ def create_app(
     )
     def create_batch(body: CreateBatchRequest, request: Request, response: Response) -> dict:
         """Queue a sequential batch of programming problems under one job ID."""
+        if "min_total_cases" not in body.options.model_fields_set:
+            body = body.model_copy(update={
+                "options": body.options.model_copy(update={"min_total_cases": 18})
+            })
+        if body.options.min_total_cases < 18:
+            raise HTTPException(status_code=422, detail="Batch requires min_total_cases >= 18")
         record = manager.submit(body)
         response.headers["Location"] = links(request, record["job_id"])["self"]
         return status_payload(request, record)

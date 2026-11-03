@@ -22,6 +22,10 @@ class RefinementPolicy:
     min_iterations: int
     min_total_cases: int
     stall_rounds_to_stop: int
+    # Experiment mode: a constant accepted-case quota per round and no early
+    # stop, so every compared model gets the same generation budget.
+    fixed_case_quota: bool = False
+    early_stop: bool = True
 
 @dataclass
 class RefinementState:
@@ -117,6 +121,8 @@ class RefinementRunner:
                 rejected_count=state.previous_rejected_count,
                 stalled_rounds=state.stalled_rounds,
             )
+            if self.policy.fixed_case_quota:
+                min_cases = max_cases = self.policy.base_cases_per_round
             feedback["coverage"] = coverage_before
             feedback["quota_basis"] = quota_basis
             self.store.write_json(refinement_dir / f"feedback-{iteration}.json", feedback)
@@ -266,7 +272,8 @@ class RefinementRunner:
                 stall_rounds_to_stop=self.policy.stall_rounds_to_stop)
             meets_stop_criteria = stop_status["met"]
 
-            if not meets_stop_criteria and iteration < iterations - 1:
+            keep_refining = not meets_stop_criteria or not self.policy.early_stop
+            if keep_refining and iteration < iterations - 1:
                 if survivors:
                     with self.execution._waiting(
                         f"LLM audit batch {len(survivors)} survivor sau vòng "
@@ -327,6 +334,7 @@ class RefinementRunner:
                     "generated": len(generated_cases),
                     "accepted": certification_state.accepted_generated,
                     "top_up_rounds": self.policy.top_up_rounds,
+                    "fixed": self.policy.fixed_case_quota,
                     "basis": quota_basis,
                 },
                 "mutant_pool": {
@@ -343,7 +351,7 @@ class RefinementRunner:
                 "verdicts": {key: value.__dict__ for key, value in latest.items()},
             }
             self.store.write_json(output / f"iteration-{iteration}.json", snapshot)
-            if meets_stop_criteria:
+            if meets_stop_criteria and self.policy.early_stop:
                 stop_reason = "all_quality_criteria_met"
                 break
             state.survivor_count = len(survivors)

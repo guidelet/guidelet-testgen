@@ -94,6 +94,10 @@ riêng với raw turns; idempotency key ngăn tạo trùng job khi client retry.
 - Checker mới đăng ký plugin và có contract test riêng.
 - UI chỉ dùng API contract; không đọc trực tiếp `output/` hoặc SQLite.
 
+Thực nghiệm so sánh mô hình sinh test (CH2, chế độ `--experiment`) được mô tả
+trong [`experiment-testgen-models.md`](experiment-testgen-models.md); kế hoạch dọn
+dư thừa theo thứ tự nằm trong [`cleanup-plan-chatgpt.md`](cleanup-plan-chatgpt.md).
+
 Hướng dẫn cài đặt, chạy local/Docker và lệnh kiểm thử nằm trong
 [`README.md`](../README.md). Quy tắc đóng góp nằm trong
 [`CONTRIBUTING.md`](../CONTRIBUTING.md).

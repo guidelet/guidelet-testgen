@@ -37,12 +37,13 @@ class Chat:
     active_suite_id: str | None
     created_at: datetime
     updated_at: datetime
+    owner_id: str = "legacy"
+    archived_at: datetime | None = None
+    deleted_at: datetime | None = None
 
     @property
     def submission_enabled(self) -> bool:
-        return self.status in {ChatStatus.READY, ChatStatus.DEGRADED_READY} and bool(
-            self.active_suite_id
-        )
+        return self.deleted_at is None and bool(self.active_suite_id)
 
     @property
     def submission_block_reason(self) -> str | None:

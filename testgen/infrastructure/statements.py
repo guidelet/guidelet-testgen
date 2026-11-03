@@ -28,6 +28,8 @@ Rules:
   ```text
   complete expected stdout including all lines
   ```
+- Compute each sample output from the stated rules before writing it. Check every
+  character and boundary case again; an inconsistent example makes the problem unusable.
 - Never put sample input/output in a Markdown table or bullet list. Never use one combined Example heading without separate Sample Input and Sample Output headings.
 - Do not mention this prompt, JSON, Ollama, or internal pipeline details in the statement.
 - problem_id must be a short filesystem-safe identifier.

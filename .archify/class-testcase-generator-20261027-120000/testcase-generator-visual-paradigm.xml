@@ -1,0 +1,166 @@
+<?xml version='1.0' encoding='utf-8'?>
+<xmi:XMI xmlns:uml="http://schema.omg.org/spec/UML/2.0" xmlns:xmi="http://schema.omg.org/spec/XMI/2.1" xmi:version="2.1">
+  <uml:Model xmi:type="uml:Model" xmi:id="model_testcase_generator" name="Testcase Generator">
+    <packagedElement xmi:type="uml:Package" xmi:id="pkg_testcase_generator" name="Testcase Generator">
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_Complexity" name="Complexity" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_FidelityCheck" name="FidelityCheck" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_Language" name="Language" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_Level" name="Level" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_List_CaseProposal_" name="List&lt;CaseProposal&gt;" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_List_InputPart_" name="List&lt;InputPart&gt;" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_List_ReferenceImpl_" name="List&lt;ReferenceImpl&gt;" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_List_String_" name="List&lt;String&gt;" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_List_TestCase_" name="List&lt;TestCase&gt;" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_Map" name="Map" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_Result" name="Result" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_Solution" name="Solution" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_String" name="String" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_TestKind" name="TestKind" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_TestOrigin" name="TestOrigin" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_VerificationStatus" name="VerificationStatus" />
+      <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_boolean" name="boolean" />
+      <packagedElement xmi:type="uml:Class" xmi:id="class_problem" name="Problem">
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_problem_1" name="id" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_problem_2" name="statement" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_problem_3" name="minLevel" visibility="private" type="type_Level" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_problem_4" name="maxLevel" visibility="private" type="type_Level" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_problem_1" name="addApproach" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="param_problem_1_1" name="approach" direction="in" type="class_approach" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="return_problem_1" direction="return" type="type_boolean" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_problem_2" name="addTestCase" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="param_problem_2_1" name="testCase" direction="in" type="class_case" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="return_problem_2" direction="return" type="type_boolean" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="class_approach" name="Approach">
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_approach_1" name="id" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_approach_2" name="ideaSummary" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_approach_3" name="timeTypical" visibility="private" type="type_Complexity" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_approach_4" name="verificationStatus" visibility="private" type="type_VerificationStatus" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_approach_1" name="computeComplexity" visibility="public" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="class_reference" name="ReferenceImpl">
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_reference_1" name="id" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_reference_2" name="language" visibility="private" type="type_Language" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_reference_3" name="code" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_reference_4" name="fidelityCheck" visibility="private" type="type_FidelityCheck" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_reference_1" name="validate" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="return_reference_1" direction="return" type="type_boolean" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="class_test_model" name="TestModel">
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_test_model_1" name="inputGrammar" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_test_model_2" name="constraints" visibility="private" type="type_List_String_" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_test_model_3" name="outputPartitions" visibility="private" type="type_List_String_" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_test_model_4" name="faultModel" visibility="private" type="type_List_String_" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_test_model_1" name="coverageSummary" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="return_test_model_1" direction="return" type="type_Map" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="class_obligation" name="CoverageObligation">
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_obligation_1" name="id" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_obligation_2" name="category" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_obligation_3" name="description" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_obligation_4" name="priority" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_obligation_5" name="required" visibility="private" type="type_boolean" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="class_generator" name="CaseGenerator" isAbstract="true">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_generator_1" name="buildTestModel" visibility="public" isAbstract="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="param_generator_1_1" name="statement" direction="in" type="type_String" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="return_generator_1" direction="return" type="class_test_model" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_generator_2" name="generateBaseline" visibility="public" isAbstract="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="param_generator_2_1" name="model" direction="in" type="class_test_model" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="return_generator_2" direction="return" type="type_List_CaseProposal_" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_generator_3" name="generateAdaptive" visibility="public" isAbstract="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="param_generator_3_1" name="feedback" direction="in" type="type_Map" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="return_generator_3" direction="return" type="type_List_CaseProposal_" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_generator_4" name="repair" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="param_generator_4_1" name="rejected" direction="in" type="class_proposal" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="return_generator_4" direction="return" type="class_proposal" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:DataType" xmi:id="class_proposal" name="CaseProposal">
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_proposal_1" name="inputParts" visibility="public" type="type_List_InputPart_" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_proposal_2" name="family" visibility="public" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_proposal_3" name="coverageTags" visibility="public" type="type_List_String_" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_proposal_4" name="rationale" visibility="public" type="type_String" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="class_certifier" name="CaseCertification">
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_certifier_1" name="validator" visibility="private" type="type_Solution" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_certifier_2" name="references" visibility="private" type="type_List_ReferenceImpl_" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_certifier_1" name="validateInput" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="param_certifier_1_1" name="proposal" direction="in" type="class_proposal" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="return_certifier_1" direction="return" type="type_boolean" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_certifier_2" name="checkConsensus" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="param_certifier_2_1" name="proposal" direction="in" type="class_proposal" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="return_certifier_2" direction="return" type="type_Result" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_certifier_3" name="acceptValidated" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="param_certifier_3_1" name="proposal" direction="in" type="class_proposal" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="return_certifier_3" direction="return" type="class_case" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="class_case" name="TestCase">
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_case_1" name="id" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_case_2" name="input" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_case_3" name="expectedOutput" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_case_4" name="kind" visibility="private" type="type_TestKind" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_case_5" name="origin" visibility="private" type="type_TestOrigin" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_case_6" name="coverageTags" visibility="private" type="type_List_String_" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="class_suite" name="TestSuite">
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_suite_1" name="problemId" visibility="private" type="type_String" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_suite_2" name="cases" visibility="private" type="type_List_TestCase_" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_suite_3" name="coverage" visibility="private" type="type_Map" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_suite_1" name="addCertified" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="param_suite_1_1" name="testCase" direction="in" type="class_case" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_suite_2" name="publish" visibility="public" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="assoc_ProblemApproach" name="ProblemApproach" memberEnd="assoc_ProblemApproach_whole assoc_ProblemApproach_part">
+        <ownedEnd xmi:type="uml:Property" xmi:id="assoc_ProblemApproach_whole" name="problem" type="class_problem" association="assoc_ProblemApproach" aggregation="composite">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="assoc_ProblemApproach_whole_lowerValue" value="1" />
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="assoc_ProblemApproach_whole_upperValue" value="1" />
+        </ownedEnd>
+        <ownedEnd xmi:type="uml:Property" xmi:id="assoc_ProblemApproach_part" name="approach" type="class_approach" association="assoc_ProblemApproach">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="assoc_ProblemApproach_part_lowerValue" value="0" />
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="assoc_ProblemApproach_part_upperValue" value="*" />
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="assoc_ApproachReferenceImpl" name="ApproachReferenceImpl" memberEnd="assoc_ApproachReferenceImpl_whole assoc_ApproachReferenceImpl_part">
+        <ownedEnd xmi:type="uml:Property" xmi:id="assoc_ApproachReferenceImpl_whole" name="approach" type="class_approach" association="assoc_ApproachReferenceImpl">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="assoc_ApproachReferenceImpl_whole_lowerValue" value="1" />
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="assoc_ApproachReferenceImpl_whole_upperValue" value="1" />
+        </ownedEnd>
+        <ownedEnd xmi:type="uml:Property" xmi:id="assoc_ApproachReferenceImpl_part" name="referenceimpl" type="class_reference" association="assoc_ApproachReferenceImpl">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="assoc_ApproachReferenceImpl_part_lowerValue" value="0" />
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="assoc_ApproachReferenceImpl_part_upperValue" value="1" />
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="assoc_ProblemTestCase" name="ProblemTestCase" memberEnd="assoc_ProblemTestCase_whole assoc_ProblemTestCase_part">
+        <ownedEnd xmi:type="uml:Property" xmi:id="assoc_ProblemTestCase_whole" name="problem" type="class_problem" association="assoc_ProblemTestCase">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="assoc_ProblemTestCase_whole_lowerValue" value="1" />
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="assoc_ProblemTestCase_whole_upperValue" value="1" />
+        </ownedEnd>
+        <ownedEnd xmi:type="uml:Property" xmi:id="assoc_ProblemTestCase_part" name="testcase" type="class_case" association="assoc_ProblemTestCase">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="assoc_ProblemTestCase_part_lowerValue" value="0" />
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="assoc_ProblemTestCase_part_upperValue" value="*" />
+        </ownedEnd>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Dependency" xmi:id="dep_1" name="builds model" client="class_problem" supplier="class_test_model" />
+      <packagedElement xmi:type="uml:Dependency" xmi:id="dep_2" name="contains obligations" client="class_test_model" supplier="class_obligation" />
+      <packagedElement xmi:type="uml:Dependency" xmi:id="dep_3" name="uses model" client="class_generator" supplier="class_test_model" />
+      <packagedElement xmi:type="uml:Dependency" xmi:id="dep_4" name="generates" client="class_generator" supplier="class_proposal" />
+      <packagedElement xmi:type="uml:Dependency" xmi:id="dep_5" name="receives proposals" client="class_certifier" supplier="class_generator" />
+      <packagedElement xmi:type="uml:Dependency" xmi:id="dep_6" name="compares references" client="class_certifier" supplier="class_reference" />
+      <packagedElement xmi:type="uml:Dependency" xmi:id="dep_7" name="accepts" client="class_certifier" supplier="class_case" />
+      <packagedElement xmi:type="uml:Dependency" xmi:id="dep_8" name="certifies proposal" client="class_case" supplier="class_proposal" />
+      <packagedElement xmi:type="uml:Dependency" xmi:id="dep_9" name="contains certified cases" client="class_suite" supplier="class_case" />
+    </packagedElement>
+  </uml:Model>
+</xmi:XMI>

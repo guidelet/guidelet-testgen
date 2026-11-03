@@ -757,7 +757,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(urlopen.call_count, 2)
         second_request = urlopen.call_args_list[1].args[0]
         payload = json.loads(second_request.data)
-        self.assertEqual(payload["options"], {"temperature": 0, "num_predict": 32768})
+        self.assertEqual(payload["options"], {"temperature": 0, "seed": 42, "num_predict": 32768})
         self.assertIs(payload["think"], False)
         self.assertEqual(len(payload["messages"]), 2)
         self.assertEqual(payload["messages"][0]["role"], "system")

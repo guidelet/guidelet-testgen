@@ -62,7 +62,7 @@ class RemoteDockerJudge(DockerJudge):
                            "dockerfile": dockerfile.read_text(encoding="utf-8")}, timeout=600)
 
     def _run(self, image: str, source: Path, work: Path, command: str,
-             input_text: str = "", *, timeout: int) -> tuple[int, str, str, bool]:
+             input_text: str = "", *, timeout: float) -> tuple[int, str, str, bool, bool, int | None]:
         work_key = hashlib.sha256(str(work).encode()).hexdigest()[:20]
         payload = {"action": "run", "work_key": work_key, "image": image,
                    "command": command, "input": input_text, "timeout": timeout,
@@ -70,7 +70,7 @@ class RemoteDockerJudge(DockerJudge):
         if work_key not in self._synced:
             files = list(source.iterdir())
             if len(files) != 1 or not files[0].is_file():
-                return 125, "", "Expected exactly one source file", False
+                return 125, "", "Expected exactly one source file", False, False, None
             payload["source_name"] = files[0].name
             payload["source_b64"] = base64.b64encode(files[0].read_bytes()).decode("ascii")
         try:
@@ -78,9 +78,10 @@ class RemoteDockerJudge(DockerJudge):
                 payload, timeout=timeout + self.limits["docker_startup_grace_seconds"]
                 + self.limits["container_cleanup_timeout_seconds"] + 25)
         except RuntimeError as exc:
-            return 125, "", str(exc), False
+            return 125, "", str(exc), False, False, None
         self._synced.add(work_key)
-        return result["code"], result["out"], result["err"], result["timed_out"]
+        return (result["code"], result["out"], result["err"], result["timed_out"],
+                result.get("oom_killed", False), result.get("memory_kb"))
 
     def execute_many(self, solution: Solution, cases: list[tuple[str, str]]) -> list[Result]:
         if not cases:
@@ -115,7 +116,8 @@ class RemoteDockerJudge(DockerJudge):
         results = []
         for (case_id, _), run in zip(cases, runs):
             code, out, err = run["code"], run["out"], run["err"]
-            verdict = ("TLE" if run["timed_out"] else "INFRA" if code == 125 else
+            verdict = ("MLE" if run.get("oom_killed") else "TLE" if run["timed_out"] else "INFRA" if code == 125 else
                        "PASS" if code == 0 else "RE")
-            results.append(Result(solution.id, verdict, case_id, out, err))
+            results.append(Result(solution.id, verdict, case_id, out, err,
+                                  run.get("memory_kb")))
         return results

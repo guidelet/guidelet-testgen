@@ -90,7 +90,7 @@ class NativeJudge(Judge):
     def apply_sandbox_spec(self, spec: dict) -> None:
         time_limit = min(60.0, max(0.1, float(spec["time_limit_seconds"])))
         memory_limit = min(4096, max(32, int(spec["memory_limit_mb"])))
-        self.limits["run_timeout_seconds"] = max(1, int(time_limit * 1.5 + 0.999))
+        self.limits["run_timeout_seconds"] = time_limit
         self.limits["memory"] = f"{memory_limit}m"
         self.memory_bytes = memory_limit * 1024**2
 

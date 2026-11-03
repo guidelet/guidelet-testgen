@@ -38,10 +38,11 @@ class Case:
 @dataclass(frozen=True)
 class Result:
     solution_id: str
-    verdict: str  # PASS, WA, RE, CE, TLE, INFRA
+    verdict: str  # PASS, WA, RE, CE, TLE, MLE, INFRA
     case_id: str | None = None
     actual: str = ""
     stderr: str = ""
+    memory_kb: int | None = None
 
 
 class SolutionGenerator(ABC):

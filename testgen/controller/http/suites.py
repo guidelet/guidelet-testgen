@@ -7,6 +7,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Depends, HTTPException
 
 from ...model.use_cases import SuitePublicationService, TestSuiteNotFoundError
+from ...model.use_cases.chats import request_owner
 from ..schemas import TestSuiteResponse
 
 
@@ -22,6 +23,9 @@ def create_suite_router(
 
     @router.get("/{chat_id}/suite", response_model=TestSuiteResponse)
     def get_chat_suite(chat_id: str) -> TestSuiteResponse:
+        chat = suites.repository.get(chat_id)
+        if chat is None or (request_owner.get() != "legacy" and chat.owner_id != request_owner.get()):
+            raise HTTPException(status_code=404, detail="test suite not found")
         try:
             suite = suites.for_chat(chat_id)
         except TestSuiteNotFoundError:

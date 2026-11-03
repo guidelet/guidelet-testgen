@@ -1,12 +1,15 @@
 """Authenticated service-to-service judging, independent of chat generation."""
 
 from collections.abc import Callable
+from pathlib import Path
 from threading import BoundedSemaphore
 from typing import Literal
+import tempfile
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ...api.judge_operations import IdempotencyConflict, JudgeOperationManager
 from ...model.online_judge import OnlineJudgePort
 
 
@@ -37,9 +40,26 @@ class JudgeRequest(BaseModel):
         return self
 
 
-def create_online_judge_router(service: OnlineJudgePort, authenticate: Callable) -> APIRouter:
+class JudgeOperationResponse(BaseModel):
+    operation_id: str
+    request_hash: str
+    status: Literal["queued", "running", "completed", "failed", "canceled"]
+    created_at: float
+    started_at: float | None
+    finished_at: float | None
+    cancel_requested: bool
+    result: dict | None
+    error: str | None
+
+
+def create_online_judge_router(
+    service: OnlineJudgePort, authenticate: Callable,
+    operations: JudgeOperationManager | None = None,
+) -> APIRouter:
     router = APIRouter(prefix="/v1/judge", tags=["online-judge"],
                        dependencies=[Depends(authenticate)])
+    if operations is None:
+        operations = JudgeOperationManager(Path(tempfile.mkdtemp(prefix="judge-api-")) / "operations.db", service)
     slots = BoundedSemaphore(1)
 
     @router.get("/languages")
@@ -60,5 +80,37 @@ def create_online_judge_router(service: OnlineJudgePort, authenticate: Callable)
             raise HTTPException(503, f"judge infrastructure unavailable: {error}") from error
         finally:
             slots.release()
+
+    @router.post("/operations", status_code=202, response_model=JudgeOperationResponse,
+                 responses={409: {"description": "Idempotency key reused with a different request"}})
+    def create_operation(
+        body: JudgeRequest, response: Response,
+        idempotency_key: str | None = Header(default=None, min_length=1, max_length=200),
+    ) -> dict:
+        """Persist evaluation before executing; poll Location after a disconnect."""
+        if body.language not in {row["id"] for row in service.languages()}:
+            raise HTTPException(422, "unsupported language")
+        try:
+            record = operations.submit(body.model_dump(mode="json"), idempotency_key)
+        except IdempotencyConflict:
+            raise HTTPException(409, "idempotency key already belongs to a different request") from None
+        response.headers["Location"] = f"/v1/judge/operations/{record['operation_id']}"
+        return record
+
+    @router.get("/operations/{operation_id}", response_model=JudgeOperationResponse)
+    def get_operation(operation_id: str) -> dict:
+        """Read persisted status and terminal result using the operation ID."""
+        try:
+            return operations.get(operation_id)
+        except KeyError:
+            raise HTTPException(404, "operation not found") from None
+
+    @router.delete("/operations/{operation_id}", response_model=JudgeOperationResponse)
+    def cancel_operation(operation_id: str) -> dict:
+        """Cancel queued work or request cancellation after the active judge phase."""
+        try:
+            return operations.cancel(operation_id)
+        except KeyError:
+            raise HTTPException(404, "operation not found") from None
 
     return router

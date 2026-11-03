@@ -7,6 +7,8 @@ from datetime import datetime
 from pathlib import Path
 import sqlite3
 import threading
+import uuid
+import re
 
 from ...model.entities import (
     Chat,
@@ -58,6 +60,25 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   content TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS chat_runs (
+  id TEXT PRIMARY KEY,
+  chat_id TEXT NOT NULL REFERENCES chats(id),
+  user_message_id TEXT NOT NULL REFERENCES chat_messages(id),
+  status TEXT NOT NULL,
+  error TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chat_runs_chat ON chat_runs(chat_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS chat_run_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id TEXT NOT NULL REFERENCES chat_runs(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,
+  error TEXT,
+  delta TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chat_run_events_run ON chat_run_events(run_id, id);
 CREATE INDEX IF NOT EXISTS idx_chat_messages_chat
   ON chat_messages(chat_id, created_at ASC);
 CREATE TABLE IF NOT EXISTS generation_jobs (
@@ -143,6 +164,37 @@ class SqliteChatRepository:
     def _migrate(self) -> None:
         with self._migration_lock, closing(self._connect()) as connection, connection:
             connection.executescript(SCHEMA)
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(chats)")}
+            for name, definition in (
+                ("owner_id", "TEXT NOT NULL DEFAULT 'legacy'"),
+                ("archived_at", "TEXT"),
+                ("deleted_at", "TEXT"),
+            ):
+                if name not in columns:
+                    connection.execute(f"ALTER TABLE chats ADD COLUMN {name} {definition}")
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_chats_owner ON chats(owner_id, updated_at DESC)")
+            version_columns = {row[1] for row in connection.execute("PRAGMA table_info(problem_versions)")}
+            if "chat_id" not in version_columns:
+                connection.execute("ALTER TABLE problem_versions ADD COLUMN chat_id TEXT")
+            connection.execute("""UPDATE problem_versions SET chat_id = (
+                SELECT id FROM chats WHERE chats.problem_version_id = problem_versions.id
+            ) WHERE chat_id IS NULL""")
+            event_columns = {row[1] for row in connection.execute("PRAGMA table_info(chat_run_events)")}
+            if "delta" not in event_columns:
+                connection.execute("ALTER TABLE chat_run_events ADD COLUMN delta TEXT")
+            interrupted = connection.execute(
+                "SELECT id FROM chat_runs WHERE status IN ('queued', 'running')"
+            ).fetchall()
+            if interrupted:
+                interrupted_at = datetime.now().astimezone().isoformat()
+                connection.execute("""UPDATE chat_runs SET status = 'failed',
+                    error = 'Chat response interrupted by API restart', updated_at = ?
+                    WHERE status IN ('queued', 'running')""", (interrupted_at,))
+                connection.executemany(
+                    """INSERT INTO chat_run_events(run_id, status, error, created_at)
+                    VALUES(?, 'failed', 'Chat response interrupted by API restart', ?)""",
+                    [(row["id"], interrupted_at) for row in interrupted],
+                )
             connection.execute(
                 "INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, ?)",
                 (datetime.now().astimezone().isoformat(),),
@@ -182,6 +234,9 @@ class SqliteChatRepository:
             active_suite_id=row["active_suite_id"],
             created_at=datetime.fromisoformat(row["created_at"]),
             updated_at=datetime.fromisoformat(row["updated_at"]),
+            owner_id=row["owner_id"],
+            archived_at=datetime.fromisoformat(row["archived_at"]) if row["archived_at"] else None,
+            deleted_at=datetime.fromisoformat(row["deleted_at"]) if row["deleted_at"] else None,
         )
 
     @staticmethod
@@ -198,21 +253,22 @@ class SqliteChatRepository:
             connection.execute("BEGIN IMMEDIATE")
             connection.execute(
                 """INSERT INTO problem_versions
-                (id, problem_id, statement, statement_sha256, created_at)
-                VALUES (?, ?, ?, ?, ?)""",
+                (id, problem_id, statement, statement_sha256, created_at, chat_id)
+                VALUES (?, ?, ?, ?, ?, ?)""",
                 (
                     chat.problem_version.id,
                     chat.problem_version.problem_id,
                     chat.problem_version.statement,
                     chat.problem_version.statement_sha256,
                     chat.problem_version.created_at.isoformat(),
+                    chat.id,
                 ),
             )
             connection.execute(
                 """INSERT INTO chats
                 (id, title, status, problem_version_id, generation_job_id,
-                 active_suite_id, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                 active_suite_id, created_at, updated_at, owner_id, archived_at, deleted_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     chat.id,
                     chat.title,
@@ -222,6 +278,9 @@ class SqliteChatRepository:
                     chat.active_suite_id,
                     chat.created_at.isoformat(),
                     chat.updated_at.isoformat(),
+                    chat.owner_id,
+                    chat.archived_at.isoformat() if chat.archived_at else None,
+                    chat.deleted_at.isoformat() if chat.deleted_at else None,
                 ),
             )
 
@@ -232,10 +291,25 @@ class SqliteChatRepository:
             ).fetchone()
         return self._from_row(row) if row else None
 
-    def list_recent(self, limit: int) -> list[Chat]:
+    def list_recent(self, limit: int, *, owner_id: str = "legacy",
+                    archived: bool = False, deleted: bool = False) -> list[Chat]:
+        visibility = ("c.deleted_at IS NOT NULL" if deleted else
+                      "c.deleted_at IS NULL AND (c.archived_at IS NOT NULL) = ?")
+        parameters = ((owner_id, limit) if deleted else
+                      (owner_id, int(archived), limit))
         with closing(self._connect()) as connection:
             rows = connection.execute(
-                self._select_sql("ORDER BY c.updated_at DESC LIMIT ?"), (limit,)
+                self._select_sql(f"""WHERE c.owner_id = ? AND {visibility}
+                ORDER BY c.updated_at DESC LIMIT ?"""), parameters,
+            ).fetchall()
+        return [self._from_row(row) for row in rows]
+
+    def list_all_for_admin(self, limit: int = 500, offset: int = 0) -> list[Chat]:
+        """Read-only inventory across owners, including archived and soft-deleted chats."""
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                self._select_sql("ORDER BY c.updated_at DESC LIMIT ? OFFSET ?"),
+                (limit, offset),
             ).fetchall()
         return [self._from_row(row) for row in rows]
 
@@ -243,18 +317,45 @@ class SqliteChatRepository:
         with closing(self._connect()) as connection, connection:
             result = connection.execute(
                 """UPDATE chats SET title = ?, status = ?, generation_job_id = ?,
-                active_suite_id = ?, updated_at = ? WHERE id = ?""",
+                active_suite_id = ?, updated_at = ?, owner_id = ?, archived_at = ?,
+                deleted_at = ?, problem_version_id = ? WHERE id = ?""",
                 (
                     chat.title,
                     chat.status.value,
                     chat.generation_job_id,
                     chat.active_suite_id,
                     chat.updated_at.isoformat(),
+                    chat.owner_id,
+                    chat.archived_at.isoformat() if chat.archived_at else None,
+                    chat.deleted_at.isoformat() if chat.deleted_at else None,
+                    chat.problem_version.id,
                     chat.id,
                 ),
             )
             if result.rowcount != 1:
                 raise KeyError(chat.id)
+
+    def add_problem_version(self, version: ProblemVersion, chat_id: str) -> None:
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                """INSERT INTO problem_versions
+                (id, problem_id, statement, statement_sha256, created_at, chat_id)
+                VALUES (?, ?, ?, ?, ?, ?)""",
+                (version.id, version.problem_id, version.statement,
+                 version.statement_sha256, version.created_at.isoformat(), chat_id),
+            )
+
+    def list_problem_versions(self, chat_id: str) -> list[ProblemVersion]:
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                """SELECT * FROM problem_versions WHERE chat_id = ?
+                ORDER BY created_at DESC""", (chat_id,)
+            ).fetchall()
+        return [ProblemVersion(
+            id=row["id"], problem_id=row["problem_id"],
+            statement=row["statement"], statement_sha256=row["statement_sha256"],
+            created_at=datetime.fromisoformat(row["created_at"]),
+        ) for row in rows]
 
     def add_messages(self, messages: list[ChatMessage]) -> None:
         if not messages:
@@ -287,6 +388,133 @@ class SqliteChatRepository:
             )
             for row in rows
         ]
+
+    def recent_owner_messages(self, owner_id: str, exclude_chat_id: str,
+                              limit: int = 20) -> list[ChatMessage]:
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                """SELECT m.* FROM chat_messages m JOIN chats c ON c.id = m.chat_id
+                WHERE c.owner_id = ? AND c.id != ? AND c.deleted_at IS NULL
+                ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?""",
+                (owner_id, exclude_chat_id, limit),
+            ).fetchall()
+        return [ChatMessage(
+            id=row["id"], chat_id=row["chat_id"], role=ChatRole(row["role"]),
+            content=row["content"], created_at=datetime.fromisoformat(row["created_at"]),
+        ) for row in reversed(rows)]
+
+    def relevant_owner_messages(self, owner_id: str, exclude_chat_id: str,
+                                query: str, limit: int = 8) -> list[ChatMessage]:
+        terms = list(dict.fromkeys(
+            term.casefold() for term in re.findall(r"\w{4,}", query)
+        ))[:8]
+        if not terms:
+            return []
+        # Search persisted account history beyond the short recent window.
+        conditions = " OR ".join("LOWER(m.content) LIKE ?" for _ in terms)
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                f"""SELECT m.* FROM chat_messages m JOIN chats c ON c.id = m.chat_id
+                WHERE c.owner_id = ? AND c.id != ? AND c.deleted_at IS NULL
+                  AND m.role = 'user' AND ({conditions})
+                ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?""",
+                (owner_id, exclude_chat_id, *(f"%{term}%" for term in terms), limit),
+            ).fetchall()
+        return [ChatMessage(
+            id=row["id"], chat_id=row["chat_id"], role=ChatRole(row["role"]),
+            content=row["content"], created_at=datetime.fromisoformat(row["created_at"]),
+        ) for row in reversed(rows)]
+
+    def add_run(self, run_id: str, chat_id: str, message_id: str) -> None:
+        now = datetime.now().astimezone().isoformat()
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                """INSERT INTO chat_runs(id, chat_id, user_message_id, status,
+                created_at, updated_at) VALUES(?, ?, ?, 'queued', ?, ?)""",
+                (run_id, chat_id, message_id, now, now),
+            )
+            connection.execute(
+                "INSERT INTO chat_run_events(run_id, status, created_at) VALUES(?, 'queued', ?)",
+                (run_id, now),
+            )
+
+    def get_run(self, run_id: str) -> dict | None:
+        with closing(self._connect()) as connection:
+            row = connection.execute("SELECT * FROM chat_runs WHERE id = ?", (run_id,)).fetchone()
+        return dict(row) if row else None
+
+    def list_runs(self, chat_id: str) -> list[dict]:
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                "SELECT * FROM chat_runs WHERE chat_id = ? ORDER BY created_at DESC", (chat_id,)
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def list_run_events(self, run_id: str, after_id: int = 0) -> list[dict]:
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                """SELECT * FROM chat_run_events WHERE run_id = ? AND id > ?
+                ORDER BY id""", (run_id, after_id),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def append_run_delta(self, run_id: str, delta: str) -> bool:
+        if not delta:
+            return True
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            active = connection.execute(
+                "SELECT 1 FROM chat_runs WHERE id = ? AND status = 'running'",
+                (run_id,),
+            ).fetchone()
+            if active is None:
+                return False
+            connection.execute(
+                """INSERT INTO chat_run_events(run_id, status, delta, created_at)
+                VALUES(?, 'delta', ?, ?)""",
+                (run_id, delta, datetime.now().astimezone().isoformat()),
+            )
+        return True
+
+    def transition_run(self, run_id: str, from_status: str, to_status: str,
+                       error: str | None = None) -> bool:
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            now = datetime.now().astimezone().isoformat()
+            result = connection.execute(
+                """UPDATE chat_runs SET status = ?, error = ?, updated_at = ?
+                WHERE id = ? AND status = ?""",
+                (to_status, error, now, run_id, from_status),
+            )
+            if result.rowcount == 1:
+                connection.execute(
+                    """INSERT INTO chat_run_events(run_id, status, error, created_at)
+                    VALUES(?, ?, ?, ?)""", (run_id, to_status, error, now),
+                )
+        return result.rowcount == 1
+
+    def complete_run(self, run_id: str, message: ChatMessage) -> bool:
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            result = connection.execute(
+                """UPDATE chat_runs SET status = 'succeeded', updated_at = ?
+                WHERE id = ? AND status = 'running'""",
+                (message.created_at.isoformat(), run_id),
+            )
+            if result.rowcount != 1:
+                return False
+            connection.execute(
+                """INSERT INTO chat_messages(id, chat_id, role, content, created_at)
+                VALUES (?, ?, ?, ?, ?)""",
+                (message.id, message.chat_id, message.role.value,
+                 message.content, message.created_at.isoformat()),
+            )
+            connection.execute(
+                """INSERT INTO chat_run_events(run_id, status, created_at)
+                VALUES(?, 'succeeded', ?)""",
+                (run_id, message.created_at.isoformat()),
+            )
+        return True
 
     @staticmethod
     def _job_from_row(row: sqlite3.Row) -> GenerationJob:
@@ -419,9 +647,27 @@ class SqliteChatRepository:
                 ChatStatus(chat_status)
                 connection.execute(
                     """UPDATE chats SET status = ?, updated_at = ?
-                    WHERE id = ? AND status NOT IN ('ready', 'degraded_ready')""",
-                    (chat_status, now.isoformat(), row["chat_id"]),
+                    WHERE id = ? AND generation_job_id = ?
+                    AND status NOT IN ('ready', 'degraded_ready')""",
+                    (chat_status, now.isoformat(), row["chat_id"], job_id),
                 )
+            if next_status in TERMINAL_JOB_STATUSES and row["chat_id"]:
+                active = connection.execute(
+                    "SELECT 1 FROM chats WHERE id = ? AND generation_job_id = ?",
+                    (row["chat_id"], job_id),
+                ).fetchone()
+                if active:
+                    notice = {
+                        GenerationJobStatus.SUCCEEDED: "Testcase đã hoàn thành. Bạn có thể tiếp tục hỏi hoặc nộp bài.",
+                        GenerationJobStatus.FAILED: "Sinh testcase thất bại. Bạn vẫn có thể tiếp tục trò chuyện và thử tạo lại.",
+                        GenerationJobStatus.CANCELED: "Đã dừng sinh testcase. Cuộc trò chuyện vẫn tiếp tục.",
+                    }[next_status]
+                    connection.execute(
+                        """INSERT INTO chat_messages(id, chat_id, role, content, created_at)
+                        VALUES (?, ?, 'assistant', ?, ?)""",
+                        (f"msg_{uuid.uuid4().hex}", row["chat_id"], notice,
+                         now.isoformat()),
+                    )
             self._insert_event(connection, event)
         return event
 

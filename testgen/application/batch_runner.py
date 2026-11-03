@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from ..infrastructure.file_run_store import FileRunStore
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -52,6 +53,9 @@ def child_cli_args(raw_args: list[str]) -> list[str]:
         if token in {"--batch-fail-fast"}:
             index += 1
             continue
+        if token == "--evaluation-holdout":
+            index += 1
+            continue
         if token == "--output":
             index += 2
             continue
@@ -73,7 +77,24 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
         parser.error(
             "--statement, --resume-oracle and --oracle-cache only apply to a single problem"
         )
-    if args.problem_range:
+    if getattr(args, "evaluation_holdout", False):
+        manifest_path = ROOT / "config" / "evaluation_holdout_50.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        problems = [row["problem_id"] for row in manifest["problems"]]
+        if len(problems) != 50 or len(set(problems)) != 50:
+            parser.error("evaluation holdout manifest must contain 50 distinct problems")
+        for row in manifest["problems"]:
+            statement_path = ROOT / "data" / "problems" / row["problem_id"] / "statement.md"
+            if (not statement_path.is_file() or
+                    hashlib.sha256(statement_path.read_text(encoding="utf-8").encode()).hexdigest()
+                    != row["statement_sha256"]):
+                parser.error(f"evaluation holdout statement changed: {row['problem_id']}")
+        selection = {
+            "kind": "evaluation_holdout",
+            "seed": manifest["seed"],
+            "problem_ids_sha256": manifest["problem_ids_sha256"],
+        }
+    elif args.problem_range:
         try:
             problems = discover_problem_range(
                 ROOT / "data" / "problems", *args.problem_range
@@ -106,6 +127,7 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
     logs_dir = batch_output / "logs"
     logs_dir.mkdir(exist_ok=True)
     report_path = batch_output / "batch-report.json"
+    minimum_cases = getattr(args, "min_total_cases", None)
     batch_report: dict = {
         "selection": selection,
         "started_at": datetime.now().astimezone().isoformat(),
@@ -126,13 +148,15 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
         flush=True,
     )
     for position, problem in enumerate(problems, start=1):
+        oracle_eligible = not (selection["kind"] == "evaluation_holdout"
+                               and not RANGE_PROBLEM_ID.fullmatch(problem))
         problem_output = batch_output / "problems" / problem
         problem_output.parent.mkdir(parents=True, exist_ok=True)
         log_path = logs_dir / f"{problem}.log"
         command = [
             sys.executable,
             str(ROOT / "main.py"),
-            *common_args,
+            *(token for token in common_args if oracle_eligible or token != "--oracle"),
             "--problem",
             problem,
             "--output",
@@ -159,6 +183,8 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
             "log": str(log_path),
             "report": str(problem_report_path) if problem_report_path.is_file() else None,
         }
+        if selection["kind"] == "evaluation_holdout":
+            result["oracle_eligible"] = oracle_eligible
         if problem_report_path.is_file():
             problem_report = json.loads(problem_report_path.read_text(encoding="utf-8"))
             if (completed.returncode == 0
@@ -166,6 +192,9 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
                 result["status"] = "degraded"
             result.update({
                 "cases": len(problem_report.get("cases", [])),
+                "minimum_cases": minimum_cases,
+                "below_case_floor": (minimum_cases is not None and
+                                     len(problem_report.get("cases", [])) < minimum_cases),
                 "stop_reason": problem_report.get("stop_reason"),
                 "llm_metrics": problem_report.get("llm_metrics"),
                 "llm_holdout_metrics": problem_report.get("llm_holdout_metrics"),
@@ -176,6 +205,9 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
                 "degradation_reasons": problem_report.get("degradation_reasons", []),
                 "oracle_status": problem_report.get("oracle_status"),
             })
+            if result["below_case_floor"]:
+                result["status"] = "failed"
+                result["reason"] = "suite below fixed batch testcase floor"
         batch_report["results"].append(result)
         batch_report["completed"] += 1
         batch_report[result["status"]] += 1
@@ -186,7 +218,7 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
             flush=True,
         )
         print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
-        if completed.returncode != 0 and args.batch_fail_fast:
+        if result["status"] == "failed" and args.batch_fail_fast:
             break
 
     batch_report["finished_at"] = datetime.now().astimezone().isoformat()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
 import uuid
 
 from ..entities import Chat, ChatMessage, ChatRole
@@ -16,10 +17,13 @@ class ConversationService:
         chats: ChatService,
         repository: ConversationRepository,
         composer: StatementComposer,
+        responder=None,
     ):
         self.chats = chats
         self.repository = repository
         self.composer = composer
+        self.responder = responder
+        self.executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="chat-run")
 
     def start(self, user_message: str) -> tuple[Chat, list[ChatMessage]]:
         message = user_message.strip()
@@ -49,3 +53,86 @@ class ConversationService:
     def messages(self, chat_id: str) -> list[ChatMessage]:
         self.chats.get(chat_id)
         return self.repository.list_messages(chat_id)
+
+    def send(self, chat_id: str, content: str) -> ChatMessage:
+        chat = self.chats.get(chat_id)
+        if chat.deleted_at:
+            raise ValueError("deleted chat cannot receive messages")
+        content = content.strip()
+        if not 1 <= len(content) <= 100_000:
+            raise ValueError("content must contain 1..100000 characters")
+        message = ChatMessage(
+            id=f"msg_{uuid.uuid4().hex}", chat_id=chat_id,
+            role=ChatRole.USER, content=content,
+            created_at=datetime.now(timezone.utc),
+        )
+        self.repository.add_messages([message])
+        run_id = f"run_{uuid.uuid4().hex}"
+        self.repository.add_run(run_id, chat_id, message.id)
+        self.executor.submit(self._answer, run_id, chat_id, chat.owner_id)
+        return message
+
+    def _answer(self, run_id: str, chat_id: str, owner_id: str) -> None:
+        if not self.repository.transition_run(run_id, "queued", "running"):
+            return
+        try:
+            chat = self.repository.get(chat_id)
+            messages = self.repository.list_messages(chat_id)[-20:]
+            recent = self.repository.recent_owner_messages(owner_id, chat_id, 12)
+            relevant = self.repository.relevant_owner_messages(
+                owner_id, chat_id, messages[-1].content, 8,
+            )
+            memory = list({item.id: item for item in [*relevant, *recent]}.values())
+            prior_chats = self.chats.repository.list_recent(10, owner_id=owner_id)
+            if self.responder is None:
+                raise RuntimeError("chat responder is not configured")
+            parts = []
+            total_chars = 0
+            if hasattr(self.responder, "stream_reply"):
+                chunks = self.responder.stream_reply(chat, messages, memory, prior_chats)
+            else:
+                chunks = [self.responder.reply(chat, messages, memory, prior_chats)]
+            for chunk in chunks:
+                if not isinstance(chunk, str):
+                    raise TypeError("AI reply chunks must be text")
+                if not self.repository.append_run_delta(run_id, chunk):
+                    return  # The user canceled this run.
+                parts.append(chunk)
+                total_chars += len(chunk)
+                if total_chars > 200_000:
+                    raise ValueError("AI reply exceeded the size limit")
+            reply = "".join(parts).strip()
+            if not reply:
+                raise ValueError("AI returned an empty reply")
+            self.repository.complete_run(run_id, ChatMessage(
+                    id=f"msg_{uuid.uuid4().hex}", chat_id=chat_id,
+                    role=ChatRole.ASSISTANT, content=reply,
+                    created_at=datetime.now(timezone.utc),
+                ))
+        except Exception as error:
+            self.repository.transition_run(run_id, "running", "failed", str(error)[:500])
+
+    def runs(self, chat_id: str) -> list[dict]:
+        self.chats.get(chat_id)
+        return self.repository.list_runs(chat_id)
+
+    def run(self, chat_id: str, run_id: str) -> dict:
+        self.chats.get(chat_id)
+        run = self.repository.get_run(run_id)
+        if run is None or run["chat_id"] != chat_id:
+            raise LookupError(run_id)
+        return run
+
+    def run_events(self, chat_id: str, run_id: str, after_id: int = 0) -> list[dict]:
+        self.run(chat_id, run_id)
+        return self.repository.list_run_events(run_id, after_id)
+
+    def cancel(self, chat_id: str, run_id: str) -> dict:
+        run = self.run(chat_id, run_id)
+        for state in ("queued", "running"):
+            if self.repository.transition_run(run_id, state, "canceled"):
+                break
+        return self.run(chat_id, run_id)
+
+    def shutdown(self) -> None:
+        self.executor.shutdown(wait=False, cancel_futures=True)

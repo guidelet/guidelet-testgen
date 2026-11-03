@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import asyncio
+import json
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi.responses import StreamingResponse
 
 from ...model.use_cases import ChatNotFoundError, ChatService, ConversationService
 from ...model.entities import Chat
@@ -12,6 +15,8 @@ from ..schemas import (
     ChatDetailResponse, ChatMessageResponse, ChatResponse, CreateChatRequest,
     StartChatRequest,
 )
+from ..schemas.chats import (RenameChatRequest, ReviseStatementRequest,
+                              SendMessageRequest, ProblemVersionResponse)
 
 
 def create_chat_router(
@@ -50,8 +55,10 @@ def create_chat_router(
         return ChatResponse.from_entity(chat)
 
     @router.get("", response_model=list[ChatResponse])
-    def list_chats(limit: int = Query(default=20, ge=1, le=100)) -> list[ChatResponse]:
-        return [ChatResponse.from_entity(chat) for chat in service.list_recent(limit)]
+    def list_chats(limit: int = Query(default=20, ge=1, le=100),
+                   archived: bool = False, deleted: bool = False) -> list[ChatResponse]:
+        return [ChatResponse.from_entity(chat) for chat in service.list_recent(
+            limit, archived=archived, deleted=deleted)]
 
     @router.post(
         "/from-message",
@@ -94,6 +101,76 @@ def create_chat_router(
         except ChatNotFoundError:
             raise HTTPException(status_code=404, detail="chat not found") from None
 
+    @router.post("/{chat_id}/messages", response_model=ChatMessageResponse)
+    def send_message(chat_id: str, body: SendMessageRequest) -> ChatMessageResponse:
+        if conversations is None:
+            raise HTTPException(status_code=503, detail="conversation service is not configured")
+        try:
+            return ChatMessageResponse.from_entity(conversations.send(chat_id, body.content))
+        except ChatNotFoundError:
+            raise HTTPException(status_code=404, detail="chat not found") from None
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from None
+
+    @router.get("/{chat_id}/runs")
+    def list_runs(chat_id: str) -> list[dict]:
+        if conversations is None:
+            raise HTTPException(status_code=503, detail="conversation service is not configured")
+        try:
+            return conversations.runs(chat_id)
+        except ChatNotFoundError:
+            raise HTTPException(status_code=404, detail="chat not found") from None
+
+    @router.get("/{chat_id}/runs/{run_id}")
+    def get_run(chat_id: str, run_id: str) -> dict:
+        try:
+            return conversations.run(chat_id, run_id)
+        except (ChatNotFoundError, LookupError):
+            raise HTTPException(status_code=404, detail="run not found") from None
+
+    @router.delete("/{chat_id}/runs/{run_id}")
+    def cancel_run(chat_id: str, run_id: str) -> dict:
+        try:
+            return conversations.cancel(chat_id, run_id)
+        except (ChatNotFoundError, LookupError):
+            raise HTTPException(status_code=404, detail="run not found") from None
+
+    @router.get("/{chat_id}/runs/{run_id}/events")
+    def run_events(chat_id: str, run_id: str, request: Request,
+                   last_event_id: int = Header(default=0, alias="Last-Event-ID", ge=0)) -> StreamingResponse:
+        try:
+            conversations.run(chat_id, run_id)
+        except (ChatNotFoundError, LookupError):
+            raise HTTPException(status_code=404, detail="run not found") from None
+
+        async def stream():
+            cursor = last_event_id
+            while True:
+                for event in conversations.run_events(chat_id, run_id, cursor):
+                    cursor = event["id"]
+                    kind = "delta" if event["status"] == "delta" else "checkpoint"
+                    yield f"id: {cursor}\nevent: {kind}\ndata: {json.dumps(event)}\n\n"
+                run = conversations.run(chat_id, run_id)
+                if run["status"] in {"succeeded", "failed", "canceled"}:
+                    return
+                if await request.is_disconnected():
+                    return
+                await asyncio.sleep(0.2)
+
+        return StreamingResponse(stream(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache"})
+
+    @router.get("/{chat_id}/runs/{run_id}/updates")
+    def run_updates(chat_id: str, run_id: str,
+                    after: int = Query(default=0, ge=0)) -> dict:
+        """Short polling fallback for networks that do not forward SSE."""
+        try:
+            run = conversations.run(chat_id, run_id)
+            events = conversations.run_events(chat_id, run_id, after)
+        except (ChatNotFoundError, LookupError):
+            raise HTTPException(status_code=404, detail="run not found") from None
+        return {"run": run, "events": events}
+
     @router.get("/{chat_id}", response_model=ChatDetailResponse)
     def get_chat(chat_id: str) -> ChatDetailResponse:
         try:
@@ -102,5 +179,62 @@ def create_chat_router(
             raise HTTPException(status_code=404, detail="chat not found") from None
         messages = conversations.messages(chat_id) if conversations else []
         return ChatDetailResponse.from_conversation(chat, messages)
+
+    @router.patch("/{chat_id}", response_model=ChatResponse)
+    def rename_chat(chat_id: str, body: RenameChatRequest) -> ChatResponse:
+        try:
+            return ChatResponse.from_entity(service.rename(chat_id, body.title))
+        except ChatNotFoundError:
+            raise HTTPException(status_code=404, detail="chat not found") from None
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from None
+
+    @router.post("/{chat_id}/archive", response_model=ChatResponse)
+    def archive_chat(chat_id: str) -> ChatResponse:
+        try:
+            return ChatResponse.from_entity(service.archive(chat_id))
+        except ChatNotFoundError:
+            raise HTTPException(status_code=404, detail="chat not found") from None
+
+    @router.post("/{chat_id}/unarchive", response_model=ChatResponse)
+    def unarchive_chat(chat_id: str) -> ChatResponse:
+        try:
+            return ChatResponse.from_entity(service.archive(chat_id, False))
+        except ChatNotFoundError:
+            raise HTTPException(status_code=404, detail="chat not found") from None
+
+    @router.delete("/{chat_id}", response_model=ChatResponse)
+    def delete_chat(chat_id: str) -> ChatResponse:
+        try:
+            return ChatResponse.from_entity(service.delete(chat_id))
+        except ChatNotFoundError:
+            raise HTTPException(status_code=404, detail="chat not found") from None
+
+    @router.post("/{chat_id}/restore", response_model=ChatResponse)
+    def restore_chat(chat_id: str) -> ChatResponse:
+        try:
+            return ChatResponse.from_entity(service.restore(chat_id))
+        except ChatNotFoundError:
+            raise HTTPException(status_code=404, detail="chat not found") from None
+
+    @router.post("/{chat_id}/statement-versions", response_model=ChatResponse)
+    def revise_statement(chat_id: str, body: ReviseStatementRequest) -> ChatResponse:
+        try:
+            return ChatResponse.from_entity(service.revise_statement(chat_id, body.statement))
+        except ChatNotFoundError:
+            raise HTTPException(status_code=404, detail="chat not found") from None
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from None
+
+    @router.get("/{chat_id}/statement-versions", response_model=list[ProblemVersionResponse])
+    def statement_versions(chat_id: str) -> list[ProblemVersionResponse]:
+        try:
+            versions = service.statement_versions(chat_id)
+        except ChatNotFoundError:
+            raise HTTPException(status_code=404, detail="chat not found") from None
+        return [ProblemVersionResponse(
+            id=item.id, problem_id=item.problem_id, statement=item.statement,
+            statement_sha256=item.statement_sha256, created_at=item.created_at,
+        ) for item in versions]
 
     return router

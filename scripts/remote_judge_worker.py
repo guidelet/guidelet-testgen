@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -88,15 +90,23 @@ def _stage_source(request: dict, source: Path) -> None:
 
 def _container_args(request: dict, source: Path, work: Path, input_index: int = 0) -> tuple[list[str], str, float]:
     limits = request.get("limits") or {}
-    timeout = max(1.0, min(float(request.get("timeout", 5)), 120.0))
+    timeout = max(0.1, min(float(request.get("timeout", 5)), 120.0))
     run_id = _required_id(request, "run_id")
     image = request.get("image")
     command = request.get("command")
     if not isinstance(image, str) or not image or not isinstance(command, str) or not command:
         raise ValueError("Invalid image or command")
     container = f"tg-{run_id[:10]}-{input_index:04d}-{uuid.uuid4().hex[:8]}"
+    peak_name = f".{container}.memory-peak"
+    oom_name = f".{container}.memory-events"
+    wrapped = (f"timeout -s TERM -k 1s {timeout:g}s sh -lc {shlex.quote(command)}; "
+               "rc=$?; (cat /sys/fs/cgroup/memory.peak 2>/dev/null || "
+               "cat /sys/fs/cgroup/memory/memory.max_usage_in_bytes 2>/dev/null) "
+               f"> /work/{peak_name}; "
+               f"cat /sys/fs/cgroup/memory.events > /work/{oom_name} 2>/dev/null; "
+               "exit $rc")
     args = [
-        "docker", "run", "--rm", "--name", container,
+        "docker", "run", "--name", container,
         "--label", OWNER_LABEL, "--label", f"testgen.run={run_id}",
         "-i", "--network", "none", "--read-only", "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges",
@@ -107,9 +117,10 @@ def _container_args(request: dict, source: Path, work: Path, input_index: int = 
         "--tmpfs", f"/tmp:rw,nosuid,size={limits.get('tmpfs_size', '32m')}",
         "--mount", f"type=bind,src={source.resolve()},dst=/src,readonly",
         "--mount", f"type=bind,src={work.resolve()},dst=/work",
-        image, "timeout", "-s", "TERM", "-k", "1s", f"{timeout:g}s",
-        "sh", "-lc", command,
+        image, "sh", "-lc", wrapped,
     ]
+    if os.name == "posix":
+        args[2:2] = ["--user", f"{os.getuid()}:{os.getgid()}"]
     grace = max(1.0, min(float(limits.get("docker_startup_grace_seconds", 30)), 120.0))
     return args, container, timeout + grace
 
@@ -125,6 +136,22 @@ def _run_one(request: dict, source: Path, work: Path, input_text: str, index: in
         )
         detail = cleanup["err"].strip() or cleanup["out"].strip()
         return {"code": 125, "out": "", "err": f"Docker invocation timed out; cleanup {container}: {detail}", "timed_out": False}
+    inspected = run_command(["docker", "inspect", "--format", "{{.State.OOMKilled}}", container], timeout=10)
+    run_command(["docker", "rm", "-f", container], timeout=10)
+    result["oom_killed"] = inspected["code"] == 0 and inspected["out"].strip().lower() == "true"
+    oom_path = work / f".{container}.memory-events"
+    try:
+        events = dict(line.split() for line in oom_path.read_text(encoding="utf-8").splitlines())
+        result["oom_killed"] = result["oom_killed"] or int(events.get("oom_kill", "0")) > 0
+    except (OSError, ValueError):
+        pass
+    oom_path.unlink(missing_ok=True)
+    peak_path = work / f".{container}.memory-peak"
+    try:
+        result["memory_kb"] = (int(peak_path.read_text(encoding="utf-8").strip()) + 1023) // 1024
+    except (OSError, ValueError):
+        result["memory_kb"] = None
+    peak_path.unlink(missing_ok=True)
     result["out"] = result["out"][: int(limits.get("stdout_limit_bytes", 65536))]
     result["err"] = result["err"][: int(limits.get("stderr_limit_bytes", 8192))]
     return result

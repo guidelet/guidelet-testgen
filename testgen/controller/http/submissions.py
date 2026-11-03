@@ -7,6 +7,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from ...model.entities import Submission
+from ...model.use_cases.chats import request_owner
 from ...model.use_cases import (
     SubmissionNotFoundError,
     SubmissionService,
@@ -34,6 +35,9 @@ def create_submission_router(
     def create_submission(
         chat_id: str, body: CreateSubmissionRequest,
     ) -> SubmissionResponse:
+        chat = service.chats.get(chat_id)
+        if chat is None or (request_owner.get() != "legacy" and chat.owner_id != request_owner.get()):
+            raise HTTPException(status_code=404, detail="chat not found")
         try:
             submission = submit(
                 chat_id=chat_id, language=body.language, source=body.source,
@@ -50,6 +54,9 @@ def create_submission_router(
     def get_submission(submission_id: str) -> SubmissionResponse:
         try:
             submission = service.get(submission_id)
+            chat = service.chats.get(submission.chat_id)
+            if chat is None or (request_owner.get() != "legacy" and chat.owner_id != request_owner.get()):
+                raise HTTPException(status_code=404, detail="submission not found")
         except SubmissionNotFoundError:
             raise HTTPException(status_code=404, detail="submission not found") from None
         return SubmissionResponse.from_entity(submission)

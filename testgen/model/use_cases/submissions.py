@@ -86,6 +86,21 @@ class SubmissionService:
         self.submissions.replace_submission(updated)
         return updated
 
+    def record_case(self, submission_id: str, result: SubmissionCaseResult) -> Submission:
+        submission = self.get(submission_id)
+        if submission.status != SubmissionStatus.RUNNING:
+            raise ValueError("submission is not running")
+        if result.ordinal != len(submission.results) + 1 or result.ordinal > submission.total_cases:
+            raise ValueError("testcase result is out of order")
+        results = (*submission.results, result)
+        updated = replace(
+            submission,
+            results=results,
+            passed_cases=sum(item.verdict == SubmissionVerdict.AC for item in results),
+        )
+        self.submissions.replace_submission(updated)
+        return updated
+
     def complete(
         self,
         submission_id: str,

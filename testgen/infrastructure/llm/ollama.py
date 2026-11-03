@@ -519,7 +519,9 @@ class OllamaClient:
                  post_request_cooldown_seconds: float = 0,
                  timeout_cooldown_seconds: float = 0,
                  transport_attempts: int = 3,
-                 transport_retry_delay_seconds: float = 2):
+                 transport_retry_delay_seconds: float = 2,
+                 seed: int = 42,
+                 decoding=None):
         if json_attempts < 1:
             raise ValueError("json_attempts must be >= 1")
         if timeout_seconds <= 0:
@@ -552,6 +554,13 @@ class OllamaClient:
         self.api_style = api_style
         self.api_key = api_key
         self.max_output_tokens = max_output_tokens
+        self.seed = seed
+        # Optional experiment DecodingConfig. When None the historical
+        # per-task defaults below are used unchanged.
+        self.decoding = decoding
+        if decoding is not None:
+            self.seed = decoding.seed
+        self._call_stats = threading.local()
         # These legacy soft-timeout fields remain accepted for config/API
         # compatibility. A timed-out HTTP request is never resent to the same
         # endpoint: the old server-side job may still be running, so retrying
@@ -729,6 +738,75 @@ class OllamaClient:
         return self.ask_json(request.prompt, request.label, request.response_model,
                              task_type=request.task_type)
 
+    def _local(self) -> threading.local:
+        # Tests sometimes build clients with __new__; create lazily.
+        local = self.__dict__.get("_call_stats")
+        if local is None:
+            local = self.__dict__["_call_stats"] = threading.local()
+        return local
+
+    def _stats(self) -> dict:
+        local = self._local()
+        stats = getattr(local, "value", None)
+        if stats is None:
+            stats = local.value = {}
+        return stats
+
+    def pop_call_stats(self) -> dict:
+        """Return and reset usage of the last ask_json call on this thread."""
+        local = self._local()
+        stats = getattr(local, "value", None) or {}
+        local.value = {}
+        return stats
+
+    def _note_usage(self, envelope: object) -> None:
+        stats = self._stats()
+        if not isinstance(envelope, dict):
+            return
+        if self.api_style == "openai":
+            usage = envelope.get("usage") or {}
+            prompt_tokens = usage.get("prompt_tokens")
+            completion_tokens = usage.get("completion_tokens")
+            finish = ((envelope.get("choices") or [{}])[0] or {}).get("finish_reason")
+        else:
+            prompt_tokens = envelope.get("prompt_eval_count")
+            completion_tokens = envelope.get("eval_count")
+            finish = envelope.get("done_reason")
+        for key, value in (("prompt_tokens", prompt_tokens),
+                           ("completion_tokens", completion_tokens)):
+            if isinstance(value, int):
+                stats[key] = stats.get(key, 0) + value
+        if finish:
+            stats["finish_reason"] = finish
+
+    def _sampling(self, source_generation: bool, repetition_sensitive: bool) -> dict:
+        """Sampling values shared by both wire formats."""
+        d = self.__dict__.get("decoding")
+        if d is None:
+            values = {"temperature": 0.15 if source_generation else 0}
+            if repetition_sensitive:
+                values.update({"top_p": 0.9, "repeat_penalty": 1.12,
+                               "repeat_last_n": 256})
+            return values
+        if getattr(d, "per_task_defaults", False):
+            values = {"temperature": d.source_temperature if source_generation
+                      else d.temperature}
+            if repetition_sensitive:
+                for key in ("top_p", "repeat_penalty", "repeat_last_n"):
+                    value = getattr(d, key)
+                    if value is not None:
+                        values[key] = value
+            return values
+        values = {"temperature": d.source_temperature if source_generation
+                  else d.temperature}
+        # Experiment arms apply one sampler to every task of a side so that
+        # no model gets a task-specific advantage.
+        for key in ("top_p", "repeat_penalty", "repeat_last_n"):
+            value = getattr(d, key)
+            if value is not None:
+                values[key] = value
+        return values
+
     def ask_json(self, prompt: str, label: str = "Ollama",
                  response_model: type[BaseModel] | None = None, *,
                  task_type: TaskType = TaskType.GENERIC) -> dict:
@@ -778,7 +856,10 @@ class OllamaClient:
             or task_type == TaskType.REPAIR_COVERAGE_EVIDENCE
         )
         repetition_sensitive_task = source_generation or compact_witness_task
+        self._local().value = {"json_attempts": 0, "outcome": "error"}
+        sampling = self._sampling(source_generation, repetition_sensitive_task)
         for attempt in range(1, self.json_attempts + 1):
+            self._stats()["json_attempts"] = attempt
             request_chars = sum(
                 len(str(message.get("content", ""))) for message in messages
             )
@@ -787,7 +868,7 @@ class OllamaClient:
                     "model": self.model,
                     "stream": False,
                     "messages": messages,
-                    "temperature": 0.15 if source_generation else 0,
+                    "seed": self.seed,
                     "max_tokens": self.max_output_tokens,
                     "response_format": {"type": "json_object"},
                     # llama.cpp forwards these values to the model's chat
@@ -797,28 +878,20 @@ class OllamaClient:
                     # hidden or tagged thinking text.
                     "chat_template_kwargs": {"enable_thinking": False},
                 }
-                if repetition_sensitive_task:
-                    # llama.cpp sampler extensions. Greedy decoding on local
-                    # Gemma can enter long repeated source/reasoning loops.
-                    payload.update({
-                        "top_p": 0.9,
-                        "repeat_penalty": 1.12,
-                        "repeat_last_n": 256,
-                    })
+                # temperature plus, for repetition-sensitive tasks (or every
+                # task under an experiment DecodingConfig), the llama.cpp
+                # sampler extensions that stop long repeated loops.
+                payload.update(sampling)
                 endpoint = "/v1/chat/completions"
             else:
                 options = {
-                    "temperature": 0,
+                    "seed": self.seed,
                     "num_predict": self.max_output_tokens,
+                    **sampling,
                 }
-                if repetition_sensitive_task:
-                    options.update({
-                        "top_p": 0.9,
-                        "repeat_penalty": 1.12,
-                        "repeat_last_n": 256,
-                    })
-                if source_generation:
-                    options["temperature"] = 0.15
+                decoding = self.__dict__.get("decoding")
+                if decoding is not None and decoding.num_ctx:
+                    options["num_ctx"] = decoding.num_ctx
                 payload = {
                     "model": self.model,
                     "stream": False,
@@ -869,6 +942,7 @@ class OllamaClient:
                         if self.api_style == "openai"
                         else envelope["message"]["content"]
                     ).strip()
+                    self._note_usage(envelope)
                     break
                 except BaseException as error:
                     retryable = self._is_retryable_transport_error(error)
@@ -996,6 +1070,7 @@ class OllamaClient:
                         locally_repaired=repair_mode != "exact",
                         repair_mode=repair_mode,
                     )
+                self._stats()["outcome"] = "ok" if repair_mode == "exact" else "repaired"
                 return result
             except (json.JSONDecodeError, ValueError) as error:
                 error_kind, error_details = _response_error_details(error)
@@ -1015,6 +1090,8 @@ class OllamaClient:
                             salvaged_items=kept_count,
                             dropped_items=dropped_count,
                         )
+                    self._stats().update({"outcome": "salvaged",
+                                          "dropped_items": dropped_count})
                     return result
                 if self.progress:
                     self.progress.latency(
@@ -1036,6 +1113,7 @@ class OllamaClient:
                                 "Dừng retry response lặp/quá dài; trả mảng rỗng "
                                 "để pipeline chuyển sang top-up/fallback an toàn"
                             )
+                        self._stats()["outcome"] = "runaway_empty"
                         return empty_result
                 if attempt == self.json_attempts:
                     excerpt = raw[:240].replace("\n", "\\n")

@@ -64,6 +64,6 @@ def test_runtime_catalog_and_online_judge_macro(tmp_path):
     source = tmp_path / "main.cpp"
     source.write_text("#ifndef ONLINE_JUDGE\n#error missing macro\n#endif\nint main(){}")
     judge = DockerJudge(tmp_path / "build")
-    with patch.object(judge, "_run", return_value=(0, "", "", False)) as run:
+    with patch.object(judge, "_run", return_value=(0, "", "", False, False, None)) as run:
         assert judge.compile(Solution("test", "user", "C++", source, dialect="C++20")).verdict == "PASS"
     assert "-DONLINE_JUDGE" in run.call_args.args[3]

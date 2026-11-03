@@ -3,12 +3,14 @@
 from pathlib import Path
 import tempfile
 import time
+from collections.abc import Callable
 
 from ..checker import checker_from_profile
 from ..docker_judge import DockerJudge
 from ..domain import Solution
 from ..model.online_judge import OnlineJudgePort
 from ..runtime import RuntimeCatalog
+from ..api.judge_operations import JudgeCanceled
 
 
 class DockerOnlineJudge(OnlineJudgePort):
@@ -25,7 +27,15 @@ class DockerOnlineJudge(OnlineJudgePort):
             if not self.catalog.images[runtime.image].get("oracle_only", False)
         ]
 
-    def judge(self, request: dict) -> dict:
+    def judge(
+        self, request: dict, should_cancel: Callable[[], bool] | None = None,
+        progress: Callable[[dict], None] | None = None,
+    ) -> dict:
+        def check_cancel() -> None:
+            if should_cancel is not None and should_cancel():
+                raise JudgeCanceled()
+
+        check_cancel()
         runtime = next((r for r in self.catalog.runtimes if r.id == request["language"]), None)
         allowed = {row["id"] for row in self.languages()}
         if runtime is None or runtime.id not in allowed:
@@ -40,23 +50,36 @@ class DockerOnlineJudge(OnlineJudgePort):
             judge = DockerJudge(work / "build", self.catalog)
             judge.limits["run_timeout_seconds"] = request["timeLimitMs"] / 1000
             judge.limits["memory"] = f"{request['memoryLimitMb']}m"
+            check_cancel()
+            compile_started = time.monotonic()
             compiled = judge.compile(solution)
+            if progress is not None:
+                progress({"phase": "compile", "elapsed_ms": round((time.monotonic() - compile_started) * 1000),
+                          "verdict": compiled.verdict, "memory_kb": compiled.memory_kb})
+            check_cancel()
             if compiled.verdict == "CE":
                 return {"mode": "ONLINE_JUDGE", "compileError": compiled.stderr, "results": []}
             if compiled.verdict != "PASS":
                 raise RuntimeError(compiled.stderr or compiled.verdict)
             results = []
             for case in request["tests"]:
+                check_cancel()
                 started = time.monotonic()
                 result = judge.execute(solution, case["id"], case["input_text"])
+                check_cancel()
                 verdict = result.verdict
                 if verdict == "PASS":
                     verdict = "AC" if checker.accepts_case(
                         result.actual, case["expected_output"], case["input_text"]
                     ) else "WA"
-                if verdict not in {"AC", "WA", "RE", "TLE"}:
+                if verdict not in {"AC", "WA", "RE", "TLE", "MLE"}:
                     raise RuntimeError(result.stderr or verdict)
+                elapsed_ms = round((time.monotonic() - started) * 1000)
+                if progress is not None:
+                    progress({"phase": "case", "case_id": case["id"], "elapsed_ms": elapsed_ms,
+                              "verdict": verdict, "memory_kb": result.memory_kb})
                 results.append({"id": case["id"], "verdict": verdict,
                                 "stdout": result.actual, "stderr": result.stderr,
-                                "elapsedMs": round((time.monotonic() - started) * 1000)})
+                                "elapsedMs": elapsed_ms,
+                                "memoryKb": result.memory_kb})
             return {"mode": "ONLINE_JUDGE", "results": results}

@@ -24,7 +24,7 @@ class StartChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     message: str = Field(min_length=1, max_length=2_000_000)
-    generate_testcases: bool = True
+    generate_testcases: bool = False
     options: ProductGenerationOptions = Field(default_factory=ProductGenerationOptions)
 
 
@@ -62,6 +62,8 @@ class ChatResponse(BaseModel):
     submission_block_reason: str | None
     created_at: datetime
     updated_at: datetime
+    archived_at: datetime | None = None
+    deleted_at: datetime | None = None
 
     @classmethod
     def from_entity(cls, chat: Chat) -> "ChatResponse":
@@ -82,7 +84,21 @@ class ChatResponse(BaseModel):
             submission_block_reason=chat.submission_block_reason,
             created_at=chat.created_at,
             updated_at=chat.updated_at,
+            archived_at=chat.archived_at,
+            deleted_at=chat.deleted_at,
         )
+
+
+class RenameChatRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+
+
+class ReviseStatementRequest(BaseModel):
+    statement: str = Field(min_length=80, max_length=2_000_000)
+
+
+class SendMessageRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=100_000)
 
 
 class ChatDetailResponse(ChatResponse):

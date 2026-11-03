@@ -271,6 +271,12 @@ class JobManager:
             report_path = output_dir / "report.json"
             canceled = job_id in self.cancel_requested
             task_status = "canceled" if canceled else ("succeeded" if exit_code == 0 and report_path.is_file() else "failed")
+            if task_status == "succeeded" and request.options.min_total_cases >= 18:
+                report = self.store.read_json(report_path)
+                if len(report.get("cases", [])) < request.options.min_total_cases:
+                    task_status = "failed"
+                    error = (f"suite below fixed batch floor: {len(report.get('cases', []))} "
+                             f"< {request.options.min_total_cases}")
             if task_status == "failed" and error is None:
                 error = self._last_nonempty_line(task_log) or f"pipeline exited with code {exit_code}"
             with self.lock:
@@ -511,7 +517,12 @@ class JobManager:
             path = self.jobs_root / job_id / "tasks" / task["problem_id"] / "run" / "report.json"
             if path.is_file():
                 reports[task["problem_id"]] = self.store.read_json(path)
-        return {"job": record, "reports": reports}
+        return {
+            "job": record,
+            "reports": reports,
+            "provenance": {key: value.get("provenance") for key, value in reports.items()},
+            "resource_limits": {key: value.get("resource_limits") for key, value in reports.items()},
+        }
 
     def artifact(self, job_id: str) -> Path:
         record = self.get(job_id)
@@ -529,5 +540,5 @@ class JobManager:
         os.replace(temporary, output)
         return output
 
-    def shutdown(self) -> None:
-        self.executor.shutdown(wait=False, cancel_futures=True)
+    def shutdown(self, *, wait: bool = True) -> None:
+        self.executor.shutdown(wait=wait, cancel_futures=True)

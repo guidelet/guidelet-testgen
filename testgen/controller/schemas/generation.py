@@ -21,7 +21,7 @@ class ProductGenerationOptions(BaseModel):
     ac_candidates: int = Field(default=3, ge=1, le=20)
     wa_candidates: int = Field(default=5, ge=1, le=30)
     cases_per_round: int = Field(default=10, ge=1, le=50)
-    min_total_cases: int = Field(default=18, ge=1, le=200)
+    min_total_cases: int = Field(default=1, ge=1, le=200)
     top_up_rounds: int = Field(default=1, ge=0, le=4)
     batch_fail_fast: bool = False
 

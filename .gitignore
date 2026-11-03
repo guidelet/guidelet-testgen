@@ -23,6 +23,21 @@ finetune/dist/
 reports/**/.thesis-render*/
 *.log
 
+# Product dependencies, build output and local database
+apps/web/node_modules/
+apps/web/.next/
+apps/web/.vinext/
+apps/web/dist/
+apps/web/.npm-cache/
+apps/web/tsconfig.tsbuildinfo
+apps/platform/node_modules/
+apps/platform/data/
+apps/platform/work/
+apps/platform/*.log
+apps/*/.env
+apps/*/.env.local
+!apps/*/.env.example
+
 .tmp-testproduct-*/
 
 # Local cleanup archives and transient files

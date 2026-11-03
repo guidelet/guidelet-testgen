@@ -19,6 +19,7 @@ class ExecutionService:
         self.judge_workers, self.compile_workers = judge_workers, compile_workers
         self._execution_log = None
         self._run_cache = {}
+        self.oracle_case_verdicts: dict[str, list[dict]] = {}
         self._state_lock = threading.RLock()
 
     def _log(self, message: str) -> None:
@@ -52,8 +53,14 @@ class ExecutionService:
             return
         row = {"solution_id": solution.id, "label": solution.label, "case_id": case.id,
                "input": case.input, "expected": case.expected, "actual": result.actual,
-               "stderr": result.stderr, "verdict": result.verdict}
+               "stderr": result.stderr, "verdict": result.verdict,
+               "memory_kb": result.memory_kb}
         with self._state_lock:
+            if solution.label.startswith("CodeNet"):
+                self.oracle_case_verdicts.setdefault(solution.id, []).append({
+                    "case_id": case.id, "verdict": result.verdict,
+                    "memory_kb": result.memory_kb,
+                })
             with self._execution_log.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
@@ -162,16 +169,16 @@ class ExecutionService:
                     if run.verdict == "PASS" and not self.checker.accepts_case(
                         run.actual, case.expected, case.input
                     ):
-                        run = Result(solution.id, "WA", case.id, run.actual, run.stderr)
+                        run = Result(solution.id, "WA", case.id, run.actual, run.stderr,
+                                     run.memory_kb)
                     self._record(solution, case, run)
                     if time.monotonic() - last_update >= 10:
                         self._log(f"{stage} {index}/{len(solutions)} {solution.id}: "
                                   f"test {case_index}/{len(cases)}")
                         last_update = time.monotonic()
-                    if run.verdict != "PASS":
+                    if run.verdict != "PASS" and first.verdict == "PASS":
                         first = run
-                        break
-                if first.verdict != "PASS":
+                if first.verdict != "PASS" and stage != "CodeNet":
                     break
             self._log(f"{stage} {index}/{len(solutions)} {solution.id}: {first.verdict}")
             self._latency(

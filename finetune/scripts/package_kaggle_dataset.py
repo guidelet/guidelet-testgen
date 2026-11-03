@@ -14,6 +14,7 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[2]
+HOLDOUT_PATH = ROOT / "config" / "evaluation_holdout_50.json"
 REQUIRED_FILES = (
     "train.jsonl",
     "validation.jsonl",
@@ -48,6 +49,8 @@ def _read_rows(path: Path) -> list[dict[str, Any]]:
 
 
 def _validate_source(source: Path) -> dict[str, Any]:
+    holdout = json.loads(HOLDOUT_PATH.read_text(encoding="utf-8"))
+    holdout_ids = {row["problem_id"] for row in holdout["problems"]}
     missing = [name for name in REQUIRED_FILES if not (source / name).is_file()]
     if missing:
         raise FileNotFoundError("Missing dataset files: " + ", ".join(missing))
@@ -63,6 +66,8 @@ def _validate_source(source: Path) -> dict[str, Any]:
     for split, rows in split_rows.items():
         groups[split] = set()
         for row in rows:
+            if row.get("problem_id") in holdout_ids:
+                raise ValueError(f"Evaluation holdout leaked into {split}: {row['problem_id']}")
             row_id = row.get("id")
             group = row.get("problem_group")
             if not isinstance(row_id, str) or not row_id:

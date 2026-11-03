@@ -19,6 +19,7 @@ if (-not (Test-Path -LiteralPath $python)) {
 
 $defaults = @{
     TESTGEN_API_WORKERS = "1"
+    TESTGEN_SUBMISSION_WORKERS = "8"
     TESTGEN_OLLAMA_URL = "http://127.0.0.1:11434"
     TESTGEN_OLLAMA_MODEL = "gemma4:31b-cloud"
     TESTGEN_OLLAMA_TIMEOUT = "300"

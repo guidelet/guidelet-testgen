@@ -32,6 +32,9 @@ class ExternalEvaluator:
             result["oracle_metrics"] = metrics(pool, oracle_verdicts,
                                                "CodeNet Accepted", "CodeNet Wrong Answer")
             result["oracle_verdicts"] = {key: value.__dict__ for key, value in oracle_verdicts.items()}
+            # Labels next to verdicts so a suite can be re-scored offline (TNR@k).
+            result["oracle_labels"] = {solution.id: solution.label for solution in pool}
+            result["oracle_case_verdicts"] = self.execution.oracle_case_verdicts.copy()
             result["metric_gap"] = {
                 key: (result["oracle_metrics"][key] - result["llm_metrics"][key])
                 if result["oracle_metrics"][key] is not None and result["llm_metrics"][key] is not None else None

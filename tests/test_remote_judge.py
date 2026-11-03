@@ -37,7 +37,7 @@ class RemoteJudgeTests(TestCase):
             self.assertIn("--network", calls[0][0])
             self.assertIn("none", calls[0][0])
             self.assertIn("--label", calls[0][0])
-            self.assertIn("timeout", calls[0][0])
+            self.assertIn("timeout", calls[0][0][-1])
             self.assertTrue((Path(directory) / "testgen-remote-judge" / ("a" * 20) /
                              "build" / ("b" * 20) / "source" / "main.py").exists())
 
@@ -97,6 +97,8 @@ class RemoteJudgeTests(TestCase):
             inputs = []
 
             def fake_run(args, **kwargs):
+                if args[:2] != ["docker", "run"]:
+                    return {"code": 0, "out": "false", "err": "", "timed_out": False}
                 inputs.append(kwargs["input_text"])
                 return {"code": 0, "out": kwargs["input_text"],
                         "err": "", "timed_out": False}
@@ -116,3 +118,22 @@ class RemoteJudgeTests(TestCase):
                 result = worker.handle(request)
             self.assertEqual(inputs, ["1\n", "2\n"])
             self.assertEqual([run["out"] for run in result["runs"]], inputs)
+
+    def test_worker_reports_container_oom_as_mle_evidence(self):
+        with TemporaryDirectory() as directory, patch.object(worker.tempfile, "gettempdir", return_value=directory):
+            request = {
+                "action": "run", "run_id": "a" * 20, "work_key": "b" * 20,
+                "source_name": "main.py", "source_b64": base64.b64encode(b"print(1)\n").decode(),
+                "image": "test:local", "command": "python3 /src/main.py", "input": "",
+                "timeout": 2, "limits": {"memory": "64m"},
+            }
+            def fake_run(args, **kwargs):
+                if args[:2] == ["docker", "inspect"]:
+                    return {"code": 0, "out": "true\n", "err": "", "timed_out": False}
+                if args[:2] == ["docker", "rm"]:
+                    return {"code": 0, "out": "", "err": "", "timed_out": False}
+                return {"code": 137, "out": "", "err": "", "timed_out": False}
+            with patch.object(worker, "run_command", side_effect=fake_run):
+                result = worker.handle(request)
+            self.assertTrue(result["oom_killed"])
+            self.assertIsNone(result["memory_kb"])

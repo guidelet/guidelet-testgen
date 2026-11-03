@@ -2,9 +2,21 @@
 
 ## TestcaseGenerator service
 
-Repository này chứa pipeline sinh/chứng nhận testcase và máy chấm dùng chung.
-Website, account, admin và queue của KtoxzJudge nằm ở repo độc lập
-`D:/Github/KtoxzJudge`; hai service nối với nhau qua HTTP.
+Repository này chứa pipeline sinh/chứng nhận testcase, máy chấm dùng chung và
+bản ứng dụng local trong `apps/web` + `apps/platform`. Chat tại `/chat` dùng
+tài khoản Platform và dữ liệu bền vững trong `output/api/product.db`.
+KtoxzJudge ở `D:/Github/KtoxzJudge` vẫn có thể chạy độc lập qua HTTP.
+
+Để mở lại ứng dụng local trên Windows, cài dependency Python và Node theo
+`apps/web/README.md`, `apps/platform/README.md`, rồi chạy:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/start_product_windows.ps1
+```
+
+Giao diện ở `http://localhost:3000`; dừng bằng
+`scripts/stop_product_windows.ps1`. Database Platform ở
+`apps/platform/data/ktoxzjudge.db`; không xóa thư mục này khi cài lại.
 
 Yêu cầu: Python 3.12, Docker Linux engine và Ollama. Chuẩn bị môi trường:
 
@@ -111,6 +123,8 @@ Swagger UI: `http://127.0.0.1:8000/docs`. Chế độ Docker ở trên mặc đ�
 đặt `TESTGEN_API_KEY`, nên không cần gửi key. Khi chạy thủ công, có thể chủ động
 đặt biến này để bắt buộc header `X-API-Key`. `TESTGEN_API_WORKERS` đổi số job
 nặng chạy đồng thời (mặc định `1`).
+`TESTGEN_SUBMISSION_WORKERS` đổi số bài nộp trong chat được chấm đồng thời
+(script khởi động Windows đặt là `8`).
 
 Tạo một job bằng cách POST cả đề:
 

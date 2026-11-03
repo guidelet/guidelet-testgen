@@ -52,6 +52,8 @@ def create_generation_router(
             chat = chats.get(chat_id)
         except ChatNotFoundError:
             raise HTTPException(status_code=404, detail="chat not found") from None
+        if chat.deleted_at:
+            raise HTTPException(status_code=409, detail="deleted chat cannot generate testcases")
         if chat.generation_job_id:
             try:
                 existing = progress.get(chat.generation_job_id)
@@ -67,8 +69,12 @@ def create_generation_router(
     )
     def get_generation_job(job_id: str) -> GenerationJobResponse:
         try:
-            return GenerationJobResponse.from_entity(progress.get(job_id))
-        except GenerationJobNotFoundError:
+            job = progress.get(job_id)
+            if not job.chat_id:
+                raise GenerationJobNotFoundError(job_id)
+            chats.get(job.chat_id)
+            return GenerationJobResponse.from_entity(job)
+        except (GenerationJobNotFoundError, ChatNotFoundError):
             raise HTTPException(status_code=404, detail="generation job not found") from None
 
     @router.get("/generation-jobs/{job_id}/events")
@@ -78,8 +84,11 @@ def create_generation_router(
         last_event_id: int = Header(default=0, alias="Last-Event-ID", ge=0),
     ) -> StreamingResponse:
         try:
-            progress.get(job_id)
-        except GenerationJobNotFoundError:
+            job = progress.get(job_id)
+            if not job.chat_id:
+                raise GenerationJobNotFoundError(job_id)
+            chats.get(job.chat_id)
+        except (GenerationJobNotFoundError, ChatNotFoundError):
             raise HTTPException(status_code=404, detail="generation job not found") from None
 
         async def stream():
@@ -118,7 +127,10 @@ def create_generation_router(
     def cancel_generation_job(job_id: str) -> GenerationJobResponse:
         try:
             job = progress.get(job_id)
-        except GenerationJobNotFoundError:
+            if not job.chat_id:
+                raise GenerationJobNotFoundError(job_id)
+            chats.get(job.chat_id)
+        except (GenerationJobNotFoundError, ChatNotFoundError):
             raise HTTPException(status_code=404, detail="generation job not found") from None
         if not job.terminal:
             try:

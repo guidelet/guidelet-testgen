@@ -30,7 +30,7 @@ def ensure_image(tag: str, dockerfile: Path, root: Path) -> None:
 
 def build_pipeline(args, parser, settings, judge_settings, catalog, checker, progress,
                    output, problem_oracle_cache, oracle_settings_path, root,
-                   *, auto_checker=False, auto_sandbox=False):
+                   *, auto_checker=False, auto_sandbox=False, metadata_limits=None):
     ROOT = root
     local_error = None
     if args.judge == "native":
@@ -101,7 +101,23 @@ def build_pipeline(args, parser, settings, judge_settings, catalog, checker, pro
         judge = DockerJudge(output / "build", catalog, args.sandbox_config)
         progress.log("Judge backend: local Docker")
 
-    if args.model == "claude":
+    experiment_router = None
+    if getattr(args, "experiment_arm", None) is not None:
+        from testgen.experiment import build_experiment_router
+        experiment_router = build_experiment_router(
+            args.experiment_arm, problem_id=args.problem, output=output,
+            progress=progress, replicate=args.experiment_replicate,
+        )
+        client = experiment_router
+        arm = args.experiment_arm
+        progress.log(
+            f"EXPERIMENT arm={arm.arm_id} replicate={args.experiment_replicate}: "
+            f"code={arm.code_provider.model} ({arm.code_provider.backend}), "
+            f"test={arm.test_provider.model} ({arm.test_provider.backend}); "
+            f"frozen={arm.frozen_mode}; fallback=off; "
+            f"budget={arm.budget.iterations} rounds x {arm.budget.cases_per_round} cases"
+        )
+    elif args.model == "claude":
         client = ClaudeClient(
             max_output_tokens=args.claude_max_tokens,
             model=args.claude_model,
@@ -197,7 +213,9 @@ def build_pipeline(args, parser, settings, judge_settings, catalog, checker, pro
                 ),
             ))
         client = FallbackLLMClient(fallback_clients, progress=progress)
-    if args.model == "claude":
+    if experiment_router is not None:
+        pass
+    elif args.model == "claude":
         progress.log(
             f"LLM backend: Claude Code CLI ({args.claude_model}, "
             f"effort={args.claude_effort})"
@@ -292,5 +310,14 @@ def build_pipeline(args, parser, settings, judge_settings, catalog, checker, pro
         store=store,
         auto_checker=auto_checker,
         auto_sandbox=auto_sandbox,
+        metadata_limits=metadata_limits,
+        fixed_case_quota=(
+            experiment_router is not None
+            and args.experiment_arm.budget.fixed_case_quota
+        ),
+        early_stop=(
+            experiment_router is None or args.experiment_arm.budget.early_stop
+        ),
     )
+    pipeline.experiment_router = experiment_router
     return pipeline

@@ -70,14 +70,16 @@ class RunPipeline:
                  mutant_witness_repair_rounds: int = 2,
                  mutant_witness_candidates: int = 2,
                  min_iterations: int = 2,
-                 min_total_cases: int = 18,
+                 min_total_cases: int = 1,
                  top_up_rounds: int = 2,
                  critical_coverage_target: float = 1.0,
                  normal_coverage_target: float = 0.9,
                  stall_rounds_to_stop: int = 2,
                  holdout_fraction: float = 0.2,
                  minimum_verified_mutants: int = 3, store: RunStore | None = None,
-                 auto_checker: bool = False, auto_sandbox: bool = False):
+                 auto_checker: bool = False, auto_sandbox: bool = False,
+                 fixed_case_quota: bool = False, early_stop: bool = True,
+                 metadata_limits: dict | None = None):
         if not 1 <= batch_size <= 32:
             raise ValueError("batch_size must be 1..32")
         if not 1 <= judge_workers <= 32:
@@ -124,6 +126,8 @@ class RunPipeline:
         self.min_iterations = min_iterations
         self.min_total_cases = min_total_cases
         self.top_up_rounds = top_up_rounds
+        self.fixed_case_quota = fixed_case_quota
+        self.early_stop = early_stop
         self.critical_coverage_target = critical_coverage_target
         self.normal_coverage_target = normal_coverage_target
         self.stall_rounds_to_stop = stall_rounds_to_stop
@@ -131,6 +135,7 @@ class RunPipeline:
         self.minimum_verified_mutants = minimum_verified_mutants
         self.auto_checker = auto_checker
         self.auto_sandbox = auto_sandbox
+        self.metadata_limits = metadata_limits
         self.base_cases_per_round = getattr(case_generator, "cases_per_round", 10)
         self.output_checker_certification: dict | None = None
         if self.base_cases_per_round < 1:
@@ -141,6 +146,12 @@ class RunPipeline:
         self.mutants = MutantCertification(self.execution, self.references, checker)
 
     def _apply_test_model_specs(self, test_model: dict) -> None:
+        if self.metadata_limits:
+            test_model["sandbox"].update({
+                "time_limit_seconds": self.metadata_limits["time_limit_seconds"],
+                "memory_limit_mb": self.metadata_limits["memory_limit_mb"],
+                "reasoning": "Explicit problem metadata",
+            })
         if self.auto_checker:
             spec = test_model["checker"]
             if spec.get("multiple_valid_answers") or spec.get("kind") == "PYTHON_SCRIPT":
@@ -853,7 +864,9 @@ class RunPipeline:
             RefinementPolicy(self.base_cases_per_round, self.input_repair_attempts,
                              self.top_up_rounds, self.critical_coverage_target,
                              self.normal_coverage_target, self.min_iterations,
-                             self.min_total_cases, self.stall_rounds_to_stop), store=self.store
+                             self.min_total_cases, self.stall_rounds_to_stop,
+                             fixed_case_quota=self.fixed_case_quota,
+                             early_stop=self.early_stop), store=self.store
         ).run(problem_id, statement, output, iterations, test_model, validator, correct,
               candidates, candidate_ac, development_wrong, all_compiles, official_samples,
               certification_records, certification_summary)

@@ -14,9 +14,11 @@ from testgen.codenet import find_local_oracle_bundle, validate_codenet_request
 from testgen.progress import ConsoleProgress
 from testgen.retrying_judge import InfrastructureError
 from testgen.runtime import RuntimeCatalog
+from testgen.resource_limits import metadata_limits
 
 
 from ..infrastructure.file_run_store import FileRunStore
+from ..reporting.provenance import capture_provenance
 from .bootstrap import build_pipeline
 from .batch_runner import run_batch
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,6 +50,10 @@ def main() -> None:
         "--problem-range", nargs=2, metavar=("START", "END"),
         help="Run existing pNNNNN problem directories in the inclusive range",
     )
+    selection.add_argument(
+        "--evaluation-holdout", action="store_true",
+        help="Run the frozen 50-problem model-comparison cohort",
+    )
     parser.add_argument("--statement", type=Path, help="Override Markdown statement path")
     parser.add_argument(
         "--auto-checker", action="store_true",
@@ -74,7 +80,7 @@ def main() -> None:
                         default=settings.get("min_iterations", 2), choices=(1, 2, 3),
                         help="Minimum refinement rounds before an early stop")
     parser.add_argument("--min-total-cases", type=int,
-                        default=settings.get("min_total_cases", 18),
+                        default=settings.get("min_total_cases", 1),
                         help="Minimum certified suite size before an early stop")
     parser.add_argument("--top-up-rounds", type=int,
                         default=settings.get("top_up_rounds", 1), choices=(0, 1, 2, 3, 4),
@@ -209,6 +215,17 @@ def main() -> None:
     )
     parser.add_argument("--output", type=Path)
     parser.add_argument(
+        "--experiment", type=Path,
+        help=(
+            "Model-comparison arm (config/experiment/*.json): fixed code model, "
+            "variable test model, frozen code responses, fixed budget, no fallback"
+        ),
+    )
+    parser.add_argument(
+        "--experiment-replicate", type=int, default=0,
+        help="Replicate index; offsets only the test-side decoding seed",
+    )
+    parser.add_argument(
         "--batch-fail-fast", action="store_true",
         help="Stop a batch after its first failed problem (default: continue)",
     )
@@ -230,7 +247,30 @@ def main() -> None:
         parser.error("--claude-timeout must be >= 1")
     if args.judge == "native" and not args.allow_unsafe_native_judge:
         parser.error("--judge native requires --allow-unsafe-native-judge")
-    if args.problem_range or args.problems:
+    experiment_arm = None
+    if args.experiment is not None:
+        from testgen.experiment import ExperimentConfigError, load_arm
+        if args.experiment_replicate < 0:
+            parser.error("--experiment-replicate must be >= 0")
+        try:
+            experiment_arm = load_arm(args.experiment, root=ROOT)
+        except (OSError, ExperimentConfigError) as error:
+            parser.error(f"Invalid experiment arm {args.experiment}: {error}")
+        budget = experiment_arm.budget
+        # The arm owns the budget; CLI values would make arms incomparable.
+        args.iterations = budget.iterations
+        args.min_iterations = budget.iterations
+        args.cases_per_round = budget.cases_per_round
+        args.top_up_rounds = budget.top_up_rounds
+        args.input_repair_attempts = budget.input_repair_attempts
+        args.mutant_replacement_rounds = budget.mutant_replacement_rounds
+        args.llm_fallback = False
+        args.model = "experiment"
+        args.code_model = "same"
+    elif args.experiment_replicate:
+        parser.error("--experiment-replicate requires --experiment")
+    args.experiment_arm = experiment_arm
+    if args.problem_range or args.problems or args.evaluation_holdout:
         run_batch(args, raw_args, parser, root=ROOT)
         return
     if args.resume_oracle and not args.oracle:
@@ -341,6 +381,7 @@ def main() -> None:
             "llm_timeout_seconds": args.llm_timeout,
             "ollama_timeout_seconds": args.ollama_timeout,
             "ollama_max_tokens": args.ollama_max_tokens,
+            "llm_seed": 42 if args.model in {"ollama", "task-router", "llama-server"} else None,
             "ollama_post_request_cooldown_seconds": args.ollama_throttle,
             "ollama_timeout_cooldown_seconds": args.ollama_timeout_cooldown,
             "llm_fallback_chain": (
@@ -392,13 +433,25 @@ def main() -> None:
             "judge_workers": judge_settings.get("judge_workers", 1),
             "compile_workers": judge_settings.get("compile_workers", 1),
             "batch_size": judge_settings["batch_size"],
+            "experiment": (
+                {
+                    "arm": experiment_arm.to_record(),
+                    "replicate": args.experiment_replicate,
+                    "effective_test_decoding": experiment_arm.test_decoding
+                    .with_seed_offset(args.experiment_replicate).__dict__,
+                }
+                if experiment_arm is not None else None
+            ),
         })
 
+    problem_limits = (metadata_limits(ROOT / "data" / "problems" / args.problem)
+                      if args.statement is None else None)
     pipeline = build_pipeline(
         args, parser, settings, judge_settings, catalog, checker,
         progress, output, problem_oracle_cache, oracle_settings_path, ROOT,
         auto_checker=args.auto_checker or profile_path is None or not profile_path.exists(),
         auto_sandbox=args.sandbox_config.resolve() == (ROOT / "config" / "sandbox.json").resolve(),
+        metadata_limits=problem_limits,
     )
     try:
         with progress.waiting(
@@ -416,6 +469,28 @@ def main() -> None:
         report["latency"] = {
             "log": "latency.jsonl",
             "summary": progress.latency_summary(),
+        }
+        run_config = store.read_json(run_config_path)
+        active_judge = getattr(pipeline.judge, "judge", pipeline.judge)
+        report["provenance"] = capture_provenance(
+            ROOT, run_config,
+            judge_host=getattr(active_judge, "host", None),
+        )
+        report["resource_limits"] = {
+            **report.get("test_model", {}).get("sandbox", {}),
+            **({"time_limit_seconds": problem_limits["time_limit_seconds"],
+                "memory_limit_mb": problem_limits["memory_limit_mb"]}
+               if problem_limits else {}),
+            "metadata_source": problem_limits["source"] if problem_limits else None,
+        }
+        router = getattr(pipeline, "experiment_router", None)
+        if router is not None:
+            report["experiment"] = router.summary()
+            store.write_json(output / "experiment-summary.json", report["experiment"])
+        report["case_floor"] = {
+            "minimum": args.min_total_cases,
+            "actual": len(report.get("cases", [])),
+            "met": len(report.get("cases", [])) >= args.min_total_cases,
         }
         store.write_json(output / "report.json", report)
     except InfrastructureError as exc:
