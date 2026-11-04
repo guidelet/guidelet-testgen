@@ -697,11 +697,38 @@ thắng/hòa/thua = 0/1/0.
 2. `docker image inspect python:3.12-slim`: image không tồn tại.
 3. `docker image ls python`: chỉ có `python:2.7.18-slim-buster`.
 
-Do đó bảy test trong `tests/test_admin_chat_archive.py`,
+Lúc đó bảy test trong `tests/test_admin_chat_archive.py`,
 `tests/test_online_judge_api.py` và `tests/test_online_judge_operations.py`
-**chưa kiểm được trên Linux/Python 3.12**. Không pull image mới vì kế hoạch yêu
-cầu người dùng đồng ý trước. Bước 0 vẫn chỉ đạt có điều kiện ở phần coverage
-Linux này; không coi 352 pass/8 skip trên Windows là thay thế cho kiểm tra đó.
+chưa kiểm được trên Linux/Python 3.12 vì kế hoạch yêu cầu người dùng đồng ý
+trước khi pull image.
+
+Sau khi người dùng cho phép ngày 2026-11-04:
+
+- Docker CLI qua SSH không pull được vì credential helper của Docker Desktop
+  trả lỗi `A specified logon session does not exist`. Không logout hoặc sửa
+  credential người dùng. Cài `docker==7.1.0` chỉ trong venv cô lập và dùng
+  Docker SDK với auth config rỗng để pull public image.
+- Image đã pull: `python:3.12-slim`, ID
+  `sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30`.
+- Source `C:\Users\KHOI\ftg-verify\code` được mount read-only. Container dùng
+  `PYTHONDONTWRITEBYTECODE=1`, tmpfs riêng cho `/src/.test-tmp` và
+  `/src/output`; không bind port.
+- Lần chạy bố trí đầu tiên dừng ở collection với
+  `sqlite3.OperationalError: unable to open database file` vì module-level app
+  cần tạo `output/api/product.db` trên mount read-only. Đây không phải lỗi test.
+  Chạy lại với tmpfs `/src/output` giải quyết đúng quyền ghi tạm.
+- Dependency được cài trong container, gồm `httpx2==2.16.0`; không cài vào
+  Python hệ thống và không sửa repo ở Bước V.
+
+Lệnh pytest cuối:
+
+```text
+python -m pytest -q -p no:cacheprovider --basetemp /src/.test-tmp/pytest-linux tests/test_admin_chat_archive.py tests/test_online_judge_api.py tests/test_online_judge_operations.py
+```
+
+Kết quả Linux/Python 3.12: **7 passed, 0 failed, 0 skipped trong 6.11s**.
+Điều kiện coverage Linux của review Bước 0 đã hoàn tất. Container test dùng
+`--rm` đã tự xóa; sau test vẫn đúng tám container telesale ban đầu.
 
 ### Việc chuyển sang Bước 2
 
