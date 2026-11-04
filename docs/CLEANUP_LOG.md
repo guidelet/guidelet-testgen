@@ -302,3 +302,226 @@ trong Bước 0.
   cần skip và không tạo validator giả.
 - Full suite Windows dùng skip có điều kiện cho giới hạn socketpair đã có stack
   trace; coverage tương ứng phải được kiểm lại trên Linux ở Bước V.
+
+## Bước V — Kiểm chứng CH2 lần đầu trên KHOI (commit `7a0cadb`)
+
+### V.1 Khảo sát chỉ đọc
+
+- Máy: `KHOI@100.102.185.58`.
+- Hệ điều hành: Microsoft Windows 11 Pro `10.0.26200`, 64-bit.
+- Python hệ thống: `3.11.9`.
+- Docker: `29.8.0 linux`.
+- Ollama có sẵn: `beam:cloud`, `gemma4:31b-cloud`.
+- Dung lượng trống: C: 14.53 GB; H: 895.96 GB; I: 11.49 GB;
+  W: 1.58 GB.
+- Container đang chạy trước kiểm chứng:
+  - `telesale-sudocode2026-langmem-worker-1`
+  - `telesale-backend`
+  - `telesale-ai`
+  - `telesale-sudocode2026-mcp-memory-1`
+  - `telesale-sudocode2026-mcp-catalog-1`
+  - `telesale-sudocode2026-mcp-order-1`
+  - `telesale_postgres`
+  - `telesale_redis`
+
+### V.2 Chuẩn bị bản sao cô lập
+
+- Người dùng xác nhận rõ cho phép truyền repository sang KHOI.
+- Dùng `git archive --format=zip HEAD` từ commit `7a0cadb`; archive 65,083,607
+  byte được truyền tới `C:\Users\KHOI\ftg-verify\source-7a0cadb.zip`.
+- Code được giải nén vào `C:\Users\KHOI\ftg-verify\code`; commit được ghi ở
+  `source-commit.txt`. Không dùng hoặc sửa repo đang phục vụ trên KHOI.
+- Venv riêng: `C:\Users\KHOI\ftg-verify\.venv`, Python 3.11.9.
+- `pip install -r requirements-dev.txt` thành công. Full test trên môi trường
+  sạch ban đầu lỗi collection ở ba module `TestClient` vì Starlette mới yêu
+  cầu `httpx2` nhưng dependency này không có trong `requirements-dev.txt`.
+  Cài thêm `httpx2==2.16.0` **chỉ trong venv kiểm chứng**; đây là ngoại lệ môi
+  trường cần được xử lý trong repo ở bước sau, không cài vào Python hệ thống.
+- Oracle `p00242` trong `data/problems` không được Git track. Không truyền thêm
+  payload untracked. Bản archive đã duyệt có cùng 42 file oracle và thêm
+  `executions.jsonl` tại
+  `output-gemma4/holdout-50-20261029-110633-441/problems/p00242/oracle`;
+  copy nội bộ 43 file này sang `data/problems/p00242/oracle` trong bản sao.
+
+### V.3 Unit test trên Windows/Docker Linux thật
+
+Lệnh:
+
+```text
+C:\Users\KHOI\ftg-verify\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider --basetemp .test-tmp/pytest-stepV-initial-3
+```
+
+Kết quả cuối: **352 passed, 8 skipped, 0 failed, 42 subtests passed** trong
+28.02s; bằng baseline Bước 0 về số pass/skip. Có 6
+`PytestUnhandledThreadExceptionWarning` do thread daemon `judge-operations`
+còn truy cập temp database sau cleanup, giống vấn đề đã ghi ở Bước 0.
+
+### V.4 Lệnh smoke test
+
+Arm tạm được tạo trong `C:\Users\KHOI\ftg-verify\tmp-arms`. Cả hai dùng
+`gemma4:31b-cloud`, `iterations=1`, `cases_per_round=5` và frozen directory
+`output/experiments/verify-frozen`; `verify-replay` khác duy nhất ở `arm_id`
+và `frozen_mode="replay"`.
+
+```text
+C:\Users\KHOI\ftg-verify\.venv\Scripts\python.exe scripts/experiment_testgen_models.py run --name verify --arms C:\Users\KHOI\ftg-verify\tmp-arms\verify-ref.json C:\Users\KHOI\ftg-verify\tmp-arms\verify-replay.json --problems p00242 --oracle --oracle-limit 10 --judge local
+C:\Users\KHOI\ftg-verify\.venv\Scripts\python.exe scripts/experiment_testgen_models.py summarize --name verify --baseline-arm verify-ref --k 5 --bootstrap 200
+```
+
+Kết quả lệnh: `RUN_EXIT=0`, `SUMMARY_EXIT=0`.
+
+### V.5 Bảng tiêu chí
+
+| # | Kết quả | Bằng chứng |
+|---:|:---:|---|
+| 1 | **Đạt** | Cả hai `report.json` tồn tại. `verify-ref` returncode 0, 167.578s; `verify-replay` returncode 0, 75.547s. |
+| 2 | **Không đạt** | Frozen file có 5 dòng: `build_test_model` ×1, `generate_solutions` ×1, `generate_validator` ×3; thiếu `generate_mutants`. |
+| 3 | **Đạt** | Replay: `live_misses=0`, `replayed=5`, `recorded=0`. |
+| 4 | **Không đạt** | Cả 5 code call đều `source=frozen_replay`, nhưng không có test-side call `source=live`. Pipeline dừng trước sinh test do validator semantic audit không đạt. |
+| 5 | **Đạt theo comparator hiện tại** | `p00242` nằm trong `comparable_problems`, `excluded_problems={}`. Hai fingerprint đều `e3b0c44298fc1c14`; đây là fingerprint pool rỗng vì chưa sinh mutant. Suite SHA-256 hai arm cùng `58116bd32d6beca2e81ca7bc4449a1df6e5cfbe1d799f5c04e2936f8175df19a`. |
+| 6 | **Không đạt** | `oracle_status=failed`; `oracle_labels` không có/null ở cả hai report. Suite chỉ có 1 official sample nên `TNR@5` là `—`; `summary.md` có ghi chú đề ít hơn k case bị loại khỏi chỉ số. |
+| 7 | **Đạt** | `provenance.model.backend="experiment"`; arm ID lần lượt `verify-ref`, `verify-replay`. |
+| 8 | **Đạt** | `run-config.json` của cả hai có `experiment.arm.budget.iterations=1`, `cases_per_round=5`. |
+| 9 | **Đạt** | Sau smoke test vẫn đúng tám container telesale ở V.1; không có container testgen còn chạy, service/port hiện có không bị thay đổi. |
+
+Nguyên nhân gốc của các tiêu chí 2, 4 và 6: cả ba validator do code-side model
+sinh (bản đầu và hai replacement) không vượt semantic audit. Pipeline kết thúc
+với `quality_status=degraded`, `stop_reason=degraded_official_samples`, chỉ giữ
+1 official sample. Theo quy tắc Bước V, không sửa vùng cấm để làm smoke test
+đạt; ghi bằng chứng và chuyển tiếp kế hoạch.
+
+### Bằng chứng bắt buộc khi tiêu chí 4 không đạt
+
+20 dòng cuối `run.log` của cả hai arm giống nhau ở phần kết luận:
+
+```text
+ds": [],
+    "uncovered_critical": [
+      "eq_no_match",
+      "eq_many_matches",
+      "dec_freq_tie",
+      "dec_freq_diff"
+    ],
+    "uncovered_normal": [
+      "eq_single_match",
+      "bound_n_min",
+      "bound_n_max",
+      "bound_word_len_max",
+      "scenario_multi_line",
+      "format_spaces"
+    ]
+  },
+  "stop_reason": "degraded_official_samples",
+  "oracle_metrics": null
+}
+```
+
+Các dòng `llm-calls.jsonl` liên quan của `verify-replay` (rút gọn các trường
+không liên quan):
+
+```json
+{"seq":1,"side":"code","task_type":"build_test_model","source":"frozen_replay","outcome":"replayed","ordinal":0,"prompt_changed":false}
+{"seq":2,"side":"code","task_type":"generate_solutions","source":"frozen_replay","outcome":"replayed","ordinal":0,"prompt_changed":false}
+{"seq":3,"side":"code","task_type":"generate_validator","source":"frozen_replay","outcome":"replayed","ordinal":0,"prompt_changed":false}
+{"seq":4,"side":"code","task_type":"generate_validator","source":"frozen_replay","outcome":"replayed","ordinal":1,"prompt_changed":false}
+{"seq":5,"side":"code","task_type":"generate_validator","source":"frozen_replay","outcome":"replayed","ordinal":2,"prompt_changed":false}
+```
+
+Không có dòng `side="test"`; đây chính là phần không đạt của tiêu chí 4.
+
+### Đính kèm `summary.md`
+
+```markdown
+# verify — so sánh mô hình sinh test
+
+Bài so sánh được: **1/1**. Khoảng tin cậy 95% bootstrap (200 lần, lấy mẫu lại theo đề, trung bình replicate trước).
+
+## Theo nhánh (%)
+
+| Nhánh | TNR CodeNet | TPR CodeNet | TNR@5 | TNR mutant kín | Input hợp lệ | Output chứng nhận | Trùng | Gọi LLM lỗi | JSON retry |
+|---|---|---|---|---|---|---|---|---|---|
+| verify-ref | — | — | — | — | 100.0 | 100.0 | 0.0 | — | — |
+| verify-replay | — | — | — | — | 100.0 | 100.0 | 0.0 | — | — |
+
+## Chi phí
+
+| Nhánh | Số test | Thời gian LLM test (s/đề) | Token sinh (đề) |
+|---|---|---|
+| verify-ref | 1.0 | 0.0 | 0.0 |
+| verify-replay | 1.0 | 0.0 | 0.0 |
+
+## Chênh lệch ghép cặp so với baseline (điểm %)
+
+| Nhánh | Chỉ số | Δ trung bình [CI95] | thắng/hòa/thua |
+|---|---|---|---|
+| verify-replay − verify-ref | tnr_oracle | — | 0/0/0 |
+| verify-replay − verify-ref | tpr_oracle | — | 0/0/0 |
+| verify-replay − verify-ref | valid_input_rate | 0.0 | 0/1/0 |
+| verify-replay − verify-ref | certified_output_rate | 0.0 | 0/1/0 |
+| verify-replay − verify-ref | tnr_oracle_at_5 | — | 0/0/0 |
+
+Ghi chú: tỷ lệ phễu tính trên mỗi lần đề xuất (input sửa lại được đề xuất lại sẽ được đếm lại). TNR@k cắt bộ test về k case đầu theo thứ tự suite; đề có ít hơn k case bị bỏ khỏi chỉ số đó.
+```
+
+### Đính kèm `verify-ref/experiment-summary.json`
+
+```json
+{
+  "arm_id": "verify-ref",
+  "replicate": 0,
+  "call_log": "llm-calls.jsonl",
+  "by_side": {
+    "code": {"calls": 5, "failed": 0, "latency_seconds": 30.875, "completion_tokens": 6864}
+  },
+  "by_task_outcome": [
+    {"side": "code", "task_type": "build_test_model", "outcome": "repaired", "calls": 1, "latency_seconds": 6.782, "prompt_tokens": 1100, "completion_tokens": 1055},
+    {"side": "code", "task_type": "generate_solutions", "outcome": "repaired", "calls": 1, "latency_seconds": 8.782, "prompt_tokens": 1664, "completion_tokens": 1649},
+    {"side": "code", "task_type": "generate_validator", "outcome": "repaired", "calls": 3, "latency_seconds": 15.311, "prompt_tokens": 8508, "completion_tokens": 4160}
+  ],
+  "frozen": {
+    "directory": "C:\\Users\\KHOI\\ftg-verify\\code\\output\\experiments\\verify-frozen\\p00242",
+    "mode": "replay_or_record",
+    "code_model": "gemma4:31b-cloud",
+    "replayed": 0,
+    "recorded": 5,
+    "live_misses": 0,
+    "prompt_changed": 0,
+    "replayed_errors": 0,
+    "calls_by_task": {"build_test_model": 1, "generate_solutions": 1, "generate_validator": 3}
+  }
+}
+```
+
+### Đính kèm `verify-replay/experiment-summary.json`
+
+```json
+{
+  "arm_id": "verify-replay",
+  "replicate": 0,
+  "call_log": "llm-calls.jsonl",
+  "by_side": {
+    "code": {"calls": 5, "failed": 0, "latency_seconds": 0.0, "completion_tokens": 0}
+  },
+  "by_task_outcome": [
+    {"side": "code", "task_type": "build_test_model", "outcome": "replayed", "calls": 1, "latency_seconds": 0.0, "prompt_tokens": 0, "completion_tokens": 0},
+    {"side": "code", "task_type": "generate_solutions", "outcome": "replayed", "calls": 1, "latency_seconds": 0.0, "prompt_tokens": 0, "completion_tokens": 0},
+    {"side": "code", "task_type": "generate_validator", "outcome": "replayed", "calls": 3, "latency_seconds": 0.0, "prompt_tokens": 0, "completion_tokens": 0}
+  ],
+  "frozen": {
+    "directory": "C:\\Users\\KHOI\\ftg-verify\\code\\output\\experiments\\verify-frozen\\p00242",
+    "mode": "replay",
+    "code_model": "gemma4:31b-cloud",
+    "replayed": 5,
+    "recorded": 0,
+    "live_misses": 0,
+    "prompt_changed": 0,
+    "replayed_errors": 0,
+    "calls_by_task": {"build_test_model": 1, "generate_solutions": 1, "generate_validator": 3}
+  }
+}
+```
+
+### File đổi và thống kê dòng
+
+- `docs/CLEANUP_LOG.md`: +223/-0.
+- Không commit `output/`, oracle copy, arm tạm hoặc artifact từ KHOI.
