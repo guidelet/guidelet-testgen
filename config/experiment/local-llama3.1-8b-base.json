@@ -1,7 +1,7 @@
 {
-  "$comment": "Example of another family at a similar scale. Replace model/quantization with the actual candidates chosen in the protocol.",
-  "arm_id": "local-qwen2.5-coder-7b",
-  "description": "Qwen2.5-Coder 7B instruct, no fine-tune",
+  "$comment": "Same-hardware arm (A6000, llama-server --jinja, Q8_0). Serve finetune/gguf/llama3.1-8b-base-q8_0.gguf with --alias local-llama3.1-8b-base. Base weights, no adapter.",
+  "arm_id": "local-llama3.1-8b-base",
+  "description": "meta-llama/Llama-3.1-8B-Instruct (no fine-tune)",
   "locked_code_model": "gemma4:31b-cloud",
   "frozen_code_dir": "output/experiments/frozen-code/gemma4-31b-cloud",
   "budget": {
@@ -37,16 +37,16 @@
   },
   "fallback": false,
   "test_provider": {
-    "name": "qwen2.5-coder-7b",
+    "name": "local-llama3.1-8b-base",
     "backend": "openai",
     "url": "http://127.0.0.1:8080",
-    "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+    "model": "local-llama3.1-8b-base",
     "max_output_tokens": 16384,
     "timeout_seconds": 300,
     "timeout_cooldown_seconds": 10,
-    "parameters_b": 7,
-    "quantization": "Q4_K_M",
-    "hardware": "<GPU model, VRAM — điền khi chạy>"
+    "parameters_b": 8,
+    "quantization": "Q8_0",
+    "hardware": "NVIDIA RTX A6000 48GB, llama-server (llama.cpp commit: <ghi khi chạy>)"
   },
   "test_decoding": {
     "temperature": 0.0,

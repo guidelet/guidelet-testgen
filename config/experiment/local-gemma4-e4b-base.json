@@ -1,7 +1,7 @@
 {
-  "$comment": "Same-hardware arm. Serve the base GGUF with llama-server on the same GPU/quantization as the other local arms, then run.",
+  "$comment": "Same-hardware arm (A6000, llama-server --jinja, Q8_0). Serve finetune/gguf/gemma4-e4b-base-q8_0.gguf with --alias local-gemma4-e4b-base. Base weights, no adapter.",
   "arm_id": "local-gemma4-e4b-base",
-  "description": "Gemma 4 E4B instruct, no fine-tune",
+  "description": "google/gemma-4-E4B-it (no fine-tune)",
   "locked_code_model": "gemma4:31b-cloud",
   "frozen_code_dir": "output/experiments/frozen-code/gemma4-31b-cloud",
   "budget": {
@@ -37,16 +37,16 @@
   },
   "fallback": false,
   "test_provider": {
-    "name": "gemma4-e4b-base",
+    "name": "local-gemma4-e4b-base",
     "backend": "openai",
     "url": "http://127.0.0.1:8080",
-    "model": "gemma-4-e4b-it-q4_k_m",
+    "model": "local-gemma4-e4b-base",
     "max_output_tokens": 16384,
     "timeout_seconds": 300,
     "timeout_cooldown_seconds": 10,
     "parameters_b": 4,
-    "quantization": "Q4_K_M",
-    "hardware": "<GPU model, VRAM — điền khi chạy>"
+    "quantization": "Q8_0",
+    "hardware": "NVIDIA RTX A6000 48GB, llama-server (llama.cpp commit: <ghi khi chạy>)"
   },
   "test_decoding": {
     "temperature": 0.0,

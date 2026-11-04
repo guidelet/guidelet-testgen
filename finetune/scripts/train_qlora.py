@@ -1,6 +1,11 @@
-"""Train a completion-only Gemma 4 E4B IT adapter with 4-bit QLoRA.
+"""Train a completion-only QLoRA adapter for one supported model family.
 
-Designed for a single Kaggle T4 first.  The script deliberately avoids
+Families: ``gemma4`` (Gemma 4 E4B IT, multimodal processor, thinking forced
+off), ``qwen2`` (Qwen2.5 / Qwen2.5-Coder instruct) and ``llama3`` (Llama 3.x
+instruct).  Every family uses the same loss mask, quantization and optimizer,
+so the CH2 comparison differs only in base weights and chat template.
+
+Originally designed for a single Kaggle T4.  The script deliberately avoids
 ``device_map='auto'`` and does not save the very large tied embeddings/LM head,
 because the dataset adds no new tokens.
 """
@@ -90,7 +95,32 @@ def _validate_dataset_contract(
             raise ValueError(f"{row_id}: completion JSON must be an object")
 
 
-def _render(processor, messages: list[dict[str, str]], *, generation_prompt: bool) -> str:
+FAMILIES = ("gemma4", "qwen2", "llama3")
+
+
+def detect_family(model_id: str) -> str:
+    lowered = model_id.lower()
+    if "gemma-4" in lowered or "gemma4" in lowered:
+        return "gemma4"
+    if "qwen2" in lowered:
+        return "qwen2"
+    if "llama-3" in lowered or "llama3" in lowered:
+        return "llama3"
+    raise ValueError(
+        f"cannot infer model family from {model_id!r}; pass --model-family "
+        f"({', '.join(FAMILIES)})"
+    )
+
+
+def _render(processor, messages: list[dict[str, str]], *, generation_prompt: bool,
+            family: str = "gemma4") -> str:
+    if family != "gemma4":
+        # Qwen2.5 and Llama 3.x templates have no thinking switch.  Llama 3.1
+        # injects a fixed "Today Date" into the system turn; llama-server
+        # renders the same default, so training and serving still agree.
+        return processor.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=generation_prompt,
+        )
     try:
         return processor.apply_chat_template(
             messages,
@@ -107,11 +137,15 @@ def _render(processor, messages: list[dict[str, str]], *, generation_prompt: boo
 
 
 class CompletionOnlyCollator:
-    """Render Gemma chat turns and mask every token before the answer body."""
+    """Render chat turns and mask every token before the answer body."""
 
-    def __init__(self, processor, max_length: int, overlong_policy: str):
+    def __init__(self, processor, max_length: int, overlong_policy: str,
+                 family: str = "gemma4"):
         self.processor = processor
-        self.tokenizer = processor.tokenizer
+        self.family = family
+        # Gemma 4 uses a multimodal processor; text-only families pass the
+        # tokenizer itself.
+        self.tokenizer = getattr(processor, "tokenizer", processor)
         self.max_length = max_length
         self.overlong_policy = overlong_policy
         self.tokenizer.padding_side = "right"
@@ -120,12 +154,14 @@ class CompletionOnlyCollator:
         prompt_messages = example["prompt"]
         completion_messages = example["completion"]
         prompt_text = _render(
-            self.processor, prompt_messages, generation_prompt=True
+            self.processor, prompt_messages, generation_prompt=True,
+            family=self.family,
         )
         full_text = _render(
             self.processor,
             [*prompt_messages, *completion_messages],
             generation_prompt=False,
+            family=self.family,
         )
         prompt_ids = self.tokenizer(
             prompt_text, add_special_tokens=False
@@ -208,6 +244,7 @@ def _length_profile(rows, collator: CompletionOnlyCollator) -> tuple[list[dict],
         "count": len(kept),
         "dropped_overlong": len(dropped),
         "dropped_ids": dropped[:20],
+        "total_tokens": sum(ordered),
         "min": ordered[0] if ordered else None,
         "p50": percentile(0.50),
         "p90": percentile(0.90),
@@ -224,6 +261,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--model-id", default="google/gemma-4-E4B-it")
     parser.add_argument("--model-revision", default=None)
+    parser.add_argument("--model-family", choices=("auto", *FAMILIES), default="auto")
     parser.add_argument("--tiers", default="gold", help="Comma-separated tiers")
     parser.add_argument("--tasks", default=None, help="Optional comma-separated task types")
     parser.add_argument("--max-train-samples", type=int, default=None)
@@ -251,6 +289,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--resume-from-checkpoint", default=None)
     parser.add_argument("--dry-run", action="store_true", help="Render/profile data without loading the model")
     args = parser.parse_args()
+    if args.model_family == "auto":
+        try:
+            args.model_family = detect_family(args.model_id)
+        except ValueError as error:
+            parser.error(str(error))
     if args.max_length < 256:
         parser.error("max-length must be >= 256")
     if args.lora_r < 1 or args.lora_alpha < 1:
@@ -269,7 +312,10 @@ def main() -> None:
         import torch
         from datasets import Dataset
         from peft import LoraConfig, prepare_model_for_kbit_training
-        from transformers import AutoModelForMultimodalLM, AutoProcessor, BitsAndBytesConfig
+        from transformers import (
+            AutoModelForCausalLM, AutoModelForMultimodalLM, AutoProcessor,
+            AutoTokenizer, BitsAndBytesConfig,
+        )
         from trl import SFTConfig, SFTTrainer
     except ImportError as error:
         raise SystemExit(
@@ -291,11 +337,24 @@ def main() -> None:
     )
     _validate_dataset_contract(train_rows, eval_rows)
 
-    processor = AutoProcessor.from_pretrained(
-        args.model_id, revision=args.model_revision
-    )
+    family = args.model_family
+    if family == "gemma4":
+        processor = AutoProcessor.from_pretrained(
+            args.model_id, revision=args.model_revision
+        )
+    else:
+        processor = AutoTokenizer.from_pretrained(
+            args.model_id, revision=args.model_revision
+        )
+    tokenizer = getattr(processor, "tokenizer", processor)
+    if tokenizer.pad_token is None:
+        # Llama 3.1 ships a dedicated right-pad token; never pad with EOS when
+        # a real pad token exists (padding is masked from the loss either way).
+        vocab = tokenizer.get_vocab()
+        tokenizer.pad_token = ("<|finetune_right_pad_id|>"
+                               if "<|finetune_right_pad_id|>" in vocab else tokenizer.eos_token)
     collator = CompletionOnlyCollator(
-        processor, args.max_length, args.overlong_policy
+        processor, args.max_length, args.overlong_policy, family
     )
     train_rows, train_profile = _length_profile(train_rows, collator)
     eval_rows, eval_profile = _length_profile(eval_rows, collator)
@@ -306,6 +365,9 @@ def main() -> None:
     run_config = {
         "model_id": args.model_id,
         "model_revision": args.model_revision,
+        "model_family": family,
+        "pad_token": tokenizer.pad_token,
+        "dataset_versions": sorted({str(row.get("dataset_version")) for row in train_rows}),
         "tiers": sorted(tiers),
         "tasks": sorted(tasks) if tasks else None,
         "max_length": args.max_length,
@@ -322,6 +384,13 @@ def main() -> None:
         "train_length_profile": train_profile,
         "eval_length_profile": eval_profile,
         "thinking": False,
+        "learning_rate": args.learning_rate,
+        "epochs": args.epochs,
+        "effective_batch_size": args.batch_size * args.gradient_accumulation_steps,
+        "seed": args.seed,
+        # Total tokens per epoch (prompt + completion); report it so equal
+        # budgets across families can be checked, not assumed.
+        "train_tokens_per_epoch": train_profile["total_tokens"],
         "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"),
     }
     (args.output_dir / "run_config.json").write_text(
@@ -342,7 +411,8 @@ def main() -> None:
         bnb_4bit_compute_dtype=compute_dtype,
         bnb_4bit_quant_storage=compute_dtype,
     )
-    model = AutoModelForMultimodalLM.from_pretrained(
+    model_class = AutoModelForMultimodalLM if family == "gemma4" else AutoModelForCausalLM
+    model = model_class.from_pretrained(
         args.model_id,
         revision=args.model_revision,
         dtype=compute_dtype,
@@ -364,8 +434,11 @@ def main() -> None:
         lora_dropout=args.lora_dropout,
         bias="none",
         task_type="CAUSAL_LM",
-        # PEFT's Gemma 4 defaults target language-model layers.  No special
-        # tokens are added, so saving lm_head/embed_tokens is unnecessary.
+        # PEFT's Gemma 4 defaults target language-model layers.  Text-only
+        # families adapt every linear projection (q,k,v,o,gate,up,down) so the
+        # adapter capacity is comparable across families.  No special tokens
+        # are added, so saving lm_head/embed_tokens is unnecessary.
+        target_modules=None if family == "gemma4" else "all-linear",
     )
     training_args = SFTConfig(
         output_dir=str(args.output_dir),

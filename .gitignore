@@ -42,6 +42,7 @@ apps/*/.env.local
 
 # Local cleanup archives and transient files
 .workspace-archive/
+_to_delete/
 *.tmp
 
 # Managed worktrees and generated judge/demo workspaces

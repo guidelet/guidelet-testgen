@@ -1,7 +1,7 @@
 {
-  "$comment": "Same base as local-gemma4-e4b-base plus the QLoRA adapter (merged or --lora). Only the weights differ between the two arms.",
+  "$comment": "Same-hardware arm (A6000, llama-server --jinja, Q8_0). Serve finetune/gguf/gemma4-e4b-ft-q8_0.gguf with --alias local-gemma4-e4b-ft. Base + the sft-v2 adapter selected in finetune/artifacts/sft-v2/selection.json; identical to the base arm except the weights.",
   "arm_id": "local-gemma4-e4b-ft",
-  "description": "Gemma 4 E4B + certified-SFT QLoRA adapter",
+  "description": "google/gemma-4-E4B-it + sft-v2 QLoRA adapter",
   "locked_code_model": "gemma4:31b-cloud",
   "frozen_code_dir": "output/experiments/frozen-code/gemma4-31b-cloud",
   "budget": {
@@ -37,18 +37,18 @@
   },
   "fallback": false,
   "test_provider": {
-    "name": "gemma4-e4b-ft",
+    "name": "local-gemma4-e4b-ft",
     "backend": "openai",
     "url": "http://127.0.0.1:8080",
-    "model": "testgen-gemma4-e4b",
+    "model": "local-gemma4-e4b-ft",
     "max_output_tokens": 16384,
     "timeout_seconds": 300,
     "timeout_cooldown_seconds": 10,
     "parameters_b": 4,
-    "quantization": "Q4_K_M",
-    "hardware": "<GPU model, VRAM — điền khi chạy>",
+    "quantization": "Q8_0",
+    "hardware": "NVIDIA RTX A6000 48GB, llama-server (llama.cpp commit: <ghi khi chạy>)",
     "finetuned_from": "google/gemma-4-E4B-it",
-    "adapter": "finetune/artifacts/e4b-v1-gold/final_adapter"
+    "adapter": "finetune/artifacts/sft-v2/selection.json#gemma4-e4b"
   },
   "test_decoding": {
     "temperature": 0.0,

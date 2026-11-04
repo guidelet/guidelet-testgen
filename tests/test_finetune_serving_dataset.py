@@ -1,0 +1,115 @@
+"""v2 fine-tune data: training prompts must equal what the pipeline sends."""
+import json
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "finetune" / "scripts"))
+
+import collect_serving_dataset as collector  # noqa: E402
+from serving_prompts import adaptive_messages, baseline_messages  # noqa: E402
+from test_ollama_json import response  # noqa: E402
+from testgen.generation.cases import CaseGenerationService  # noqa: E402
+from testgen.infrastructure.llm.ollama import OllamaClient  # noqa: E402
+
+STATEMENT = "# Sum\n\n## Input\nTwo integers a b (1 <= a, b <= 100).\n\n## Output\nPrint a+b.\n"
+TEST_MODEL = {"input_grammar": "a b", "constraints": ["1 <= a,b <= 100"],
+              "coverage_obligations": [{"id": "min", "category": "boundary",
+                                        "description": "a=b=1", "priority": "critical",
+                                        "required": True}]}
+
+
+def baseline_reply(inputs):
+    return json.dumps({"rationale": "r", "requested_count": len(inputs), "cases": [
+        {"input_parts": [text], "family": "boundary", "coverage_tags": ["min"]}
+        for text in inputs]})
+
+
+def run_pipeline_baseline(run_dir: Path, inputs: list[str]) -> list[dict]:
+    """Drive the real service + OllamaClient; return the body sent on the wire."""
+    sent = []
+
+    def fake_urlopen(request, *args, **kwargs):
+        sent.append(json.loads(request.data.decode("utf-8")))
+        return response(baseline_reply(inputs))
+
+    client = OllamaClient("http://ollama.test", "teacher", raw_output_dir=run_dir / "llm-raw")
+    service = CaseGenerationService(client, 10)
+    with patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen", side_effect=fake_urlopen):
+        service.generate_baseline(STATEMENT, TEST_MODEL, 0, len(inputs), len(inputs))
+    return sent
+
+
+def write_report(run_dir: Path, certified: list[str], problem_id="p1"):
+    (run_dir / "statement.md").write_text(STATEMENT, encoding="utf-8")
+    (run_dir / "report.json").write_text(json.dumps({
+        "problem_id": problem_id, "test_model": TEST_MODEL,
+        "cases": [{"id": f"c{i}", "input": text} for i, text in enumerate(certified)],
+    }), encoding="utf-8")
+
+
+def test_serving_prompt_equals_wire_messages(tmp_path):
+    sent = run_pipeline_baseline(tmp_path, ["1 1\n", "100 100\n"])
+    wire = sent[0]["messages"]
+    assert [(m["role"], m["content"]) for m in wire] == \
+        [(m["role"], m["content"]) for m in baseline_messages(STATEMENT, TEST_MODEL, 2)]
+
+
+def test_collector_keeps_certified_subset_and_rerenders_prompt(tmp_path):
+    run = tmp_path / "run1"
+    run.mkdir()
+    run_pipeline_baseline(run, ["1 1\n", "100 100\n", "5 7\n"])
+    write_report(run, ["1 1\n", "5 7\n"])          # "100 100" was not certified
+    samples, rejections, _ = collector.collect_run(run)
+    assert [r.reason for r in rejections] == []
+    sample, = samples
+    completion = json.loads(sample["completion"][0]["content"])
+    assert completion["requested_count"] == 2
+    assert [case["input_parts"] for case in completion["cases"]] == [["1 1\n"], ["5 7\n"]]
+    assert set(completion["cases"][0]) <= {"input_parts", "family", "coverage_tags", "rationale"}
+    assert sample["prompt"] == baseline_messages(STATEMENT, TEST_MODEL, 2)
+    assert sample["quality"]["prompt_rerendered"] is True
+
+
+def test_collector_rejects_template_drift(tmp_path):
+    run = tmp_path / "run1"
+    run.mkdir()
+    run_pipeline_baseline(run, ["1 1\n"])
+    sidecar, = [path for path in (run / "llm-raw").rglob("*.request.json")
+                if json.loads(path.read_text(encoding="utf-8"))["task_type"]
+                == "generate_baseline_cases"]
+    meta = json.loads(sidecar.read_text(encoding="utf-8"))
+    meta["messages"][1]["content"] = "an older template"
+    sidecar.write_text(json.dumps(meta), encoding="utf-8")
+    write_report(run, ["1 1\n"])
+    samples, rejections, _ = collector.collect_run(run)
+    assert samples == [] and [r.reason for r in rejections] == ["template_drift"]
+
+
+def test_adaptive_messages_render_with_real_service():
+    feedback = {"test_model": TEST_MODEL, "surviving_wrong_candidates": []}
+    messages = adaptive_messages(STATEMENT, feedback, 1, 3)
+    assert messages[0]["role"] == "system" and "Iteration: 1" in messages[1]["content"]
+    assert "exactly 3" in messages[1]["content"]
+
+
+def test_build_dataset_excludes_holdout_and_splits_by_group(tmp_path):
+    roots = tmp_path / "output"
+    for index in range(5):
+        run = roots / f"run{index}"
+        run.mkdir(parents=True)
+        run_pipeline_baseline(run, ["1 1\n"])
+        write_report(run, ["1 1\n"], problem_id="p02768" if index == 4 else f"x{index}")
+        # distinct statements -> distinct problem groups
+        (run / "statement.md").write_text(STATEMENT + f"\nid {index}\n", encoding="utf-8")
+    args = type("A", (), dict(output_root=[roots], destination=tmp_path / "ds", seed="s",
+                              validation_ratio=0.25, test_ratio=0.25,
+                              max_per_problem_task=8))()
+    manifest = collector.build_dataset(args)
+    assert manifest["rejection_counts"].get("evaluation_holdout") == 1
+    assert manifest["problem_group_count"] == 4
+    assert sum(manifest["split_counts"].values()) == manifest["sample_count"]
+    assert all(manifest["split_counts"][split] >= 1 for split in ("train", "validation", "test"))
