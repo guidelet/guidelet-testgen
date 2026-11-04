@@ -244,6 +244,8 @@ def run_row(arm_id: str, replicate: int, problem: str, run_dir: Path, ks: list[i
         report["oracle_labels"] = oracle_labels_from_manifest(run_dir)
     row["status"] = "ok"
     row["quality_status"] = report.get("quality_status")
+    row["stop_reason"] = report.get("stop_reason")
+    row["oracle_status"] = report.get("oracle_status")
     cases = report.get("cases", [])
     row["cases"] = len(cases)
 
@@ -308,6 +310,11 @@ def run_row(arm_id: str, replicate: int, problem: str, run_dir: Path, ks: list[i
         len(test_calls))
     row["test_latency_seconds"] = round(sum(call.get("latency_seconds") or 0 for call in test_calls), 3)
     row["test_completion_tokens"] = sum(call.get("completion_tokens") or 0 for call in test_calls)
+    pool_size = len(set(report.get("llm_verdicts", {})) | set(report.get("llm_holdout_verdicts", {})))
+    row["mutant_pool_size"] = pool_size
+    # A run that degraded before any test-side call never exercised the test
+    # model: comparing it would credit every arm with the same empty result.
+    row["test_side_exercised"] = bool(test_calls) and pool_size > 0
     row["code_live_calls"] = sum(
         call.get("side") == "code" and call.get("source") in {"live", "frozen_record"}
         for call in calls)
@@ -380,6 +387,12 @@ def command_summarize(args) -> int:
         ok_rows = [row for arm_rows in per_arm.values() for row in arm_rows]
         if any(row["status"] != "ok" for row in ok_rows):
             reasons.append("failed run(s)")
+        if any(row["status"] == "ok" and not row.get("test_side_exercised")
+               for row in ok_rows):
+            stops = sorted({str(row.get("stop_reason")) for row in ok_rows
+                            if row["status"] == "ok" and not row.get("test_side_exercised")})
+            reasons.append("pipeline stopped before test generation ("
+                           + ", ".join(stops) + ")")
         if any((row.get("frozen_live_misses") or 0) > 0 for row in ok_rows):
             reasons.append("code side diverged from frozen set")
         fingerprints = {row.get("mutant_pool_fingerprint") for row in ok_rows if row["status"] == "ok"}

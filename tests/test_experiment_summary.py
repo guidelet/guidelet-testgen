@@ -54,10 +54,10 @@ def test_summary_tables(tmp_path, monkeypatch):
     write_run(root, "base", "p2", report(0), [ok_call])
     write_run(root, "small", "p1", report(None), [failing_call, ok_call])
     write_run(root, "small", "p2", report(1), [ok_call])
-    write_run(root, "base", "p3", report(0))
-    write_run(root, "small", "p3", report(0, pool=("ac1", "wa9")))  # pool differs
-    write_run(root, "base", "p4", report(0))
-    write_run(root, "small", "p4", report(0, live_misses=2))       # code diverged
+    write_run(root, "base", "p3", report(0), [ok_call])
+    write_run(root, "small", "p3", report(0, pool=("ac1", "wa9")), [ok_call])  # pool differs
+    write_run(root, "base", "p4", report(0), [ok_call])
+    write_run(root, "small", "p4", report(0, live_misses=2), [ok_call])       # code diverged
 
     assert script.main(["summarize", "--name", "demo", "--baseline-arm", "base",
                         "--k", "2", "4", "--bootstrap", "200"]) == 0
@@ -81,6 +81,22 @@ def test_summary_tables(tmp_path, monkeypatch):
     assert paired["mean"] == -0.5 and paired["losses"] == 1 and paired["ties"] == 1
     markdown = (root / "summary" / "summary.md").read_text(encoding="utf-8")
     assert "TNR@4" in markdown and "mutant pool differs" in markdown
+
+
+def test_problem_degraded_before_test_generation_is_excluded(tmp_path, monkeypatch):
+    monkeypatch.setattr(script, "ROOT", tmp_path)
+    root = tmp_path / "output" / "experiments" / "demo"
+    call = {"side": "test", "outcome": "ok"}
+    write_run(root, "a", "p1", report(0), [call])
+    write_run(root, "b", "p1", report(0), [call])
+    degraded = {**report(None, pool=()), "stop_reason": "degraded_official_samples"}
+    write_run(root, "a", "p2", degraded)            # no test calls, empty pool
+    write_run(root, "b", "p2", degraded)
+    assert script.main(["summarize", "--name", "demo", "--bootstrap", "10"]) == 0
+    summary = json.loads((root / "summary" / "summary.json").read_text(encoding="utf-8"))
+    assert summary["comparable_problems"] == ["p1"]
+    assert "stopped before test generation (degraded_official_samples)" in \
+        summary["excluded_problems"]["p2"][0]
 
 
 def test_short_suite_is_not_scored_at_larger_k():
