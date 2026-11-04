@@ -525,3 +525,192 @@ Ghi chú: tỷ lệ phễu tính trên mỗi lần đề xuất (input sửa l�
 
 - `docs/CLEANUP_LOG.md`: +223/-0.
 - Không commit `output/`, oracle copy, arm tạm hoặc artifact từ KHOI.
+
+## Bước V.4b — Kiểm chứng lại nhánh sinh test sau review lần đầu
+
+### Sửa comparator của reviewer
+
+Hai file do reviewer sửa được commit nguyên trạng ở commit `691bd7c`
+(`review(step V): exclude problems degraded before test generation`):
+
+- `scripts/experiment_testgen_models.py` loại bài nếu arm thành công nhưng
+  không có test-side call hoặc pool mutant rỗng;
+- `tests/test_experiment_summary.py` thêm regression test tương ứng.
+
+Lệnh kiểm tra mục tiêu:
+
+```text
+python -m pytest -q -p no:cacheprovider tests/test_experiment.py tests/test_experiment_summary.py
+```
+
+Kết quả: **22 passed, 0 failed**.
+
+### Nguyên nhân thật của lần `verify` đầu
+
+`report.json` của `verify-ref/p00242` ghi chính xác:
+
+```json
+{
+  "quality_status": "degraded",
+  "stop_reason": "degraded_official_samples",
+  "oracle_status": "failed",
+  "degradation_reasons": [
+    {
+      "stage": "generation",
+      "error_type": "RuntimeError",
+      "message": "Generated validator mismatched semantic probes: Line length within 1024 characters (expected PASS, got RE)"
+    },
+    {
+      "stage": "oracle",
+      "error_type": "ValueError",
+      "message": "Source hash mismatch: s563727636"
+    }
+  ]
+}
+```
+
+Vì vậy `oracle_status=failed` do **source hash mismatch**, không phải do suite
+chỉ có một case. Việc suite chỉ còn một official sample là hệ quả riêng của
+validator semantic audit thất bại.
+
+### Chọn bài và chuẩn bị oracle cho `verify2`
+
+Ứng viên đầu tiên là `p02768`: difficulty `easy`, checker `TOKEN`, có 2 sample,
+và archive của run đã duyệt có oracle hoàn tất. Chỉ cần thử một bài vì ứng viên
+này vượt audit và đi hết nhánh sinh test.
+
+Oracle được copy nội bộ trong bản sao cô lập trên KHOI. Khi giải nén archive
+trên Windows, 30/40 source bị đổi LF thành CRLF nên không còn khớp manifest.
+Kiểm tra trước khi sửa cho thấy cả 30/30 file sai đều khớp SHA-256 sau khi đổi
+CRLF về LF. Chỉ bản copy
+`C:\Users\KHOI\ftg-verify\code\data\problems\p02768\oracle` được chuẩn hóa;
+sau đó manifest đạt **40/40, 0 hash sai**. Archive nguồn và repository local
+không bị sửa.
+
+Hai arm tạm `verify2-ref` và `verify2-replay` dùng frozen directory mới
+`output/experiments/verify2-frozen`, `iterations=1`, `cases_per_round=5`.
+Lệnh chạy:
+
+```text
+C:\Users\KHOI\ftg-verify\.venv\Scripts\python.exe scripts\experiment_testgen_models.py run --name verify2 --arms C:\Users\KHOI\ftg-verify\tmp-arms\verify2-ref.json C:\Users\KHOI\ftg-verify\tmp-arms\verify2-replay.json --problems p02768 --oracle --oracle-limit 10 --judge local
+C:\Users\KHOI\ftg-verify\.venv\Scripts\python.exe scripts\experiment_testgen_models.py summarize --name verify2 --baseline-arm verify2-ref --k 5 --bootstrap 200
+```
+
+Kết quả: run exit 0; summarize ghi `1 comparable / 1 problems`.
+
+### Tỷ lệ validator trượt semantic audit
+
+| Lượt | Bài | Số lần sinh validator | Audit | `stop_reason` |
+|---|---|---:|---|---|
+| V lần đầu | `p00242` | 3 | Trượt cả 3 | `degraded_official_samples` |
+| V.4b | `p02768` | 1 | Đạt | `iteration_limit` |
+
+- Theo bài trên toàn bộ smoke verification: **1/2 = 50%** bài trượt audit.
+- Theo validator artifact: **3/4 = 75%** artifact trượt audit.
+- Riêng cohort retry V.4b: **0/1 = 0%** bài trượt; không cần thử `p02685` hoặc
+  `p02781`.
+
+Đây là số liệu cần theo dõi cho CH2: validator là phía cố định, nên bài trượt
+sẽ bị loại khỏi so sánh với mọi test model và làm giảm cohort hữu hiệu.
+
+### Chấm lại 9 tiêu chí trên `p02768`
+
+| # | Kết quả | Bằng chứng |
+|---:|:---:|---|
+| 1 | **Đạt** | Cả hai có `report.json`; returncode cùng 0. Reference 401.297s, replay 299.125s. |
+| 2 | **Đạt** | `verify2-frozen/p02768/code-responses.jsonl` có 5 dòng: `build_test_model` ×1, `generate_solutions` ×1, `generate_validator` ×1, `generate_mutants` ×2. |
+| 3 | **Đạt** | Replay: `live_misses=0`, `replayed=5`, `recorded=0`, `prompt_changed=0`, `replayed_errors=0`. |
+| 4 | **Đạt** | Replay có 5/5 code calls `source=frozen_replay` và 2/2 test calls `source=live` (`generate_baseline_cases`, `repair_coverage_evidence`). |
+| 5 | **Đạt** | `p02768` nằm trong `comparable_problems`, `excluded_problems={}`. Mỗi arm có pool 6 mutant, cùng fingerprint `81d752a0d7c3e82d`. |
+| 6 | **Đạt** | Cả hai `oracle_status=completed`, mỗi report có 20 `oracle_labels`; suite có 7 cases và `summary.md` ghi TNR@5 = 70.0% cho cả hai arm. |
+| 7 | **Đạt** | `provenance.model.backend="experiment"`; arm ID đúng `verify2-ref` và `verify2-replay`. |
+| 8 | **Đạt** | `run-config.json` của cả hai có `iterations=1`, `cases_per_round=5`, lấy từ arm. |
+| 9 | **Đạt** | Sau run vẫn đúng tám container telesale ban đầu; không có service/container nào bị đổi. |
+
+Comparator mới không còn coi hai pool rỗng là so sánh được; với bài thật sự
+đi qua nhánh sinh test, reference và replay có cùng pool fingerprint và đều
+được đưa vào comparable set.
+
+### `summary.md` của `verify2`
+
+```markdown
+# verify2 — so sánh mô hình sinh test
+
+Bài so sánh được: **1/1**. Khoảng tin cậy 95% bootstrap (200 lần, lấy mẫu lại theo đề, trung bình replicate trước).
+
+| Nhánh | TNR CodeNet | TPR CodeNet | TNR@5 | Input hợp lệ | Output chứng nhận | Gọi LLM lỗi | JSON retry |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| verify2-ref | 70.0 | 90.0 | 70.0 | 100.0 | 100.0 | 0.0 | 0.0 |
+| verify2-replay | 70.0 | 90.0 | 70.0 | 100.0 | 100.0 | 0.0 | 0.0 |
+
+| Nhánh | Số test | Thời gian LLM test (s/đề) | Token sinh (đề) |
+|---|---:|---:|---:|
+| verify2-ref | 7.0 | 8.6 | 1796.0 |
+| verify2-replay | 7.0 | 9.2 | 1543.0 |
+```
+
+Các paired delta chất lượng (`tnr_oracle`, `tpr_oracle`,
+`valid_input_rate`, `certified_output_rate`, `tnr_oracle_at_5`) đều 0.0,
+thắng/hòa/thua = 0/1/0.
+
+### `experiment-summary.json` của hai arm
+
+```json
+{
+  "verify2-ref": {
+    "by_side": {
+      "code": {"calls": 5, "failed": 0, "latency_seconds": 44.595, "completion_tokens": 12317},
+      "test": {"calls": 2, "failed": 0, "latency_seconds": 8.562, "completion_tokens": 1796}
+    },
+    "frozen": {
+      "mode": "replay_or_record",
+      "replayed": 0,
+      "recorded": 5,
+      "live_misses": 0,
+      "prompt_changed": 0,
+      "calls_by_task": {"build_test_model": 1, "generate_solutions": 1, "generate_validator": 1, "generate_mutants": 2}
+    }
+  },
+  "verify2-replay": {
+    "by_side": {
+      "code": {"calls": 5, "failed": 0, "latency_seconds": 0.0, "completion_tokens": 0},
+      "test": {"calls": 2, "failed": 0, "latency_seconds": 9.235, "completion_tokens": 1543}
+    },
+    "frozen": {
+      "mode": "replay",
+      "replayed": 5,
+      "recorded": 0,
+      "live_misses": 0,
+      "prompt_changed": 0,
+      "calls_by_task": {"build_test_model": 1, "generate_solutions": 1, "generate_validator": 1, "generate_mutants": 2}
+    }
+  }
+}
+```
+
+### Bảy test `TestClient` trên Linux
+
+Đã thử đúng thứ tự reviewer yêu cầu:
+
+1. `wsl --list --verbose`: Ubuntu WSL2 có sẵn và đang chạy, nhưng chỉ có
+   Python **3.14.4**; `python3.12` không tồn tại.
+2. `docker image inspect python:3.12-slim`: image không tồn tại.
+3. `docker image ls python`: chỉ có `python:2.7.18-slim-buster`.
+
+Do đó bảy test trong `tests/test_admin_chat_archive.py`,
+`tests/test_online_judge_api.py` và `tests/test_online_judge_operations.py`
+**chưa kiểm được trên Linux/Python 3.12**. Không pull image mới vì kế hoạch yêu
+cầu người dùng đồng ý trước. Bước 0 vẫn chỉ đạt có điều kiện ở phần coverage
+Linux này; không coi 352 pass/8 skip trên Windows là thay thế cho kiểm tra đó.
+
+### Việc chuyển sang Bước 2
+
+Thêm vào danh sách Bước 2: đưa **`httpx2==2.16.0`** vào
+`requirements-dev.txt`. Bước V chỉ cài pin này trong venv kiểm chứng trên KHOI;
+không sửa dependency repo và không sửa vùng cấm ở bước này.
+
+### File đổi và ngoại lệ
+
+- Chỉ `docs/CLEANUP_LOG.md` được bổ sung cho V.4b.
+- `docs/cleanup-plan-chatgpt.md` được giữ nguyên, không revert và không stage.
+- Không commit `output/`, oracle copy, arm tạm hoặc artifact từ KHOI.
