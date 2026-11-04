@@ -741,3 +741,23 @@ không sửa dependency repo và không sửa vùng cấm ở bước này.
 - Chỉ `docs/CLEANUP_LOG.md` được bổ sung cho V.4b.
 - `docs/cleanup-plan-chatgpt.md` được giữ nguyên, không revert và không stage.
 - Không commit `output/`, oracle copy, arm tạm hoặc artifact từ KHOI.
+
+## Audit oracle trước khi chạy reference cohort
+
+Thực hiện ngày 2026-11-05 trên bản sao commit F0 tại
+`C:\Users\KHOI\ftg-verify\f0-code`, trước mọi reference-cohort run.
+Cohort có 48 bài CodeNet kèm oracle staging và 2 bài Codeforces không có
+bundle CodeNet. Đã kiểm SHA-256 của toàn bộ 1.920 source trong 48 manifest.
+
+Script chỉ cho phép ghi CRLF→LF nếu hash sau chuẩn hóa bằng đúng SHA-256 trong
+manifest; mismatch khác chỉ được báo cáo và giữ nguyên.
+
+| Trạng thái bundle | Số bài | Số source |
+|---|---:|---:|
+| OK ngay | 48 | 1.920 |
+| Đã chuẩn hóa CRLF→LF | 0 | 0 |
+| Vẫn sai | 0 | 0 |
+
+Kết quả: `initial_bad_files=0`, `normalized_files=0`,
+`still_bad_files=0`. Không có file oracle nào bị sửa. Điều kiện toàn vẹn trước
+reference cohort đã đạt; chưa chạy reference cohort trong bước này.
