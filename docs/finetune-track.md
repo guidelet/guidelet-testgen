@@ -73,9 +73,11 @@ python finetune/scripts/collect_serving_dataset.py --output-root output `
 ```
 
 Đọc `dataset_manifest.json`, đặc biệt các mục `rejection_counts.template_drift`,
-`adaptive_partially_certified` và `no_certified_case`. Mục tiêu tối thiểu là
-khoảng 800 mẫu train từ 100 nhóm đề trở lên. Nếu không đạt, tăng số bài trước
-khi nới quy tắc.
+`adaptive_partially_certified` và `no_certified_case`. Mục tiêu tối thiểu là ít nhất 500 mẫu train từ 90
+nhóm đề trở lên. Mỗi run chỉ có một batch baseline, nên collector tạo thêm mẫu
+từ các tập con 4 case đã được chứng nhận (`--baseline-subsets`, mặc định 6).
+Prompt của mỗi tập con được render lại đúng theo số case của nó. Adaptive không
+tách được, vì mỗi case gắn với một assignment.
 
 ## 3. Ma trận huấn luyện (A6000 48 GB)
 

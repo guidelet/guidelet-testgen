@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import itertools
 import json
 import re
 import subprocess
@@ -105,7 +106,23 @@ def _messages_equal(left: list[dict], right: list[dict]) -> bool:
         [(m.get("role"), m.get("content")) for m in right]
 
 
-def collect_run(run_dir: Path) -> tuple[list[dict], list[Rejection], tuple[str, str] | None]:
+def _baseline_subsets(kept: list[dict], size: int, limit: int, seed: str) -> list[list[dict]]:
+    """Deterministic distinct subsets of certified baseline cases (order kept).
+
+    The baseline prompt depends only on the statement, the test model and the
+    requested count, so a subset re-rendered at its own count is exactly the
+    prompt the pipeline would send for that count.  Adaptive batches are never
+    subset: each case is bound to an assignment in the prompt.
+    """
+    if limit <= 0 or size < 1 or len(kept) <= size:
+        return []
+    combos = sorted(itertools.combinations(range(len(kept)), size),
+                    key=lambda combo: _sha256_text(f"{seed}:{combo}"))
+    return [[kept[index] for index in combo] for combo in combos[:limit]]
+
+
+def collect_run(run_dir: Path, *, baseline_subsets: int = 0, subset_size: int = 4,
+                seed: str = "serving-sft-v2") -> tuple[list[dict], list[Rejection], tuple[str, str] | None]:
     samples: list[dict] = []
     rejections: list[Rejection] = []
     report_path = run_dir / "report.json"
@@ -177,40 +194,46 @@ def collect_run(run_dir: Path) -> tuple[list[dict], list[Rejection], tuple[str, 
             rejections.append(Rejection("adaptive_partially_certified", where,
                                         f"{len(kept)}/{proposed}"))
             continue
-        messages = sent if len(kept) == requested else render(len(kept))
-        completion = {"rationale": rationale if isinstance(rationale, str) else "",
-                      "requested_count": len(kept), "cases": kept}
-        try:
-            completion = dump_validated_response(response_model_for_task(task), completion)
-        except (ValidationError, ValueError) as error:
-            rejections.append(Rejection("schema_invalid_completion", where, str(error)[:200]))
-            continue
-        completion_text = _json_text(completion)
-        user = messages[1]["content"]
-        identity = _sha256_text("\n".join((group, task.value, user, completion_text)))
-        if identity in seen_prompts:
-            continue
-        seen_prompts.add(identity)
-        samples.append({
-            "id": f"sha256:{identity}",
-            "dataset_version": DATASET_VERSION,
-            "problem_id": problem_id,
-            "problem_group": group,
-            "task_type": task.value,
-            "prompt_version": "serving",
-            "tier": "gold",
-            "prompt": messages,
-            "completion": [{"role": "assistant", "content": completion_text}],
-            "quality": {"certified_cases": len(kept), "proposed_cases": proposed,
-                        "prompt_rerendered": len(kept) != requested},
-            "provenance": {
-                "source_run": str(run_dir),
-                "request_sidecar": str(sidecar),
-                "teacher_model": meta.get("model"),
-                "prompt_sha256": _sha256_text(user),
-                "completion_sha256": _sha256_text(completion_text),
-            },
-        })
+        variants = [(kept, "full")]
+        if task is TaskType.GENERATE_BASELINE_CASES:
+            variants += [(subset, "subset") for subset in _baseline_subsets(
+                kept, subset_size, baseline_subsets, f"{seed}:{sidecar.name}")]
+        for cases, variant in variants:
+            messages = sent if len(cases) == requested else render(len(cases))
+            completion = {"rationale": rationale if isinstance(rationale, str) else "",
+                          "requested_count": len(cases), "cases": cases}
+            try:
+                completion = dump_validated_response(response_model_for_task(task), completion)
+            except (ValidationError, ValueError) as error:
+                rejections.append(Rejection("schema_invalid_completion", where, str(error)[:200]))
+                continue
+            completion_text = _json_text(completion)
+            user = messages[1]["content"]
+            identity = _sha256_text("\n".join((group, task.value, user, completion_text)))
+            if identity in seen_prompts:
+                continue
+            seen_prompts.add(identity)
+            samples.append({
+                "id": f"sha256:{identity}",
+                "dataset_version": DATASET_VERSION,
+                "problem_id": problem_id,
+                "problem_group": group,
+                "task_type": task.value,
+                "prompt_version": "serving",
+                "tier": "gold",
+                "prompt": messages,
+                "completion": [{"role": "assistant", "content": completion_text}],
+                "quality": {"certified_cases": len(cases), "proposed_cases": proposed,
+                            "batch_certified_cases": len(kept), "variant": variant,
+                            "prompt_rerendered": len(cases) != requested},
+                "provenance": {
+                    "source_run": str(run_dir),
+                    "request_sidecar": str(sidecar),
+                    "teacher_model": meta.get("model"),
+                    "prompt_sha256": _sha256_text(user),
+                    "completion_sha256": _sha256_text(completion_text),
+                },
+            })
     return samples, rejections, (group, str(problem_id))
 
 
@@ -229,7 +252,9 @@ def build_dataset(args: argparse.Namespace) -> dict:
         if report_id in holdout_ids or statement_hash in holdout_hashes:
             rejections.append(Rejection("evaluation_holdout", str(run_dir), str(report_id)))
             continue
-        run_samples, run_rejections, group = collect_run(run_dir)
+        run_samples, run_rejections, group = collect_run(
+            run_dir, baseline_subsets=args.baseline_subsets,
+            subset_size=args.subset_size, seed=args.seed)
         samples.extend(run_samples)
         rejections.extend(run_rejections)
         if group and run_samples:
@@ -271,12 +296,14 @@ def build_dataset(args: argparse.Namespace) -> dict:
         "split_counts": {split: len(by_split.get(split, [])) for split in ("train", "validation", "test")},
         "task_counts": dict(sorted(Counter(row["task_type"] for row in capped).items())),
         "rerendered_baseline_prompts": sum(row["quality"]["prompt_rerendered"] for row in capped),
+        "baseline_subset_samples": sum(row["quality"]["variant"] == "subset" for row in capped),
         "teacher_models": dict(Counter(str(row["provenance"]["teacher_model"]) for row in capped)),
         "rejection_counts": dict(sorted(Counter(item.reason for item in rejections).items())),
         "config": {
             "evaluation_holdout_sha256": hashlib.sha256(HOLDOUT_PATH.read_bytes()).hexdigest(),
             "seed": args.seed, "validation_ratio": args.validation_ratio,
             "test_ratio": args.test_ratio, "max_per_problem_task": args.max_per_problem_task,
+            "baseline_subsets": args.baseline_subsets, "subset_size": args.subset_size,
             "output_roots": [str(path) for path in args.output_root],
         },
     }
@@ -294,6 +321,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--validation-ratio", type=float, default=0.1)
     parser.add_argument("--test-ratio", type=float, default=0.2)
     parser.add_argument("--max-per-problem-task", type=int, default=8)
+    parser.add_argument("--baseline-subsets", type=int, default=6,
+                        help="extra subset samples per certified baseline batch (0 = off)")
+    parser.add_argument("--subset-size", type=int, default=4)
     manifest = build_dataset(parser.parse_args(argv))
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
 

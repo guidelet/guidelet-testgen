@@ -82,7 +82,13 @@ buộc V.0. Chỉ dùng A6000 nếu nó có Docker Linux engine và Ollama.
      --output-root output/teacher-v2 --destination finetune/data/processed/v2
    ```
    Dán toàn bộ `dataset_manifest.json` vào log.
-   - **Ngưỡng tối thiểu:** ít nhất 800 mẫu train và ít nhất 100 nhóm đề.
+   - **Ngưỡng tối thiểu (sửa ngày 2026-11-05):** ít nhất 500 mẫu train và ít
+     nhất 90 nhóm đề. Chỉ có 105 bài ngoài cohort, và mỗi run chỉ có một batch
+     baseline, nên collector mặc định sinh thêm `--baseline-subsets 6` mẫu tập
+     con (mỗi tập 4 case), với giới hạn 8 mẫu cho mỗi cặp (đề, task). Dán vào
+     log các trường `baseline_subset_samples` và `task_counts`. Mẫu tập con
+     tương quan với nhau (dùng lại cùng case), nên phải báo cáo đồng thời số
+     nhóm đề và số mẫu.
    - Nếu `template_drift` > 0: dừng và báo lỗi. Run mới không được drift.
    - Nếu chưa đạt ngưỡng: ghi phân bố `rejection_counts` và đề xuất số bài cần
      chạy thêm. Không nới quy tắc của collector.

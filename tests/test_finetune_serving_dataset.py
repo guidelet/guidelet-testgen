@@ -107,9 +107,30 @@ def test_build_dataset_excludes_holdout_and_splits_by_group(tmp_path):
         (run / "statement.md").write_text(STATEMENT + f"\nid {index}\n", encoding="utf-8")
     args = type("A", (), dict(output_root=[roots], destination=tmp_path / "ds", seed="s",
                               validation_ratio=0.25, test_ratio=0.25,
-                              max_per_problem_task=8))()
+                              max_per_problem_task=8, baseline_subsets=6,
+                              subset_size=4))()
     manifest = collector.build_dataset(args)
     assert manifest["rejection_counts"].get("evaluation_holdout") == 1
     assert manifest["problem_group_count"] == 4
     assert sum(manifest["split_counts"].values()) == manifest["sample_count"]
     assert all(manifest["split_counts"][split] >= 1 for split in ("train", "validation", "test"))
+
+
+def test_baseline_subsets_are_rendered_at_their_own_count(tmp_path):
+    run = tmp_path / "run1"
+    run.mkdir()
+    inputs = ["1 1\n", "2 2\n", "3 3\n", "4 4\n", "5 5\n"]
+    run_pipeline_baseline(run, inputs)
+    write_report(run, inputs)
+    samples, rejections, _ = collector.collect_run(run, baseline_subsets=3, subset_size=4)
+    assert rejections == []
+    full = [s for s in samples if s["quality"]["variant"] == "full"]
+    subsets = [s for s in samples if s["quality"]["variant"] == "subset"]
+    assert len(full) == 1 and len(subsets) == 3
+    for sample in subsets:
+        completion = json.loads(sample["completion"][0]["content"])
+        assert completion["requested_count"] == 4 and len(completion["cases"]) == 4
+        assert sample["prompt"] == baseline_messages(STATEMENT, TEST_MODEL, 4)
+        order = [inputs.index(case["input_parts"][0]) for case in completion["cases"]]
+        assert order == sorted(order)
+    assert len({s["id"] for s in samples}) == 4
