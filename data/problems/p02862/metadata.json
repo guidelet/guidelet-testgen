@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02862",
+  "name": "AtCoder Beginner Contest 145 - Knight",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the number of ways for the knight to reach (X, Y) from (0, 0), modulo 10^9 + 7.",
+    "bundle_sources": 60
+  }
+}

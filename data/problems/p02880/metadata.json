@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02880",
+  "name": "AtCoder Beginner Contest 144 - 81",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "If N can be represented as the product of two integers between 1 and 9 (inclusive), print Yes; if it cannot, print No.",
+    "bundle_sources": 60
+  }
+}

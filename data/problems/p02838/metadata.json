@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02838",
+  "name": "AtCoder Beginner Contest 147 - Xor Sum 4",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the value \\sum_{i=1}^{N-1}\\sum_{j=i+1}^{N} (A_i \\mbox{ XOR } A_j), modulo (10^9+7).",
+    "bundle_sources": 60
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02755",
+  "name": "AtCoder Beginner Contest 158 - Tax Increase",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "If there is a price that satisfies the condition, print an integer representing the lowest such price; otherwise, print -1.",
+    "bundle_sources": 60
+  }
+}

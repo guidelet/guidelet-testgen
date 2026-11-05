@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02718",
+  "name": "AtCoder Beginner Contest 161 - Popular Vote",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "If M popular items can be selected, print Yes; otherwise, print No.",
+    "bundle_sources": 60
+  }
+}

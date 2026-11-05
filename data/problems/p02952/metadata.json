@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02952",
+  "name": "AtCoder Beginner Contest 136 - Uneven Numbers",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the number of positive integers less than or equal to N that have an odd number of digits.",
+    "bundle_sources": 60
+  }
+}

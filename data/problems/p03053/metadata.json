@@ -1,0 +1,11 @@
+{
+  "problem_id": "p03053",
+  "name": "AtCoder Grand Contest 033 - Darker and Darker",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the number of operations that will be performed.",
+    "bundle_sources": 60
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02793",
+  "name": "AtCoder Beginner Contest 152 - Flatten",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the minimum possible value of B_1 + ... + B_N for B_1,...,B_N that satisfy the condition, modulo (10^9 +7).",
+    "bundle_sources": 60
+  }
+}

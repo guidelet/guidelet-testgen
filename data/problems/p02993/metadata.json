@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02993",
+  "name": "AtCoder Beginner Contest 131 - Security",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "If S is hard to enter, print Bad; otherwise, print Good.",
+    "bundle_sources": 60
+  }
+}

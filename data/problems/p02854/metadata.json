@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02854",
+  "name": "DISCO Presents Discovery Channel Code Contest 2020 Qual - Iron Bar Cutting",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print an integer representing the minimum amount of money needed before cutting the bar into two parts with the same length.",
+    "bundle_sources": 60
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02582",
+  "name": "AtCoder Beginner Contest 175 - Rainy Season",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the maximum number of consecutive rainy days in the period.",
+    "bundle_sources": 60
+  }
+}

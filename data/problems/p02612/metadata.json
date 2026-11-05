@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02612",
+  "name": "AtCoder Beginner Contest 173 - Payment",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the amount of change as an integer.",
+    "bundle_sources": 60
+  }
+}

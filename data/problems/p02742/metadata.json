@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02742",
+  "name": "Panasonic Programming Contest 2020 - Bishop",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the number of squares the bishop can reach.",
+    "bundle_sources": 60
+  }
+}

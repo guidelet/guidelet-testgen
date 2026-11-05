@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02640",
+  "name": "AtCoder Beginner Contest 170 - Crane and Turtle",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "If there is a combination of numbers of cranes and turtles in which the statement is correct, print Yes; otherwise, print No.",
+    "bundle_sources": 60
+  }
+}

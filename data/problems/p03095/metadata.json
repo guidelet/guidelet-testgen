@@ -1,0 +1,11 @@
+{
+  "problem_id": "p03095",
+  "name": "AtCoder Grand Contest 031 - Colorful Subsequence",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the number of the subsequences such that all characters are different, modulo 10^9+7.",
+    "bundle_sources": 60
+  }
+}

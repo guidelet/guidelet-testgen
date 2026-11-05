@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02939",
+  "name": "AtCoder Grand Contest 037 - Dividing a String",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the maximum positive integer K that satisfies the condition.",
+    "bundle_sources": 60
+  }
+}
