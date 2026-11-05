@@ -138,6 +138,48 @@ theo các quyết định này rồi chuyển sang bước V.
    Tiêu chí của bước 0 là toàn bộ test pass, hoặc mọi test bị skip đều có lý
    do ghi trong log.
 
+### Review bước 0 (commit `7a0cadb`) — chấp nhận, kèm một điều kiện
+
+Phần được chấp nhận:
+- Regenerate golden, kèm script `scripts/regenerate_parity_fixtures.py`.
+- Sửa kỳ vọng `3.0`.
+- Thêm `tmp_path` / `ignore_cleanup_errors`.
+- Cập nhật test `_run` theo tuple 6 phần tử.
+- `tests/conftest.py`.
+
+Điều kiện bắt buộc:
+- 7 test dùng `TestClient` bị skip trên Windows, nhưng
+  `tests/test_online_judge_api.py` lại được sửa phần setup (thêm
+  `JudgeOperationManager`, tham số thứ 3 của `create_online_judge_router`,
+  `shutdown()`). Phần sửa này **chưa được chạy ở bất kỳ đâu**.
+- Máy ảo Linux của reviewer không có PyPI và chỉ có Python 3.10, nên reviewer
+  không chạy thay được.
+
+→ Bổ sung vào **V.3**: chạy toàn bộ suite trên **Linux với Python 3.12** và
+liệt kê kết quả của đúng 7 test này:
+`tests/test_admin_chat_archive.py`, `tests/test_online_judge_api.py`,
+`tests/test_online_judge_operations.py`.
+
+Nếu KHOI là Windows thì skipif vẫn sẽ bỏ qua chúng. Khi đó chạy theo thứ tự ưu
+tiên sau:
+1. WSL Ubuntu trên KHOI, nếu có Python 3.12. Dùng venv riêng trong
+   `~/ftg-verify`.
+2. Container `python:3.12-slim`, **chỉ khi image đã có sẵn** trên KHOI
+   (`docker image ls python`). Mount bản sao code ở chế độ read-only rồi chạy
+   `pip install -r requirements-dev.txt && pytest`. Kéo image mới chỉ khi
+   người dùng đồng ý.
+3. Nếu không có cách nào ở trên, ghi "chưa kiểm được trên Linux" và báo người
+   dùng. **Không** được coi bước 0 là đã kiểm đủ.
+
+Nếu trên Linux có test nào trong 7 test này fail, sửa test đó trong commit
+`cleanup(step V): fix online-judge tests on Linux`, ngoài vùng cấm. Ghi
+nguyên nhân vào log.
+
+Ghi chú thêm (không chặn, làm ở bước 1): log có 5 cảnh báo
+`PytestUnhandledThreadExceptionWarning` do thread `judge-operations` còn chạy
+sau khi temp DB đã bị xóa. Ở bước 1, chỉ cần ghi lại test nào gây ra. Phần sửa
+lifecycle để sau.
+
 ## Bước V — Kiểm chứng thực nghiệm CH2 trên máy KHOI (làm ngay sau bước 0, lặp lại ở cuối)
 
 Phần thực nghiệm mới chỉ được kiểm bằng unit test, chưa chạy với LLM và Docker
@@ -239,6 +281,50 @@ lệnh đã chạy. **Không** commit thư mục `output/` vào git.
 
 Ở cuối kế hoạch (sau bước 9, hoặc sau bước 10 nếu làm), chạy lại V.3–V.5 trên
 commit cuối cùng. Kết quả phải không kém lần đầu.
+
+### Review bước V lần đầu (commit `f4f0125`): replay đạt, smoke test chưa đủ
+
+Đạt:
+- Replay phía code đúng: `replayed=5`, `recorded=0`, `live_misses=0`,
+  `prompt_changed=false`.
+- Budget lấy từ arm.
+- Provenance đúng.
+- Không đụng tới các container telesale.
+
+Chưa kiểm được:
+- Toàn bộ nhánh phía test (tiêu chí 2, 4, 6). Lý do: bài `p00242` bị dừng ở
+  validator semantic audit trước khi sinh mutant.
+- 7 test `TestClient` trên Linux. KHOI vẫn là Windows nên chúng vẫn bị skip
+  (8 skipped), và log không nhắc gì tới WSL hay container.
+
+**Reviewer đã sửa (nằm trong vùng cấm, ChatGPT chỉ cần commit):**
+- `scripts/experiment_testgen_models.py`: một bài mà có arm nào không có lời gọi
+  phía test, hoặc pool mutant rỗng, sẽ bị loại khỏi `comparable_problems` với
+  lý do `pipeline stopped before test generation (<stop_reason>)`. Lần trước
+  `p00242` vẫn bị tính là so sánh được, chỉ vì cả hai arm cùng có pool rỗng.
+- `tests/test_experiment_summary.py`: thêm test cho trường hợp trên.
+- Commit hai file này thành `review(step V): exclude problems degraded before
+  test generation`. Không sửa thêm.
+
+**Việc cần làm (bước V.4b), trước khi sang bước 1:**
+1. Ghi vào log `degradation_reasons` và lý do `oracle_status=failed` (lỗi gốc)
+   từ `report.json` của `verify-ref`. Oracle không nên fail chỉ vì suite có 1
+   case, nên cần biết nguyên nhân thật.
+2. Chọn **bài khác** trong cohort đã có oracle trong archive, ưu tiên bài
+   `easy`, checker `TOKEN`, statement có ít nhất 2 sample. Chạy lại V.4 với tên
+   thực nghiệm mới (`--name verify2`) và thư mục frozen mới
+   (`output/experiments/verify2-frozen`). Không dùng lại frozen set của
+   `p00242`.
+   - Nếu validator lại fail audit: thử tối đa **3 bài**, rồi dừng và báo cáo.
+     Tỷ lệ fail audit là số liệu quan trọng cho thực nghiệm, vì những bài này
+     sẽ bị loại khỏi so sánh.
+   - Ghi bảng gồm: bài, số lần sinh validator, kết quả audit, `stop_reason`.
+3. Chấm lại đủ 9 tiêu chí trên bài chạy được.
+4. Kiểm 7 test `TestClient` trên Linux theo đúng mục "Review bước 0" ở trên:
+   WSL trước, rồi đến container có sẵn. Nếu không làm được, ghi rõ đã thử những
+   gì.
+5. Ghi `httpx2` vào danh sách việc của **bước 2**: thêm vào
+   `requirements-dev.txt` kèm version pin. Không sửa ở bước V.
 
 ## Bước 1 — Vệ sinh repo và bí mật
 
