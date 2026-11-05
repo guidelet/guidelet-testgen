@@ -1,8 +1,8 @@
 """Train a completion-only QLoRA adapter for one supported model family.
 
 Families: ``gemma4`` (Gemma 4 E4B IT, multimodal processor, thinking forced
-off), ``qwen2`` (Qwen2.5 / Qwen2.5-Coder instruct) and ``llama3`` (Llama 3.x
-instruct).  Every family uses the same loss mask, quantization and optimizer,
+off), ``qwen2`` (Qwen2.5 / Qwen2.5-Coder instruct), ``llama3`` (Llama 3.x
+instruct) and ``seed_coder`` (ByteDance Seed-Coder instruct).  Every family uses the same loss mask, quantization and optimizer,
 so the CH2 comparison differs only in base weights and chat template.
 
 Originally designed for a single Kaggle T4.  The script deliberately avoids
@@ -95,13 +95,17 @@ def _validate_dataset_contract(
             raise ValueError(f"{row_id}: completion JSON must be an object")
 
 
-FAMILIES = ("gemma4", "qwen2", "llama3")
+FAMILIES = ("gemma4", "qwen2", "llama3", "seed_coder")
 
 
 def detect_family(model_id: str) -> str:
     lowered = model_id.lower()
     if "gemma-4" in lowered or "gemma4" in lowered:
         return "gemma4"
+    if "seed-coder" in lowered or "seed_coder" in lowered:
+        # Seed-Coder reuses the Llama architecture but ships its own chat
+        # template and pad token, so it must be matched before llama3.
+        return "seed_coder"
     if "qwen2" in lowered:
         return "qwen2"
     if "llama-3" in lowered or "llama3" in lowered:
@@ -115,7 +119,7 @@ def detect_family(model_id: str) -> str:
 def _render(processor, messages: list[dict[str, str]], *, generation_prompt: bool,
             family: str = "gemma4") -> str:
     if family != "gemma4":
-        # Qwen2.5 and Llama 3.x templates have no thinking switch.  Llama 3.1
+        # Qwen2.5, Llama 3.x and Seed-Coder templates have no thinking switch.  Llama 3.1
         # injects a fixed "Today Date" into the system turn; llama-server
         # renders the same default, so training and serving still agree.
         return processor.apply_chat_template(

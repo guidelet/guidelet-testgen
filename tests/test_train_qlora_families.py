@@ -12,6 +12,7 @@ import train_qlora  # noqa: E402
     ("google/gemma-4-E4B-it", "gemma4"),
     ("Qwen/Qwen2.5-Coder-7B-Instruct", "qwen2"),
     ("meta-llama/Llama-3.1-8B-Instruct", "llama3"),
+    ("ByteDance-Seed/Seed-Coder-8B-Instruct", "seed_coder"),
 ])
 def test_detect_family(model_id, family):
     assert train_qlora.detect_family(model_id) == family
@@ -43,6 +44,20 @@ def test_text_family_masks_prompt_and_passes_no_thinking_kwarg():
     tokenizer = FakeTokenizer()
     collator = train_qlora.CompletionOnlyCollator(tokenizer, 4096, "error", "qwen2")
     assert collator.tokenizer is tokenizer and tokenizer.padding_side == "right"
+    item = collator.encode({
+        "id": "x",
+        "prompt": [{"role": "user", "content": "q"}],
+        "completion": [{"role": "assistant", "content": "{}"}],
+    })
+    assert all(kwargs == {} for kwargs in tokenizer.calls)
+    supervised = "".join(chr(t) for t, label in zip(item["input_ids"], item["labels"]) if label != -100)
+    assert supervised == "{}</assistant>"
+
+
+def test_seed_coder_is_its_own_family_and_masks_like_text_families():
+    assert "seed_coder" in train_qlora.FAMILIES
+    tokenizer = FakeTokenizer()
+    collator = train_qlora.CompletionOnlyCollator(tokenizer, 4096, "error", "seed_coder")
     item = collator.encode({
         "id": "x",
         "prompt": [{"role": "user", "content": "q"}],
