@@ -199,7 +199,12 @@ def collect_run(run_dir: Path, *, baseline_subsets: int = 0, subset_size: int = 
             variants += [(subset, "subset") for subset in _baseline_subsets(
                 kept, subset_size, baseline_subsets, f"{seed}:{sidecar.name}")]
         for cases, variant in variants:
-            messages = sent if len(cases) == requested else render(len(cases))
+            try:
+                messages = sent if len(cases) == requested else render(len(cases))
+            except Exception as error:  # noqa: BLE001 - reject the variant, never crash the batch
+                rejections.append(Rejection("render_failed", where,
+                                            f"{variant} count={len(cases)}: {type(error).__name__}: {error}"))
+                continue
             completion = {"rationale": rationale if isinstance(rationale, str) else "",
                           "requested_count": len(cases), "cases": cases}
             try:

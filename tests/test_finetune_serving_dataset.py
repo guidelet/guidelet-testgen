@@ -134,3 +134,18 @@ def test_baseline_subsets_are_rendered_at_their_own_count(tmp_path):
         order = [inputs.index(case["input_parts"][0]) for case in completion["cases"]]
         assert order == sorted(order)
     assert len({s["id"] for s in samples}) == 4
+
+
+def test_collector_rejects_variant_whose_prompt_cannot_be_rerendered(tmp_path):
+    run = tmp_path / "run1"
+    run.mkdir()
+    run_pipeline_baseline(run, ["1 1\n", "100 100\n", "5 7\n"])
+    write_report(run, ["1 1\n", "5 7\n"])          # re-render needed at count=2
+
+    def refuse(statement, test_model, count):
+        raise ValueError("count must be within the per-request case limit")
+
+    with patch.object(collector, "baseline_messages", side_effect=refuse):
+        samples, rejections, _ = collector.collect_run(run)
+    assert samples == []
+    assert rejections and {r.reason for r in rejections} == {"render_failed"}
