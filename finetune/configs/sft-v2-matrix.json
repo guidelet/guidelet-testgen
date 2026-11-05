@@ -26,6 +26,7 @@
   "models": [
     {"name": "gemma4-e4b", "model_id": "google/gemma-4-E4B-it"},
     {"name": "qwen2.5-coder-7b", "model_id": "Qwen/Qwen2.5-Coder-7B-Instruct"},
-    {"name": "llama3.1-8b", "model_id": "meta-llama/Llama-3.1-8B-Instruct"}
+    {"name": "llama3.1-8b", "model_id": "meta-llama/Llama-3.1-8B-Instruct"},
+    {"name": "seed-coder-8b", "model_id": "ByteDance-Seed/Seed-Coder-8B-Instruct"}
   ]
 }

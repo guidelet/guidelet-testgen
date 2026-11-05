@@ -1,0 +1,62 @@
+{
+  "$comment": "Same-hardware arm (A6000, llama-server --jinja, Q8_0). Serve finetune/gguf/seed-coder-8b-base-q8_0.gguf with --alias local-seed-coder-8b-base. Base weights, no adapter.",
+  "arm_id": "local-seed-coder-8b-base",
+  "description": "ByteDance-Seed/Seed-Coder-8B-Instruct (no fine-tune)",
+  "locked_code_model": "gemma4:31b-cloud",
+  "frozen_code_dir": "output/experiments/frozen-code/gemma4-31b-cloud",
+  "budget": {
+    "iterations": 2,
+    "cases_per_round": 10,
+    "top_up_rounds": 1,
+    "input_repair_attempts": 1,
+    "mutant_replacement_rounds": 4,
+    "fixed_case_quota": true,
+    "early_stop": false
+  },
+  "code_provider": {
+    "name": "gemma4-31b-cloud",
+    "backend": "ollama",
+    "url": "http://127.0.0.1:11434",
+    "model": "gemma4:31b-cloud",
+    "max_output_tokens": 32768,
+    "timeout_seconds": 120,
+    "post_request_cooldown_seconds": 1,
+    "timeout_cooldown_seconds": 10,
+    "parameters_b": 31,
+    "hardware": "Ollama cloud"
+  },
+  "code_decoding": {
+    "temperature": 0.0,
+    "source_temperature": 0.15,
+    "top_p": 0.9,
+    "repeat_penalty": 1.12,
+    "repeat_last_n": 256,
+    "num_ctx": null,
+    "seed": 42,
+    "per_task_defaults": true
+  },
+  "fallback": false,
+  "test_provider": {
+    "name": "local-seed-coder-8b-base",
+    "backend": "openai",
+    "url": "http://127.0.0.1:8080",
+    "model": "local-seed-coder-8b-base",
+    "max_output_tokens": 16384,
+    "timeout_seconds": 300,
+    "timeout_cooldown_seconds": 10,
+    "parameters_b": 8,
+    "quantization": "Q8_0",
+    "hardware": "NVIDIA RTX A6000 48GB, llama-server (llama.cpp commit: <ghi khi chạy>)"
+  },
+  "test_decoding": {
+    "temperature": 0.0,
+    "source_temperature": 0.15,
+    "top_p": 0.9,
+    "repeat_penalty": 1.12,
+    "repeat_last_n": 256,
+    "num_ctx": 16384,
+    "seed": 42,
+    "per_task_defaults": true
+  },
+  "frozen_mode": "replay"
+}
