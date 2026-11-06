@@ -51,3 +51,38 @@ def test_report_marks_incomplete_run(tmp_path):
     assert report["status"] == "incomplete"
     assert report["data"]["train_sha256"] is None
     report_mod.render_markdown(report)
+
+
+def test_report_keeps_full_history_and_flags_still_falling_eval(tmp_path):
+    run = tmp_path / "run"
+    (run / "checkpoint-50").mkdir(parents=True)
+    (run / "run_config.json").write_text(json.dumps({"model_id": "org/model"}), encoding="utf-8")
+    history = [{"step": 5, "epoch": 0.1, "loss": 1.2, "learning_rate": 1e-4, "grad_norm": 0.8,
+                "mean_token_accuracy": 0.7},
+               {"step": 25, "epoch": 0.6, "eval_loss": 0.6, "eval_mean_token_accuracy": 0.8},
+               {"step": 50, "epoch": 1.3, "eval_loss": 0.5, "eval_mean_token_accuracy": 0.85}]
+    (run / "checkpoint-50" / "trainer_state.json").write_text(json.dumps(
+        {"global_step": 50, "log_history": history}), encoding="utf-8")
+    report = report_mod.build_report(run, tmp_path / "t", tmp_path / "v", None, tmp_path, {})
+    assert [t["step"] for t in report["results"]["train_log"]] == [5]
+    assert [e["step"] for e in report["results"]["eval_log"]] == [25, 50]
+    report["results"]["curves_file"] = "training_curves.png"
+    text = report_mod.render_markdown(report)
+    assert "vẫn giảm" in text and "![Đường cong huấn luyện](training_curves.png)" in text
+    assert "| 5 | 0.1000 | 1.2000 | 1.00e-04 | 0.8000 | 0.7000 |" in text
+
+
+def test_family_report_picks_lowest_final_eval_loss(tmp_path):
+    import write_family_report as family_mod
+    for name, lr, loss in (("lr5e-05", 5e-5, 0.4), ("lr0.0001", 1e-4, 0.3)):
+        d = tmp_path / name
+        d.mkdir()
+        (d / "training_report.json").write_text(json.dumps({
+            "status": "completed", "training": {"learning_rate": lr},
+            "results": {"final_metrics": {"eval_loss": loss}, "global_step": 76,
+                        "train_log": [], "eval_log": [{"step": 25, "eval_loss": loss}]}}),
+            encoding="utf-8")
+    runs = family_mod.load_runs(tmp_path)
+    assert family_mod.pick(runs)["learning_rate"] == 1e-4
+    text = family_mod.render("fam", runs, family_mod.pick(runs), None)
+    assert "**0.0001**" in text and "lr5e-05/TRAINING_REPORT.md" in text
