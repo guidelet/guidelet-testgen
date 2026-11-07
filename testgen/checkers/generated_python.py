@@ -55,6 +55,21 @@ def strip_unused_imports(source: str) -> str:
     return ast.unparse(tree) + "\n"
 
 
+def accepts_reads_expected(source: str) -> bool:
+    """True when ``accepts`` reads its ``expected`` argument (False if unparsable)."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return False
+    return any(
+        isinstance(node, ast.Name) and node.id == "expected"
+        and isinstance(node.ctx, ast.Load)
+        for definition in tree.body
+        if isinstance(definition, ast.FunctionDef) and definition.name == "accepts"
+        for node in ast.walk(definition)
+    )
+
+
 _BANNED_NAMES = {
     "__import__", "breakpoint", "compile", "delattr", "dir", "eval", "exec",
     "getattr", "globals", "help", "input", "locals", "memoryview", "open",

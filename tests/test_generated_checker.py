@@ -278,3 +278,31 @@ def test_single_answer_test_model_keeps_certified_generated_checker(tmp_path: Pa
 
     assert pipeline.checker.kind == "GENERATED_PYTHON_SCRIPT"
     assert pipeline.execution.checker is pipeline.checker
+
+
+class _OverDeclaringCases(_CheckerCases):
+    """Says it needs expected but never reads it (seen on p02902)."""
+
+    def generate_output_checker(
+        self, statement, test_model, official_samples, rejection_feedback=None,
+    ):
+        self.calls.append(list(rejection_feedback or []))
+        return {"checker_python": SAFE_CHECKER, "requires_expected_output": True,
+                "reasoning": "r"}
+
+
+def test_unused_expected_declaration_is_downgraded_not_rejected(tmp_path: Path):
+    cases = _OverDeclaringCases()
+    pipeline = RunPipeline(
+        _Solutions(), cases, _Judge(), checker_from_profile({"kind": "TOKEN"})
+    )
+    pipeline._ensure_output_checker(
+        "Print any valid answer satisfying the conditions.",
+        {"checker": {"kind": "TOKEN", "multiple_valid_answers": True}},
+        [("1\n", "YES\n")],
+        tmp_path,
+    )
+    certification = pipeline.output_checker_certification
+    assert certification["attempt"] == 1
+    assert certification["requires_expected_output"] is False
+    assert pipeline.checker.requires_expected_output is False

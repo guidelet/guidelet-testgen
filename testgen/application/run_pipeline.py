@@ -17,7 +17,8 @@ from ..certification.reference_pool import ReferencePoolBuilder
 from ..reporting.report_builder import build_report
 from ..checker import Checker, checker_from_profile
 from ..checkers.generated_python import (
-    GeneratedCheckerSafetyError, strip_unused_imports,
+    GeneratedCheckerSafetyError,
+    accepts_reads_expected, strip_unused_imports,
     validate_generated_checker_source,
 )
 from ..coverage import coverage_summary, normalize_test_model
@@ -264,6 +265,11 @@ class RunPipeline:
                     candidate.get("checker_python")
                     if isinstance(candidate, dict) else None
                 )
+                if requires_expected_output and not accepts_reads_expected(source):
+                    # Declaring the reference output as needed but never reading it
+                    # is a harmless over-declaration; the stricter contract (no
+                    # expected) is what the source actually implements.
+                    requires_expected_output = False
                 validate_generated_checker_source(
                     source, allow_expected=requires_expected_output
                 )
