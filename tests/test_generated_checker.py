@@ -257,3 +257,24 @@ def test_probe_rejects_checker_that_fails_on_trailing_blank_line(tmp_path: Path)
     assert "trailing blank line" in cases.calls[1][0]["reason"]
     probe = pipeline.output_checker_certification["probes"][0]
     assert probe["trailing_whitespace_accepted"] is True
+
+
+def test_single_answer_test_model_keeps_certified_generated_checker(tmp_path: Path):
+    """Statement regex forces a generated checker; the test model then says TOKEN."""
+    cases = _CheckerCases()
+    pipeline = RunPipeline(
+        _Solutions(), cases, _Judge(), checker_from_profile({"kind": "TOKEN"}),
+        auto_checker=True,
+    )
+    model = {"checker": {"kind": "TOKEN", "multiple_valid_answers": False},
+             "sandbox": {}}
+    pipeline._ensure_output_checker(
+        "If there are multiple answers, print any of them.",
+        model, [("1\n", "YES\n")], tmp_path,
+    )
+    assert pipeline.checker.kind == "GENERATED_PYTHON_SCRIPT"
+
+    pipeline._apply_test_model_specs(model)
+
+    assert pipeline.checker.kind == "GENERATED_PYTHON_SCRIPT"
+    assert pipeline.execution.checker is pipeline.checker

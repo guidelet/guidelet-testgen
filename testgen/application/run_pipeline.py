@@ -160,6 +160,14 @@ class RunPipeline:
                         "The generated test model requires an audited problem-local "
                         "checker, but checker provisioning did not produce one."
                     )
+            elif self.checker.input_aware:
+                # A certified problem-local checker (generated from the statement or
+                # restored on resume) already validates against the input; a
+                # single-answer test model must not downgrade it to token equality.
+                self._log(
+                    f"Giữ checker {self.checker.kind} đã chứng nhận; bỏ qua "
+                    f"checker {spec.get('kind', 'TOKEN')} từ test model"
+                )
             else:
                 kind = spec.get("kind", "TOKEN")
                 if kind == "TOKEN" and not spec.get("case_sensitive", True):
