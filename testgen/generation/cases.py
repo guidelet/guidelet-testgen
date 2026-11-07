@@ -82,7 +82,8 @@ class CaseGenerationService(CaseGenerator):
             "public function accepts(input_text, actual, expected) -> bool. "
             "Validate actual from the problem input and objective/constraints; "
             "an available expected value is only a non-canonical official/reference "
-            "answer. Reject "
+            "answer. Read actual to the end: after the required values there must "
+            "be no further tokens, but ignore trailing whitespace and blank lines. Reject "
             "malformed output, missing values, extra tokens, infeasible answers, "
             "and suboptimal answers when optimization is required. Use only pure "
             "Python builtins. Do not import modules, access files, environment, "
@@ -371,12 +372,6 @@ class CaseGenerationService(CaseGenerator):
                 combined, row["input"]
             )
         return rows
-
-    @staticmethod
-    def _split_quota(total: int, workers: int) -> list[int]:
-        """Split an exact total as evenly as possible across workers."""
-        base, remainder = divmod(total, workers)
-        return [base + (index < remainder) for index in range(workers)]
 
     def _run_case_jobs(
         self,

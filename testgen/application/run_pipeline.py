@@ -281,6 +281,7 @@ class RunPipeline:
                 "requires_expected_output": requires_expected_output,
             })
             probes = []
+            failures: list[str] = []
             accepted = True
             for index, (input_text, expected) in enumerate(official_samples, 1):
                 checker_expected = (
@@ -292,6 +293,11 @@ class RunPipeline:
                 deterministic_ok = checker.accepts_case(
                     expected, checker_expected, input_text
                 )
+                # Judges ignore trailing whitespace; a checker that does not would
+                # reject correct oracle outputs ending in a blank line.
+                padded_ok = checker.accepts_case(
+                    expected.rstrip() + "\n\n", checker_expected, input_text
+                )
                 invalid_outputs = [
                     "__invalid_output__\n",
                     expected.rstrip() + "\n__extra_invalid_token__\n",
@@ -300,12 +306,34 @@ class RunPipeline:
                     not checker.accepts_case(value, checker_expected, input_text)
                     for value in invalid_outputs
                 ]
-                row_ok = official_ok and deterministic_ok and all(rejected_invalid)
+                row_ok = (official_ok and deterministic_ok and padded_ok
+                          and all(rejected_invalid))
                 accepted = accepted and row_ok
+                # Say exactly which probe failed so the next attempt can fix it;
+                # a bare "failed probes" made the model repeat the same mistake.
+                if not official_ok:
+                    failures.append(
+                        f"sample {index}: rejected the official output, which is a "
+                        "valid answer"
+                    )
+                elif not deterministic_ok:
+                    failures.append(f"sample {index}: verdict changed on a repeated call")
+                elif not padded_ok:
+                    failures.append(
+                        f"sample {index}: rejected the official output followed by a "
+                        "trailing blank line; ignore trailing whitespace"
+                    )
+                for value, rejected in zip(invalid_outputs, rejected_invalid, strict=True):
+                    if not rejected:
+                        failures.append(
+                            f"sample {index}: accepted invalid output {value!r}; "
+                            "read actual to the end and reject unknown or extra tokens"
+                        )
                 probes.append({
                     "sample": index,
                     "official_output_accepted": official_ok,
                     "deterministic_repeat_accepted": deterministic_ok,
+                    "trailing_whitespace_accepted": padded_ok,
                     "invalid_outputs_rejected": rejected_invalid,
                     "passed": row_ok,
                 })
@@ -330,7 +358,10 @@ class RunPipeline:
                     "trust=generated_unreviewed)"
                 )
                 return
-            last_reason = "generated checker failed official/negative probes"
+            last_reason = (
+                "generated checker failed official/negative probes: "
+                + "; ".join(failures[:4])
+            )
             rejection_feedback.append({
                 "attempt": attempt, "stage": "sample_probes",
                 "reason": last_reason, "probes": probes,

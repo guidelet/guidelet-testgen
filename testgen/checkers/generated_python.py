@@ -102,7 +102,9 @@ def validate_generated_checker_source(
             raise GeneratedCheckerSafetyError(
                 f"checker uses forbidden name: {node.id}"
             )
-        if isinstance(node, ast.Name) and node.id.startswith("_"):
+        # Plain local names such as ``_`` (``for _ in range(n)``) are harmless; only
+        # dunder names reach interpreter internals (``__builtins__``, ``__import__``).
+        if isinstance(node, ast.Name) and node.id.startswith("__"):
             raise GeneratedCheckerSafetyError(
                 f"checker uses private name: {node.id}"
             )
