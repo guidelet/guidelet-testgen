@@ -13,7 +13,7 @@ from testgen.experiment.frozen import FrozenReplayedError
 from testgen.llm_contract import (
     FailurePolicy, LLMRequest, LLMTransportError, TaskType,
 )
-from testgen.pipeline import Pipeline
+from testgen.application.run_pipeline import RunPipeline as Pipeline
 
 from test_pipeline import FakeJudge, FakeSolutions, FakeCases
 

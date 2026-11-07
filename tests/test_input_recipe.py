@@ -5,7 +5,7 @@ from testgen.input_recipe import (
     MAX_PREDICTED_OUTPUT_CHARS, WITNESS_RECIPE_INSTRUCTION, expand_input,
     expand_input_field,
 )
-from testgen.ollama import OllamaCaseGenerator
+from testgen.generation.cases import CaseGenerationService as OllamaCaseGenerator
 
 
 class InputRecipeTests(unittest.TestCase):

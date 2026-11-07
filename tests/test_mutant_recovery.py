@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import pytest
 from test_pipeline import FakeCases, FakeJudge, FakeSolutions
 from testgen.domain import Solution, Result
-from testgen.pipeline import Pipeline
+from testgen.application.run_pipeline import RunPipeline as Pipeline
 from testgen.checker import checker_from_profile
 from testgen.llm_contract import LLMTransportError
 

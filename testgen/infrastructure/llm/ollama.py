@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import get_args, get_origin
 
 from ...llm_contract import (
-    LLMRequest, TaskType, SHAPES, LLMResponseError, LLMTransportError,
+    LLMRequest, TaskType, SHAPES, LLMResponseError,
 )
 from ...input_recipe import (
     COMPACT_RETRY_INSTRUCTION,

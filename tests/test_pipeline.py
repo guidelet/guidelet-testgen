@@ -8,9 +8,12 @@ import threading
 from contextlib import redirect_stderr
 
 from testgen.checker import Checker, checker_from_profile, register_checker
-from testgen.coverage import coverage_summary, normalize_test_model
 from testgen.domain import Case, CaseGenerator, Judge, OracleSource, Result, Solution, SolutionGenerator
-from testgen.pipeline import Pipeline, dynamic_case_bounds, metrics, samples, merge_certified_coverage
+from testgen.application.run_pipeline import RunPipeline as Pipeline
+from testgen.evaluation.metrics import metrics
+from testgen.policies import dynamic_case_bounds
+from testgen.problem import samples
+from testgen.suite import merge_certified_coverage
 from testgen.progress import ConsoleProgress
 from testgen.llm_contract import LLMTransportError
 from testgen.generation.solutions import GenerationIncompleteError

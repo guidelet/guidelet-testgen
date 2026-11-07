@@ -48,7 +48,7 @@ def create_chat_router(
                     detail="background generation is not configured",
                 )
             try:
-                job_id = start_generation(chat, body.options)
+                start_generation(chat, body.options)
                 chat = service.get(chat.id)
             except ValueError as error:
                 raise HTTPException(status_code=422, detail=str(error)) from None

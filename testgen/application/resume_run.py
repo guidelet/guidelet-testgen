@@ -1,5 +1,4 @@
 """Resume external evaluation from committed artifacts without generation."""
-import json
 from pathlib import Path
 from ..domain import Case
 from ..suite import suite_lock, case_record

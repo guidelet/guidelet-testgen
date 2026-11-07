@@ -4,7 +4,7 @@ import importlib.util
 import unittest
 from pathlib import Path
 
-from testgen.pipeline import samples
+from testgen.problem import samples
 
 
 ROOT = Path(__file__).resolve().parents[1]

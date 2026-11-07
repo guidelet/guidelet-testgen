@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from testgen.llm_contract import LLMRequest, SHAPES, TaskType
-from testgen.ollama import OllamaClient
+from testgen.infrastructure.llm.ollama import OllamaClient
 from testgen.structured_output import (
     AdaptiveCasesResponse,
     BaselineCasesResponse,
@@ -229,7 +229,7 @@ class _Response(io.BytesIO):
         self.close()
 
 
-@patch("testgen.ollama.urllib.request.urlopen")
+@patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
 def test_auto_selected_schema_is_sent_to_ollama(mock_urlopen):
     envelope = {"message": {"content": '{"cases":[]}'}}
     mock_urlopen.return_value = _Response(json.dumps(envelope).encode("utf-8"))

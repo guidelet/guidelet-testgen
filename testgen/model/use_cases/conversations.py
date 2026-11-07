@@ -128,7 +128,7 @@ class ConversationService:
         return self.repository.list_run_events(run_id, after_id)
 
     def cancel(self, chat_id: str, run_id: str) -> dict:
-        run = self.run(chat_id, run_id)
+        self.run(chat_id, run_id)
         for state in ("queued", "running"):
             if self.repository.transition_run(run_id, state, "canceled"):
                 break

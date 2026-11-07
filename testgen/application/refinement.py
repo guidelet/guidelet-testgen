@@ -156,8 +156,6 @@ class RefinementRunner:
             )
             round_certified: list[Case] = []
             round_rejected: list[dict] = []
-            accepted_generated = 0
-            proposal_counter = 0
 
             certification_state = CaseCertificationState(
                 cases, hashes, case_intents, quarantined, round_certified, round_rejected)

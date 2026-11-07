@@ -16,7 +16,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from .structured_output import dump_validated_response
-from .llm_contract import LLMRequest, TaskType, SHAPES, LLMResponseError, LLMTransportError
+from .llm_contract import LLMRequest, TaskType, LLMResponseError, LLMTransportError
 
 from .infrastructure.llm.ollama import _escape_json_string_controls
 from .progress import ConsoleProgress

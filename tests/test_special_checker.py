@@ -3,7 +3,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from testgen.checker import checker_from_profile
-from testgen.pipeline import Pipeline, requires_input_aware_checker
+from testgen.application.run_pipeline import RunPipeline as Pipeline
+from testgen.problem import requires_input_aware_checker
 
 from test_pipeline import FakeCases, FakeJudge, FakeSolutions
 
