@@ -1,2 +1,4 @@
 -r requirements.txt
 pytest>=8,<10
+# HTTP client for starlette.testclient (API tests).
+httpx>=0.27,<1
