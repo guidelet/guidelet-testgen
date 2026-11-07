@@ -15,6 +15,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 HOLDOUT_PATH = ROOT / "config" / "evaluation_holdout_50.json"
+TRAIN_EXCLUSIONS_PATH = ROOT / "config" / "train_exclusions.json"
 REQUIRED_FILES = (
     "train.jsonl",
     "validation.jsonl",
@@ -48,9 +49,15 @@ def _read_rows(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def train_excluded_ids() -> set[str]:
+    if not TRAIN_EXCLUSIONS_PATH.is_file():
+        return set()
+    return set(json.loads(TRAIN_EXCLUSIONS_PATH.read_text(encoding="utf-8"))["problem_ids"])
+
+
 def _validate_source(source: Path) -> dict[str, Any]:
     holdout = json.loads(HOLDOUT_PATH.read_text(encoding="utf-8"))
-    holdout_ids = {row["problem_id"] for row in holdout["problems"]}
+    holdout_ids = {row["problem_id"] for row in holdout["problems"]} | train_excluded_ids()
     missing = [name for name in REQUIRED_FILES if not (source / name).is_file()]
     if missing:
         raise FileNotFoundError("Missing dataset files: " + ", ".join(missing))

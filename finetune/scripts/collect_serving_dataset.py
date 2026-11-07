@@ -37,8 +37,8 @@ for path in (ROOT, Path(__file__).resolve().parent):
 from pydantic import ValidationError  # noqa: E402
 
 from collect_certified_dataset import (  # noqa: E402
-    HOLDOUT_PATH, Rejection, _assign_splits, _normalize_statement, _read_json,
-    _sha256_text, _write_jsonl,
+    HOLDOUT_PATH, TRAIN_EXCLUSIONS_PATH, Rejection, _assign_splits, _normalize_statement, _read_json,
+    _sha256_text, _write_jsonl, train_excluded_ids,
 )
 from serving_prompts import adaptive_messages, baseline_messages  # noqa: E402
 from testgen.infrastructure.llm.ollama import _parse_json_locally  # noqa: E402
@@ -244,7 +244,7 @@ def collect_run(run_dir: Path, *, baseline_subsets: int = 0, subset_size: int = 
 
 def build_dataset(args: argparse.Namespace) -> dict:
     holdout = _read_json(HOLDOUT_PATH)
-    holdout_ids = {row["problem_id"] for row in holdout["problems"]}
+    holdout_ids = {row["problem_id"] for row in holdout["problems"]} | train_excluded_ids()
     holdout_hashes = {row["statement_sha256"] for row in holdout["problems"]}
     run_dirs = sorted({path.parent for root in args.output_root for path in root.rglob("report.json")})
     samples, rejections = [], []
@@ -306,6 +306,8 @@ def build_dataset(args: argparse.Namespace) -> dict:
         "rejection_counts": dict(sorted(Counter(item.reason for item in rejections).items())),
         "config": {
             "evaluation_holdout_sha256": hashlib.sha256(HOLDOUT_PATH.read_bytes()).hexdigest(),
+            "train_exclusions_sha256": (hashlib.sha256(TRAIN_EXCLUSIONS_PATH.read_bytes()).hexdigest()
+                                        if TRAIN_EXCLUSIONS_PATH.is_file() else None),
             "seed": args.seed, "validation_ratio": args.validation_ratio,
             "test_ratio": args.test_ratio, "max_per_problem_task": args.max_per_problem_task,
             "baseline_subsets": args.baseline_subsets, "subset_size": args.subset_size,

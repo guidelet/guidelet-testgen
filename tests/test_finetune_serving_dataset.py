@@ -148,3 +148,38 @@ def test_collector_rejects_variant_whose_prompt_cannot_be_rerendered(tmp_path):
         samples, rejections, _ = collector.collect_run(run)
     assert samples == []
     assert rejections and {r.reason for r in rejections} == {"render_failed"}
+
+
+def test_build_dataset_excludes_train_exclusion_ids(tmp_path):
+    """Eval problems added after the holdout froze must not become training rows."""
+    roots = tmp_path / "output"
+    for index, problem_id in enumerate(["x0", "x1", "x2", "cf306a"]):
+        run = roots / f"run{index}"
+        run.mkdir(parents=True)
+        run_pipeline_baseline(run, ["1 1\n"])
+        write_report(run, ["1 1\n"], problem_id=problem_id)
+        (run / "statement.md").write_text(STATEMENT + f"\nid {index}\n", encoding="utf-8")
+    exclusions = tmp_path / "train_exclusions.json"
+    exclusions.write_text(json.dumps({"problem_ids": ["cf306a"]}), encoding="utf-8")
+    args = type("A", (), dict(output_root=[roots], destination=tmp_path / "ds", seed="s",
+                              validation_ratio=0.25, test_ratio=0.25,
+                              max_per_problem_task=8, baseline_subsets=6,
+                              subset_size=4))()
+    import collect_certified_dataset as certified
+    with patch.object(certified, "TRAIN_EXCLUSIONS_PATH", exclusions), \
+            patch.object(collector, "TRAIN_EXCLUSIONS_PATH", exclusions):
+        manifest = collector.build_dataset(args)
+    assert manifest["rejection_counts"].get("evaluation_holdout") == 1
+    assert manifest["problem_group_count"] == 3
+    assert manifest["config"]["train_exclusions_sha256"]
+
+
+def test_repo_train_exclusions_cover_eval50_v4():
+    data = json.loads((ROOT / "config" / "train_exclusions.json").read_text(encoding="utf-8"))
+    selection = json.loads((ROOT / "data" / "problem-sets" / "ch2-eval50-v4-selection.json")
+                           .read_text(encoding="utf-8"))
+    ids = set(data["problem_ids"])
+    for row in selection["primary"] + selection["reserves"]:
+        assert (row.get("problem_id") or row.get("id")) in ids
+    assert set(selection["additional_train_exclusions"]) <= ids
+    assert data["count"] == len(ids)
