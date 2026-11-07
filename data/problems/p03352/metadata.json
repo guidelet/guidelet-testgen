@@ -1,0 +1,17 @@
+{
+  "problem_id": "p03352",
+  "name": "AtCoder Beginner Contest 097 - Exponential",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "CH2 eval-40 (2026-11-06)",
+    "exact_output": true,
+    "official_output_requirement": null,
+    "bundle_sources": 60,
+    "selection_role": "primary",
+    "difficulty": "easy",
+    "category": "arithmetic",
+    "contest": "AtCoder Beginner Contest 097"
+  },
+  "time_limit_ms": 2000,
+  "memory_limit_kb": 1048576
+}
