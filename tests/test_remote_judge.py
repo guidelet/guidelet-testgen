@@ -216,3 +216,33 @@ class BatchRunnerTests(TestCase):
         self.assertEqual(outs, ["done\n", "done\n"])
         self.assertEqual(left_work, [".tg_batch", "main"])
         self.assertEqual(left_tmp, ["leak"])  # only the last run's file, wiped before next use
+
+
+class CompileCacheTests(TestCase):
+    def test_identical_compile_is_served_from_cache(self):
+        with TemporaryDirectory() as directory, patch.object(worker.tempfile, "gettempdir", return_value=directory):
+            calls = []
+
+            def fake_run(args, **kwargs):
+                if args[:2] == ["docker", "run"]:
+                    calls.append(args)
+                    work = next(a.split("src=")[1].split(",")[0] for a in args
+                                if a.startswith("type=bind") and "dst=/work" in a)
+                    Path(work, "main").write_text("binary")
+                return {"code": 0, "out": "", "err": "", "timed_out": False}
+
+            def request(work_key):
+                return {"action": "run", "run_id": "r" * 20, "work_key": work_key,
+                        "source_name": "main.cpp", "source_b64": base64.b64encode(b"int main(){}").decode(),
+                        "image": "test:local", "command": "g++ main.cpp", "input": "", "timeout": 5,
+                        "compile_cache_key": "a" * 64,
+                        "limits": {"stdout_limit_bytes": 65536, "stderr_limit_bytes": 8192}}
+
+            with patch.object(worker, "run_command", side_effect=fake_run):
+                first = worker.handle(request("k" * 20))
+                second = worker.handle(request("j" * 20))
+            self.assertEqual(len(calls), 1)
+            self.assertNotIn("compile_cached", first)
+            self.assertTrue(second["compile_cached"])
+            self.assertTrue((Path(directory) / "testgen-remote-judge" / ("r" * 20) / "build"
+                             / ("j" * 20) / "main").is_file())

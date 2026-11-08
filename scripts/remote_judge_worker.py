@@ -291,6 +291,55 @@ def _run_batch(request: dict, source: Path, work: Path, inputs: list[str]) -> li
     return runs
 
 
+def _run_compile_cached(request: dict, source: Path, work: Path, key: str) -> dict:
+    """Reuse a compile result keyed by sha256(source, image, compile command).
+
+    The oracle pool of a problem is identical for every arm and replicate, so
+    its submissions were recompiled on every run. Deterministic outcomes
+    (success or compile error) are cached with the produced build files;
+    INFRA (125) and timeouts are never cached.
+    """
+    cache_root = Path(tempfile.gettempdir()) / "testgen-remote-judge" / "compile-cache"
+    entry = cache_root / key
+    marker = entry / "result.json"
+    if marker.is_file():
+        try:
+            result = json.loads(marker.read_text(encoding="utf-8"))
+            for item in (entry / "files").iterdir():
+                target = work / item.name
+                if item.is_dir():
+                    shutil.copytree(item, target, dirs_exist_ok=True)
+                else:
+                    shutil.copy2(item, target)
+            return {**result, "compile_cached": True}
+        except (OSError, ValueError):
+            pass
+    result = _run_one(request, source, work, "", 0)
+    if result["code"] == 125 or result["timed_out"]:
+        return result
+    staging = cache_root / f".{key}.{uuid.uuid4().hex}"
+    try:
+        (staging / "files").mkdir(parents=True)
+        for item in work.iterdir():
+            if item.name == "source" or item.name.startswith("."):
+                continue
+            if item.is_dir():
+                shutil.copytree(item, staging / "files" / item.name)
+            else:
+                shutil.copy2(item, staging / "files" / item.name)
+        (staging / "result.json").write_text(json.dumps({
+            key_name: result[key_name]
+            for key_name in ("code", "out", "err", "timed_out", "oom_killed", "memory_kb")
+            if key_name in result
+        }), encoding="utf-8")
+        os.replace(staging, entry)
+    except OSError:
+        pass  # another run cached it first, or the cache is unavailable
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    return result
+
+
 def handle(request: dict) -> dict:
     action = request.get("action")
     if action == "probe":
@@ -327,6 +376,9 @@ def handle(request: dict) -> dict:
     _root, source, work = _work_paths(request)
     _stage_source(request, source)
     if action == "run":
+        cache_key = request.get("compile_cache_key")
+        if isinstance(cache_key, str) and re.fullmatch(r"[0-9a-f]{64}", cache_key):
+            return _run_compile_cached(request, source, work, cache_key)
         return _run_one(request, source, work, str(request.get("input", "")), 0)
     inputs = request.get("inputs")
     if not isinstance(inputs, list) or len(inputs) > 1000 or not all(isinstance(item, str) for item in inputs):

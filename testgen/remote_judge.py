@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 import subprocess
+import threading
 from pathlib import Path
 
 from .docker_judge import DockerJudge
@@ -32,6 +33,7 @@ class RemoteDockerJudge(DockerJudge):
         self.host = host
         self.run_id = hashlib.sha256(str(self.build_root).encode()).hexdigest()[:20]
         self._synced: set[str] = set()
+        self._compile_context = threading.local()
         try:
             staged = subprocess.run(
                 ["scp", "-q", *SSH_OPTIONS, str(WORKER), f"{host}:{REMOTE_WORKER}"],
@@ -67,12 +69,30 @@ class RemoteDockerJudge(DockerJudge):
             self._request({"action": "image", "tag": image["tag"],
                            "dockerfile": dockerfile.read_text(encoding="utf-8")}, timeout=600)
 
+    def compile(self, solution: Solution) -> Result:
+        # Mark the single _run issued by DockerJudge.compile so the worker may
+        # reuse an identical earlier compile (same source, image and command).
+        context = self.__dict__.setdefault("_compile_context", threading.local())
+        context.active = True
+        try:
+            return super().compile(solution)
+        finally:
+            context.active = False
+
     def _run(self, image: str, source: Path, work: Path, command: str,
              input_text: str = "", *, timeout: float) -> tuple[int, str, str, bool, bool, int | None]:
         work_key = hashlib.sha256(str(work).encode()).hexdigest()[:20]
         payload = {"action": "run", "work_key": work_key, "image": image,
                    "command": command, "input": input_text, "timeout": timeout,
                    "limits": self.limits}
+        if getattr(getattr(self, "_compile_context", None), "active", False):
+            files = list(source.iterdir())
+            if len(files) == 1 and files[0].is_file():
+                digest = hashlib.sha256()
+                for part in (image, command, files[0].name):
+                    digest.update(part.encode("utf-8") + b"\0")
+                digest.update(files[0].read_bytes())
+                payload["compile_cache_key"] = digest.hexdigest()
         if work_key not in self._synced:
             files = list(source.iterdir())
             if len(files) != 1 or not files[0].is_file():
