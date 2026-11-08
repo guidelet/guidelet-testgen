@@ -285,6 +285,37 @@ MAX_COMPACT_RESPONSE_CHARS = 160_000
 MAX_CONSOLE_RESPONSE_CHARS = 24_000
 
 
+# Per-task completion budgets. Measured on 50 eval problems with gemma4 31b,
+# the largest well-formed (finish_reason=stop) output per task is: test model
+# 1.7k tokens, checker 1.8k, validator 3.2k, solutions 4.8k, replacement AC
+# 5.8k, mutants 7.9k, baseline cases 4.8k, coverage-evidence repair 2.3k.
+# Every completion that ran to the 32k global limit was a repetition loop
+# (``1000 is not good`` x N, counting rows, rambling comments) costing 80-100 s.
+# Each budget sits well above the observed maximum; a truncated reply still
+# goes through the normal salvage path.
+TASK_OUTPUT_BUDGETS: dict[TaskType, int] = {
+    TaskType.BUILD_TEST_MODEL: 6144,
+    TaskType.GENERATE_CHECKER: 6144,
+    TaskType.GENERATE_VALIDATOR: 8192,
+    TaskType.GENERATE_SOLUTIONS: 12288,
+    TaskType.REPLACE_REFERENCE: 12288,
+    TaskType.GENERATE_MUTANTS: 16384,
+    TaskType.GENERATE_WITNESSES: 8192,
+    TaskType.REPAIR_WITNESSES: 4096,
+    TaskType.GENERATE_CASES: 12288,
+    TaskType.GENERATE_BASELINE_CASES: 12288,
+    TaskType.GENERATE_ADAPTIVE_CASES: 12288,
+    TaskType.REPAIR_CASE: 8192,
+    TaskType.REPAIR_CASES: 8192,
+    TaskType.REPAIR_COVERAGE_EVIDENCE: 6144,
+}
+
+
+def task_output_budget(task_type: TaskType, global_limit: int) -> int:
+    """Completion token limit for one request of ``task_type``."""
+    return min(global_limit, TASK_OUTPUT_BUDGETS.get(task_type, global_limit))
+
+
 def _runaway_response_reason(raw: str) -> str | None:
     """Detect grossly oversized or cyclic output without rejecting normal JSON."""
     if len(raw) > MAX_COMPACT_RESPONSE_CHARS:
@@ -870,6 +901,7 @@ class OllamaClient:
         repetition_sensitive_task = source_generation or compact_witness_task
         self._local().value = {"json_attempts": 0, "outcome": "error"}
         sampling = self._sampling(source_generation, repetition_sensitive_task)
+        output_budget = task_output_budget(task_type, self.max_output_tokens)
         for attempt in range(1, self.json_attempts + 1):
             self._stats()["json_attempts"] = attempt
             request_chars = sum(
@@ -881,7 +913,7 @@ class OllamaClient:
                     "stream": False,
                     "messages": messages,
                     "seed": self.seed,
-                    "max_tokens": self.max_output_tokens,
+                    "max_tokens": output_budget,
                     "response_format": {"type": "json_object"},
                     # llama.cpp forwards these values to the model's chat
                     # template.  Models with an optional reasoning mode (for
@@ -898,7 +930,7 @@ class OllamaClient:
             else:
                 options = {
                     "seed": self.seed,
-                    "num_predict": self.max_output_tokens,
+                    "num_predict": output_budget,
                     **sampling,
                 }
                 decoding = self.__dict__.get("decoding")

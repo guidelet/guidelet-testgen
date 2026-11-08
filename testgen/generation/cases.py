@@ -232,6 +232,23 @@ class CaseGenerationService(CaseGenerator):
         return excerpts
 
     @classmethod
+    def _prompt_input_facts(cls, input_text: str) -> dict:
+        """Input facts small enough to quote in a prompt.
+
+        ``first_nonempty_line``/``last_nonempty_line`` are whole lines; for a
+        one-line array of 2e5 values they made a repair prompt 2.7M characters
+        long, which the endpoint rejects or stalls on until the hard timeout.
+        A fact must be copied verbatim to count, so an oversized line is
+        dropped rather than shortened; the bounded excerpts still anchor it.
+        """
+        return {
+            kind: value
+            for kind, value in input_fact_summary(input_text).items()
+            if not isinstance(value, str)
+            or len(value) <= cls.MAX_EVIDENCE_EXCERPT_CHARS
+        }
+
+    @classmethod
     def _valid_rows(cls, value, limit: int) -> list[dict]:
         if not isinstance(value, list):
             return []
@@ -324,7 +341,7 @@ class CaseGenerationService(CaseGenerator):
             requested.append({
                 "case_index": case_index,
                 "input_character_count": len(row["input"]),
-                "available_input_facts": input_fact_summary(row["input"]),
+                "available_input_facts": self._prompt_input_facts(row["input"]),
                 "available_input_excerpts": self._evidence_input_excerpts(
                     row["input"]
                 ),
@@ -566,7 +583,7 @@ class CaseGenerationService(CaseGenerator):
             else:
                 compact["omitted_input_context"] = {
                     "reason": "expanded stdin omitted; generate a fresh compact recipe",
-                    "available_input_facts": input_fact_summary(input_text),
+                    "available_input_facts": cls._prompt_input_facts(input_text),
                     "available_input_excerpts": cls._evidence_input_excerpts(
                         input_text
                     ),

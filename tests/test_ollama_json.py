@@ -668,7 +668,7 @@ class OllamaJsonTests(unittest.TestCase):
         payload = json.loads(request.data)
         self.assertEqual(payload["model"], "gemma-local")
         self.assertEqual(payload["temperature"], 0)
-        self.assertEqual(payload["max_tokens"], 32768)
+        self.assertEqual(payload["max_tokens"], 12288)
         self.assertEqual(payload["response_format"], {"type": "json_object"})
         self.assertEqual(
             payload["chat_template_kwargs"], {"enable_thinking": False}
@@ -788,7 +788,9 @@ class OllamaJsonTests(unittest.TestCase):
 
         self.assertEqual(result, {"cases": []})
         second = json.loads(urlopen.call_args_list[1].args[0].data)
-        self.assertEqual(second["options"]["num_predict"], 32768)
+        first = json.loads(urlopen.call_args_list[0].args[0].data)
+        self.assertEqual(second["options"]["num_predict"], 12288)
+        self.assertEqual(first["options"]["num_predict"], 12288)
         retry_text = second["messages"][-1]["content"]
         self.assertIn("ORIGINAL CASE TASK", second["messages"][1]["content"])
         self.assertIn("input_parts", retry_text)
