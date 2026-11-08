@@ -95,7 +95,7 @@ def _validate_dataset_contract(
             raise ValueError(f"{row_id}: completion JSON must be an object")
 
 
-FAMILIES = ("gemma4", "qwen2", "llama3", "seed_coder")
+FAMILIES = ("gemma4", "qwen2", "llama3", "seed_coder", "deepseek_coder")
 
 
 def detect_family(model_id: str) -> str:
@@ -106,6 +106,9 @@ def detect_family(model_id: str) -> str:
         # Seed-Coder reuses the Llama architecture but ships its own chat
         # template and pad token, so it must be matched before llama3.
         return "seed_coder"
+    if "deepseek-coder" in lowered or "deepseek_coder" in lowered:
+        # DeepSeek-Coder is Llama-architecture with its own chat template.
+        return "deepseek_coder"
     if "qwen2" in lowered:
         return "qwen2"
     if "llama-3" in lowered or "llama3" in lowered:

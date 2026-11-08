@@ -13,6 +13,7 @@ import train_qlora  # noqa: E402
     ("Qwen/Qwen2.5-Coder-7B-Instruct", "qwen2"),
     ("meta-llama/Llama-3.1-8B-Instruct", "llama3"),
     ("ByteDance-Seed/Seed-Coder-8B-Instruct", "seed_coder"),
+    ("deepseek-ai/deepseek-coder-6.7b-instruct", "deepseek_coder"),
 ])
 def test_detect_family(model_id, family):
     assert train_qlora.detect_family(model_id) == family
