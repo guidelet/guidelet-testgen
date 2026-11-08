@@ -549,7 +549,8 @@ class OllamaClient:
                  transport_attempts: int = 3,
                  transport_retry_delay_seconds: float = 2,
                  seed: int = 42,
-                 decoding=None):
+                 decoding=None,
+                 max_concurrent_requests: int | None = None):
         if json_attempts < 1:
             raise ValueError("json_attempts must be >= 1")
         if timeout_seconds <= 0:
@@ -601,6 +602,9 @@ class OllamaClient:
         self.transport_attempts = transport_attempts
         self.transport_retry_delay_seconds = transport_retry_delay_seconds
         self._endpoint_gate = endpoint_request_gate(self.url)
+        if max_concurrent_requests is not None:
+            # Match the server's concurrent decode slots (OLLAMA_NUM_PARALLEL).
+            self._endpoint_gate.set_capacity(max_concurrent_requests)
         self.supports_parallel_generation = True
         self._raw_output_lock = threading.Lock()
         self._raw_output_counter = 0

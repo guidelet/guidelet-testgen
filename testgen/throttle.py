@@ -11,21 +11,41 @@ class EndpointBusyError(RuntimeError):
 
 
 class EndpointRequestGate:
-    """Serialize requests and apply completion/failure cooldowns per endpoint."""
+    """Bound in-flight requests and apply completion/failure cooldowns per endpoint.
 
-    def __init__(self):
+    ``capacity`` is the number of requests the server decodes concurrently
+    (Ollama's ``OLLAMA_NUM_PARALLEL``).  With the default capacity of 1 a
+    second request is refused rather than queued, exactly as before.  With a
+    larger capacity callers wait for a free slot, never exceeding what the
+    server runs at once, so no hidden server-side queue builds up.
+    """
+
+    def __init__(self, capacity: int = 1):
         self._lock = threading.Lock()
-        self._in_flight = False
-        self._active_lease: int | None = None
+        self._capacity = max(1, int(capacity))
+        self._active: set[int] = set()
         self._next_lease = 0
         self._cooldown_until = 0.0
         self._failure_until = 0.0
+
+    @property
+    def capacity(self) -> int:
+        return self._capacity
+
+    def set_capacity(self, capacity: int) -> None:
+        with self._lock:
+            self._capacity = max(1, int(capacity))
+
+    # Kept for callers/tests that inspected the single-slot flag.
+    @property
+    def _in_flight(self) -> bool:
+        return bool(self._active)
 
     def acquire(self, endpoint: str) -> int:
         while True:
             with self._lock:
                 now = time.monotonic()
-                if self._in_flight:
+                if len(self._active) >= self._capacity and self._capacity == 1:
                     raise EndpointBusyError(
                         f"Ollama endpoint {endpoint} still has an in-flight "
                         "request; refusing to queue another request"
@@ -37,11 +57,12 @@ class EndpointRequestGate:
                         f"{remaining:.1f}s after a timeout"
                     )
                 remaining = self._cooldown_until - now
-                if remaining <= 0:
-                    self._in_flight = True
+                if len(self._active) >= self._capacity:
+                    remaining = max(remaining, 0.05)
+                elif remaining <= 0:
                     self._next_lease += 1
-                    self._active_lease = self._next_lease
-                    return self._active_lease
+                    self._active.add(self._next_lease)
+                    return self._next_lease
             # Normal successful requests leave a deliberate quiet period. Sleep
             # outside the lock so timeout/error bookkeeping remains responsive.
             time.sleep(remaining)
@@ -51,10 +72,9 @@ class EndpointRequestGate:
             # A request abandoned at its hard deadline may finish after a newer
             # request has acquired the endpoint. Its stale completion must not
             # release the newer request's lease.
-            if self._active_lease != lease:
+            if lease not in self._active:
                 return
-            self._in_flight = False
-            self._active_lease = None
+            self._active.discard(lease)
             self._cooldown_until = max(
                 self._cooldown_until,
                 time.monotonic() + max(0.0, cooldown_seconds),
@@ -62,12 +82,10 @@ class EndpointRequestGate:
 
     def penalize(self, lease: int, cooldown_seconds: float) -> None:
         with self._lock:
-            if self._active_lease == lease:
-                # The caller has closed the response as far as possible. Do not
-                # blacklist the preferred model forever if the daemon HTTP
-                # thread itself fails to notice that cancellation.
-                self._in_flight = False
-                self._active_lease = None
+            # The caller has closed the response as far as possible. Do not
+            # blacklist the preferred model forever if the daemon HTTP
+            # thread itself fails to notice that cancellation.
+            self._active.discard(lease)
             self._failure_until = max(
                 self._failure_until,
                 time.monotonic() + max(0.0, cooldown_seconds),
@@ -75,8 +93,7 @@ class EndpointRequestGate:
 
     def reset(self) -> None:
         with self._lock:
-            self._in_flight = False
-            self._active_lease = None
+            self._active.clear()
             self._cooldown_until = 0.0
             self._failure_until = 0.0
 

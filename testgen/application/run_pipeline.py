@@ -80,7 +80,8 @@ class RunPipeline:
                  minimum_verified_mutants: int = 3, store: RunStore | None = None,
                  auto_checker: bool = False, auto_sandbox: bool = False,
                  fixed_case_quota: bool = False, early_stop: bool = True,
-                 metadata_limits: dict | None = None):
+                 metadata_limits: dict | None = None,
+                 prefetch_baseline: bool = False):
         if not 1 <= batch_size <= 32:
             raise ValueError("batch_size must be 1..32")
         if not 1 <= judge_workers <= 32:
@@ -129,6 +130,9 @@ class RunPipeline:
         self.top_up_rounds = top_up_rounds
         self.fixed_case_quota = fixed_case_quota
         self.early_stop = early_stop
+        # Speculatively request the spec-only baseline cases while the
+        # reference/mutant pools are built. Needs >=2 concurrent LLM slots.
+        self.prefetch_baseline = prefetch_baseline
         self.critical_coverage_target = critical_coverage_target
         self.normal_coverage_target = normal_coverage_target
         self.stall_rounds_to_stop = stall_rounds_to_stop
@@ -384,6 +388,38 @@ class RunPipeline:
             f"Could not certify an LLM-generated output checker after 3 attempts: "
             f"{last_reason}. Inspect {certification_path}"
         )
+
+    def _start_baseline_prefetch(self, statement: str, test_model: dict):
+        """Start the iteration-0 baseline request early, keyed by its bounds.
+
+        The baseline prompt depends only on the statement, test model and the
+        accepted-case bounds. The bounds also depend on the development mutant
+        count, which is unknown until the mutant pool is built, so it is
+        guessed as ``minimum_verified_mutants``. RefinementRunner uses the
+        result only when the real bounds match; otherwise it discards it and
+        issues the normal request, so behavior is never changed, only timing.
+        """
+        if not self.prefetch_baseline or self.case_generator is None:
+            return None
+        from concurrent.futures import ThreadPoolExecutor
+        from ..policies import dynamic_case_bounds
+
+        uncovered = len(coverage_summary(test_model, [])["uncovered_critical"])
+        if self.fixed_case_quota:
+            bounds = (self.base_cases_per_round, self.base_cases_per_round)
+        else:
+            bounds = dynamic_case_bounds(
+                self.base_cases_per_round, self.minimum_verified_mutants, None,
+                uncovered_critical=uncovered,
+            )
+        executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="baseline-prefetch")
+        future = executor.submit(
+            self.case_generator.generate_baseline,
+            statement, test_model, 0, bounds[0], bounds[1],
+        )
+        executor.shutdown(wait=False)
+        self._log(f"Sinh trước baseline song song (quota {bounds[0]}–{bounds[1]})")
+        return bounds, future
 
     def _restore_generated_checker(self, output: Path) -> bool:
         checker_path = output / "generated" / "output_checker.py"
@@ -885,6 +921,7 @@ class RunPipeline:
             statement, test_model, generated, validator, all_compiles,
             official_samples,
         )
+        baseline_prefetch = self._start_baseline_prefetch(statement, test_model)
         reference_pool = ReferencePoolBuilder(
             self.solution_generator, self.execution, self.references, self.store
         ).build(statement, generated, candidates, all_compiles, official_samples)
@@ -911,7 +948,8 @@ class RunPipeline:
                              self.normal_coverage_target, self.min_iterations,
                              self.min_total_cases, self.stall_rounds_to_stop,
                              fixed_case_quota=self.fixed_case_quota,
-                             early_stop=self.early_stop), store=self.store
+                             early_stop=self.early_stop), store=self.store,
+            baseline_prefetch=baseline_prefetch,
         ).run(problem_id, statement, output, iterations, test_model, validator, correct,
               candidates, candidate_ac, development_wrong, all_compiles, official_samples,
               certification_records, certification_summary)
