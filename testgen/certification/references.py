@@ -122,11 +122,22 @@ class ReferenceCertification:
         prefix: str,
     ) -> list[dict]:
         rows = []
-        for index, (input_text, expected) in enumerate(official_samples, 1):
-            case_id = f"{prefix}-sample-{index}"
-            run = self.execution._execute_many(
-                solution, [(case_id, input_text)], purpose="reference.sample"
-            )[0]
+        jobs = [
+            (f"{prefix}-sample-{index}", input_text)
+            for index, (input_text, _) in enumerate(official_samples, 1)
+        ]
+        # One judge request for all samples: the batch runner still isolates
+        # every input (own process group, wiped /tmp), and a single-input
+        # request cost ~2.6 s of container start-up per sample.
+        runs = []
+        step = max(1, self.execution.batch_size)
+        for offset in range(0, len(jobs), step):
+            runs.extend(self.execution._execute_many(
+                solution, jobs[offset:offset + step], purpose="reference.sample"
+            ))
+        for index, ((input_text, expected), run) in enumerate(
+            zip(official_samples, runs), 1
+        ):
             accepted = run.verdict == "PASS" and self.checker.accepts_case(
                 run.actual,
                 expected if self.checker.requires_expected_output else None,
