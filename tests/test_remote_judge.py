@@ -92,13 +92,15 @@ class RemoteJudgeTests(TestCase):
             self.assertEqual(calls[1][:3], ["docker", "rm", "-f"])
             self.assertEqual(calls[0][calls[0].index("--name") + 1], calls[1][3])
 
-    def test_worker_batches_inputs_with_individual_containers(self):
+    def test_worker_falls_back_to_individual_containers_without_batch_results(self):
         with TemporaryDirectory() as directory, patch.object(worker.tempfile, "gettempdir", return_value=directory):
             inputs = []
 
             def fake_run(args, **kwargs):
                 if args[:2] != ["docker", "run"]:
                     return {"code": 0, "out": "false", "err": "", "timed_out": False}
+                if "input_text" not in kwargs:  # batch container: no Python here
+                    return {"code": 127, "out": "", "err": "", "timed_out": False}
                 inputs.append(kwargs["input_text"])
                 return {"code": 0, "out": kwargs["input_text"],
                         "err": "", "timed_out": False}
@@ -173,3 +175,44 @@ class ImageCacheTests(TestCase):
             self.assertEqual(worker.handle(self._request()), {"ok": True})
         build = next(args for args in calls if "build" in args)
         self.assertIn(f"{worker.DOCKERFILE_LABEL}={digest}", build)
+
+
+class BatchRunnerTests(TestCase):
+    """Run the in-container batch runner on the host to check its semantics."""
+
+    def _run(self, command, inputs, timeout=1.0):
+        import json, os, subprocess, sys
+        with TemporaryDirectory() as work, TemporaryDirectory() as tmp:
+            batch = Path(work) / ".tg_batch"
+            batch.mkdir()
+            (batch / "runner.py").write_text(worker.BATCH_RUNNER, encoding="utf-8")
+            (batch / "cfg.json").write_text(json.dumps(
+                {"n": len(inputs), "timeout": timeout, "command": command}))
+            for index, value in enumerate(inputs):
+                (batch / f"{index}.in").write_text(value)
+            (Path(work) / "main").write_text("binary")
+            subprocess.run([sys.executable, str(batch / "runner.py")], check=True,
+                           env={**os.environ, "TG_WORK": work, "TG_TMP": tmp})
+            rows = json.loads((batch / "results.json").read_text())
+            outs = [(batch / f"{i}.out").read_text() for i in range(len(inputs))]
+            left_work = sorted(os.listdir(work))
+            left_tmp = os.listdir(tmp)
+        return rows, outs, left_work, left_tmp
+
+    def test_each_input_gets_own_exit_code_output_and_timeout(self):
+        rows, outs, _, _ = self._run(
+            'read x; if [ "$x" = slow ]; then sleep 5; fi; echo "got $x"; exit $((${#x} % 3))',
+            ["a\n", "slow\n", "abcd\n"], timeout=0.5)
+        self.assertEqual([r["timed_out"] for r in rows], [False, True, False])
+        self.assertEqual(rows[1]["code"], 124)
+        self.assertEqual([rows[0]["code"], rows[2]["code"]], [1, 1])
+        self.assertEqual([outs[0], outs[2]], ["got a\n", "got abcd\n"])
+
+    def test_files_created_by_a_run_do_not_leak_to_the_next(self):
+        rows, outs, left_work, left_tmp = self._run(
+            'if [ -e "$TG_TMP/leak" ] || [ -e "$TG_WORK/leak" ]; then echo seen; fi; '
+            'touch "$TG_TMP/leak" "$TG_WORK/leak"; echo done',
+            ["1\n", "2\n"])
+        self.assertEqual(outs, ["done\n", "done\n"])
+        self.assertEqual(left_work, [".tg_batch", "main"])
+        self.assertEqual(left_tmp, ["leak"])  # only the last run's file, wiped before next use

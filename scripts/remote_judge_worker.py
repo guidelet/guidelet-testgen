@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -93,9 +94,13 @@ def _stage_source(request: dict, source: Path) -> None:
     (source / name).write_bytes(content)
 
 
-def _container_args(request: dict, source: Path, work: Path, input_index: int = 0) -> tuple[list[str], str, float]:
+def _container_args(request: dict, source: Path, work: Path, input_index: int = 0,
+                    *, command_timeout: float | None = None) -> tuple[list[str], str, float]:
     limits = request.get("limits") or {}
     timeout = max(0.1, min(float(request.get("timeout", 5)), 120.0))
+    if command_timeout is not None:
+        # Batch runner: per-input timeouts are enforced inside the container.
+        timeout = max(0.1, float(command_timeout))
     run_id = _required_id(request, "run_id")
     image = request.get("image")
     command = request.get("command")
@@ -162,6 +167,130 @@ def _run_one(request: dict, source: Path, work: Path, input_text: str, index: in
     return result
 
 
+# Runs inside the judge container (Python 2.7 or 3). Each input gets the same
+# treatment as one `docker run`: its own process group, `timeout -s TERM -k 1s`
+# semantics (exit 124), OOM detection from the cgroup oom_kill counter, and a
+# clean /tmp plus removal of files the program created in /work.
+BATCH_RUNNER = r"""
+import json, os, signal, subprocess, sys, time
+W = os.environ.get("TG_WORK", "/work")
+T = os.environ.get("TG_TMP", "/tmp")
+B = W + "/.tg_batch"
+cfg = json.load(open(B + "/cfg.json"))
+def oom():
+    try:
+        for line in open("/sys/fs/cgroup/memory.events"):
+            k, v = line.split()
+            if k == "oom_kill":
+                return int(v)
+    except Exception:
+        pass
+    try:
+        return int(open("/sys/fs/cgroup/memory/memory.oom_control").read().split("oom_kill ")[1].split()[0])
+    except Exception:
+        return 0
+def wipe(path, keep):
+    for name in os.listdir(path):
+        if name in keep:
+            continue
+        subprocess.call(["rm", "-rf", os.path.join(path, name)])
+work_keep = set(os.listdir(W))
+results = []
+for i in range(cfg["n"]):
+    wipe(T, ())
+    before = oom()
+    fin = open(B + "/%d.in" % i, "rb")
+    fout = open(B + "/%d.out" % i, "wb")
+    ferr = open(B + "/%d.err" % i, "wb")
+    proc = subprocess.Popen(["sh", "-lc", cfg["command"]], stdin=fin, stdout=fout,
+                            stderr=ferr, preexec_fn=os.setsid, close_fds=True)
+    deadline = time.time() + cfg["timeout"]
+    timed_out = False
+    term_at = None
+    while True:
+        pid, status, usage = os.wait4(proc.pid, os.WNOHANG)
+        if pid:
+            break
+        now = time.time()
+        if term_at is None and now >= deadline:
+            timed_out = True
+            term_at = now
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except OSError:
+                pass
+        elif term_at is not None and now >= term_at + 1.0:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            pid, status, usage = os.wait4(proc.pid, 0)
+            break
+        time.sleep(0.002)
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except OSError:
+        pass
+    for f in (fin, fout, ferr):
+        f.close()
+    if timed_out:
+        code = 124
+    elif os.WIFSIGNALED(status):
+        code = 128 + os.WTERMSIG(status)
+    else:
+        code = os.WEXITSTATUS(status)
+    results.append({"code": code, "timed_out": timed_out,
+                    "oom_killed": oom() > before, "memory_kb": usage.ru_maxrss})
+    wipe(W, work_keep)
+json.dump(results, open(B + "/results.json", "w"))
+"""
+
+
+def _run_batch(request: dict, source: Path, work: Path, inputs: list[str]) -> list[dict] | None:
+    """Judge all inputs in one container; None means fall back to per-input runs."""
+    limits = request.get("limits") or {}
+    per_input = max(0.1, min(float(request.get("timeout", 5)), 120.0))
+    batch_dir = work / ".tg_batch"
+    shutil.rmtree(batch_dir, ignore_errors=True)
+    batch_dir.mkdir(parents=True, exist_ok=True)
+    (batch_dir / "runner.py").write_text(BATCH_RUNNER, encoding="utf-8")
+    (batch_dir / "cfg.json").write_text(json.dumps({
+        "n": len(inputs), "timeout": per_input, "command": request.get("command"),
+    }), encoding="utf-8")
+    for index, value in enumerate(inputs):
+        (batch_dir / f"{index}.in").write_bytes(value.encode("utf-8"))
+    runner = ("if command -v python3 >/dev/null 2>&1; then exec python3 /work/.tg_batch/runner.py; "
+              "elif command -v python >/dev/null 2>&1; then exec python /work/.tg_batch/runner.py; "
+              "else exit 127; fi")
+    total = len(inputs) * (per_input + 1.5) + 10
+    args, container, wall_timeout = _container_args(
+        {**request, "command": runner}, source, work, 0, command_timeout=total)
+    result = run_command(args, timeout=wall_timeout)
+    run_command(["docker", "rm", "-f", container], timeout=10)
+    for name in (f".{container}.memory-peak", f".{container}.memory-events"):
+        (work / name).unlink(missing_ok=True)
+    try:
+        rows = json.loads((batch_dir / "results.json").read_text(encoding="utf-8"))
+        if not isinstance(rows, list) or len(rows) != len(inputs):
+            raise ValueError("incomplete batch results")
+    except (OSError, ValueError):
+        shutil.rmtree(batch_dir, ignore_errors=True)
+        return None  # no Python in the image or runner failure: per-input path
+    runs = []
+    out_limit = int(limits.get("stdout_limit_bytes", 65536))
+    err_limit = int(limits.get("stderr_limit_bytes", 8192))
+    for index, row in enumerate(rows):
+        out = (batch_dir / f"{index}.out").read_bytes().decode("utf-8", errors="replace")
+        err = (batch_dir / f"{index}.err").read_bytes().decode("utf-8", errors="replace")
+        runs.append({
+            "code": int(row["code"]), "out": out[:out_limit], "err": err[:err_limit],
+            "timed_out": bool(row["timed_out"]), "oom_killed": bool(row["oom_killed"]),
+            "memory_kb": int(row["memory_kb"]) if row.get("memory_kb") is not None else None,
+        })
+    shutil.rmtree(batch_dir, ignore_errors=True)
+    return runs
+
+
 def handle(request: dict) -> dict:
     action = request.get("action")
     if action == "probe":
@@ -202,6 +331,10 @@ def handle(request: dict) -> dict:
     inputs = request.get("inputs")
     if not isinstance(inputs, list) or len(inputs) > 1000 or not all(isinstance(item, str) for item in inputs):
         raise ValueError("Invalid inputs")
+    if len(inputs) > 1:
+        batched = _run_batch(request, source, work, inputs)
+        if batched is not None:
+            return {"runs": batched}
     return {"runs": [_run_one(request, source, work, value, index) for index, value in enumerate(inputs)]}
 
 
