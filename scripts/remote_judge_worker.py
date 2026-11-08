@@ -396,7 +396,10 @@ def main() -> int:
         response = handle(request)
     except Exception as exc:  # keep the transport response machine-readable
         response = {"error": f"{type(exc).__name__}: {exc}"}
-    json.dump(response, sys.stdout, ensure_ascii=False)
+    # ASCII-only: a non-multiplexed Windows SSH session gives stdout the
+    # console code page (cp1252), which cannot encode U+FFFD and other
+    # characters that program output may contain.
+    json.dump(response, sys.stdout, ensure_ascii=True)
     return 0
 
 

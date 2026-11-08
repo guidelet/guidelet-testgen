@@ -246,3 +246,15 @@ class CompileCacheTests(TestCase):
             self.assertTrue(second["compile_cached"])
             self.assertTrue((Path(directory) / "testgen-remote-judge" / ("r" * 20) / "build"
                              / ("j" * 20) / "main").is_file())
+
+
+class WorkerTransportTests(TestCase):
+    def test_response_survives_a_cp1252_stdout(self):
+        import io
+        import json
+        stdout = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+        with patch.object(worker, "handle", return_value={"out": "\ufffd\u00e9"}), \
+                patch("sys.stdin", io.StringIO("{}")), patch("sys.stdout", stdout):
+            self.assertEqual(worker.main(), 0)
+        stdout.flush()
+        self.assertEqual(json.loads(stdout.buffer.getvalue())["out"], "\ufffd\u00e9")
