@@ -8,6 +8,7 @@ prints one JSON response.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -20,6 +21,10 @@ from pathlib import Path
 
 
 OWNER_LABEL = "testgen.owner=Final_TestcaseGenerator"
+# Images built by this worker carry the sha256 of their Dockerfile, so a later
+# run can reuse them without calling `docker build` (which, under Docker
+# Desktop over SSH, can fail resolving registry credentials).
+DOCKERFILE_LABEL = "testgen.dockerfile.sha256"
 SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
@@ -169,12 +174,20 @@ def handle(request: dict) -> dict:
         tag, dockerfile = request.get("tag"), request.get("dockerfile")
         if not isinstance(tag, str) or not tag or not isinstance(dockerfile, str):
             raise ValueError("Invalid image request")
+        digest = hashlib.sha256(dockerfile.encode("utf-8")).hexdigest()
+        existing = run_command(
+            ["docker", "image", "inspect", "--format",
+             "{{index .Config.Labels \"" + DOCKERFILE_LABEL + "\"}}", tag], timeout=15)
+        if existing["code"] == 0 and existing["out"].strip() == digest:
+            return {"ok": True, "cached": True}
         root = Path(tempfile.gettempdir()) / "testgen-remote-judge" / request["run_id"] / "images"
         root.mkdir(parents=True, exist_ok=True)
         path = root / f"Dockerfile-{uuid.uuid4().hex}"
         path.write_text(dockerfile, encoding="utf-8")
         try:
-            result = run_command(["docker", "build", "-t", tag, "-f", str(path), str(root)], timeout=600)
+            result = run_command(["docker", "build", "-t", tag, "--label",
+                                  f"{DOCKERFILE_LABEL}={digest}", "-f", str(path), str(root)],
+                                 timeout=600)
         finally:
             path.unlink(missing_ok=True)
         if result["code"]:

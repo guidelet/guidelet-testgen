@@ -137,3 +137,39 @@ class RemoteJudgeTests(TestCase):
                 result = worker.handle(request)
             self.assertTrue(result["oom_killed"])
             self.assertIsNone(result["memory_kb"])
+
+
+class ImageCacheTests(TestCase):
+    DOCKERFILE = "FROM debian:bookworm-slim\n"
+
+    def _request(self):
+        return {"action": "image", "run_id": "run1", "tag": "judge:local",
+                "dockerfile": self.DOCKERFILE}
+
+    def test_matching_label_skips_docker_build(self):
+        digest = worker.hashlib.sha256(self.DOCKERFILE.encode()).hexdigest()
+        calls = []
+
+        def fake(args, **kwargs):
+            calls.append(args)
+            return {"code": 0, "out": digest + "\n", "err": "", "timed_out": False}
+
+        with patch.object(worker, "run_command", side_effect=fake):
+            result = worker.handle(self._request())
+        self.assertEqual(result, {"ok": True, "cached": True})
+        self.assertFalse(any("build" in args for args in calls))
+
+    def test_missing_or_stale_image_builds_with_label(self):
+        digest = worker.hashlib.sha256(self.DOCKERFILE.encode()).hexdigest()
+        calls = []
+
+        def fake(args, **kwargs):
+            calls.append(args)
+            if "inspect" in args:
+                return {"code": 0, "out": "stale\n", "err": "", "timed_out": False}
+            return {"code": 0, "out": "", "err": "", "timed_out": False}
+
+        with patch.object(worker, "run_command", side_effect=fake):
+            self.assertEqual(worker.handle(self._request()), {"ok": True})
+        build = next(args for args in calls if "build" in args)
+        self.assertIn(f"{worker.DOCKERFILE_LABEL}={digest}", build)

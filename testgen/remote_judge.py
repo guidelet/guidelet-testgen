@@ -15,6 +15,14 @@ from .runtime import RuntimeCatalog
 
 WORKER = Path(__file__).resolve().parents[1] / "scripts" / "remote_judge_worker.py"
 REMOTE_WORKER = ".testgen_remote_judge_worker.py"
+# Reuse one SSH connection for every judge request: a fresh handshake costs
+# ~1 s per call (measured over Tailscale), a multiplexed call ~0.2 s, and one
+# problem issues 100+ calls.
+SSH_OPTIONS = [
+    "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+    "-o", "ControlMaster=auto", "-o", "ControlPath=/tmp/testgen-ssh-%C",
+    "-o", "ControlPersist=300",
+]
 
 
 class RemoteDockerJudge(DockerJudge):
@@ -26,8 +34,7 @@ class RemoteDockerJudge(DockerJudge):
         self._synced: set[str] = set()
         try:
             staged = subprocess.run(
-                ["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-                 str(WORKER), f"{host}:{REMOTE_WORKER}"],
+                ["scp", "-q", *SSH_OPTIONS, str(WORKER), f"{host}:{REMOTE_WORKER}"],
                 capture_output=True, text=True, timeout=30, check=False)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise RuntimeError(f"Cannot stage judge worker on {host}: {exc}") from exc
@@ -39,8 +46,7 @@ class RemoteDockerJudge(DockerJudge):
         payload = {**payload, "run_id": self.run_id}
         try:
             proc = subprocess.run(
-                ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-                 self.host, "python", REMOTE_WORKER],
+                ["ssh", *SSH_OPTIONS, self.host, "python", REMOTE_WORKER],
                 input=json.dumps(payload), capture_output=True, text=True,
                 encoding="utf-8", errors="replace", timeout=timeout, check=False)
         except (OSError, subprocess.TimeoutExpired) as exc:
