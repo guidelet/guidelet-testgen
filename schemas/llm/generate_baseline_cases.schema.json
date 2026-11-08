@@ -44,14 +44,102 @@
           "maxLength": 500,
           "title": "Rationale",
           "type": "string"
+        },
+        "coverage_evidence": {
+          "items": {
+            "$ref": "#/$defs/CoverageEvidence"
+          },
+          "maxItems": 80,
+          "title": "Coverage Evidence",
+          "type": "array"
         }
       },
       "required": [
         "input_parts",
         "family",
-        "coverage_tags"
+        "coverage_tags",
+        "coverage_evidence"
       ],
       "title": "BaselineCase",
+      "type": "object"
+    },
+    "CoverageEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "tag": {
+          "maxLength": 500,
+          "title": "Tag",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 600,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "input_excerpt": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Excerpt"
+        },
+        "input_fact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InputFact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "tag",
+        "rationale"
+      ],
+      "title": "CoverageEvidence",
+      "type": "object"
+    },
+    "InputFact": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "nonempty_line_count",
+            "token_count",
+            "character_count",
+            "first_nonempty_line",
+            "last_nonempty_line"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "maxLength": 240,
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "title": "InputFact",
       "type": "object"
     },
     "RepeatedInputPart": {

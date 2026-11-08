@@ -82,9 +82,9 @@ class CoverageEvidence(StrictOutputModel):
 class RecipeCase(StrictOutputModel):
     """Small generation contract: stdin recipe plus test intent only.
 
-    Coverage evidence is deliberately excluded.  It is generated against the
-    locally expanded stdin in a separate metadata-only request, so a malformed
-    evidence object cannot discard an otherwise valid testcase batch.
+    Coverage evidence may be supplied inline; it is re-verified against the
+    locally expanded stdin, and unverified tags fall back to a separate
+    metadata-only repair request.
     """
 
     input_parts: list[InputPart] = Field(
@@ -98,6 +98,19 @@ class RecipeCase(StrictOutputModel):
     family: MetadataText
     coverage_tags: list[MetadataText] = Field(max_length=80)
     rationale: MetadataText = ""
+    # First-pass evidence (may be empty). Invalid rows are dropped individually by
+    # the case normalizer (never the testcase), and the separate metadata-only
+    # repair still runs for any tag whose evidence does not verify.
+    coverage_evidence: list[CoverageEvidence] = Field(default_factory=list, max_length=80)
+
+    # Required on the wire so constrained decoding always emits the field;
+    # validation stays lenient so cached/older responses without it still load.
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra=lambda schema, _model: schema.setdefault(
+            "required", []).append("coverage_evidence")
+        if "coverage_evidence" not in schema.get("required", []) else None,
+    )
 
 
 class BaselineCase(RecipeCase):
@@ -145,7 +158,16 @@ class AdaptiveCasesResponse(StrictOutputModel):
 
 class CoverageEvidenceRepair(StrictOutputModel):
     case_index: int = Field(ge=0, le=1000)
-    coverage_evidence: list[CoverageEvidence] = Field(max_length=80)
+    coverage_evidence: list[CoverageEvidence] = Field(default_factory=list, max_length=80)
+
+    # Required on the wire so constrained decoding always emits the field;
+    # validation stays lenient so cached/older responses without it still load.
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra=lambda schema, _model: schema.setdefault(
+            "required", []).append("coverage_evidence")
+        if "coverage_evidence" not in schema.get("required", []) else None,
+    )
 
 
 class CoverageEvidenceRepairsResponse(StrictOutputModel):

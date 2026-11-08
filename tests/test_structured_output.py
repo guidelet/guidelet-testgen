@@ -108,7 +108,8 @@ def test_top_level_case_schema_is_closed_and_requires_cases():
         "target_solution_ids", "hypothesis_id", "predicted_expected",
         "predicted_candidate_output", "reason_for_difference",
     }
-    assert "coverage_evidence" not in case_schema["properties"]
+    # Inline evidence is required (possibly empty) and re-verified locally.
+    assert "coverage_evidence" in case_schema["required"]
     assert "input" not in case_schema["properties"]
 
 
@@ -180,13 +181,14 @@ def test_generation_contracts_separate_baseline_from_adaptive_metadata():
         }],
     })
     assert baseline.cases[0].family == "minimum"
+    assert baseline.cases[0].coverage_evidence == []
     with pytest.raises(ValidationError):
         BaselineCasesResponse.model_validate({
             "cases": [{
                 "input_parts": ["1\n"],
                 "family": "minimum",
                 "coverage_tags": [],
-                "coverage_evidence": [],
+                "target_solution_ids": [],
             }],
         })
     assert AdaptiveCasesResponse.model_validate({
