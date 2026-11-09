@@ -20,14 +20,28 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..fallback import neutral_result
+import urllib.error
+
 from ..llm_contract import (
-    FailurePolicy, LLMContractError, LLMRequest, LLMResponseError, LLMTransportError,
+    FailurePolicy, LLMContractError, LLMEndpointUnavailableError, LLMRequest,
+    LLMResponseError, LLMTransportError,
 )
 from ..throttle import EndpointBusyError
 from .config import ExperimentArm
 
 CALL_ERRORS = (LLMTransportError, LLMResponseError, EndpointBusyError,
                TimeoutError, OSError)
+
+
+def endpoint_unreachable(error: BaseException) -> bool:
+    """Whether the provider could not be connected to (refused/reset/unreachable)."""
+    if isinstance(error, urllib.error.HTTPError):
+        return False
+    if isinstance(error, urllib.error.URLError):
+        error = error.reason if isinstance(error.reason, BaseException) else error
+    return isinstance(error, (ConnectionRefusedError, ConnectionResetError,
+                              ConnectionAbortedError)) or (
+        isinstance(error, OSError) and error.errno in {101, 111, 113})
 
 
 class ExperimentRouter:
@@ -84,7 +98,8 @@ class ExperimentRouter:
                 source = "frozen_replay"
             elif isinstance(caught, FrozenMissError):
                 source = "frozen_miss"
-            if request.failure_policy == FailurePolicy.OPTIONAL:
+            if (request.failure_policy == FailurePolicy.OPTIONAL
+                    and not endpoint_unreachable(caught)):
                 try:
                     result = neutral_result(request.task_type)
                     outcome = "neutral_after_error"
@@ -94,6 +109,12 @@ class ExperimentRouter:
                 result = None
         self._record(request, side, provider, source, outcome, started, stats,
                      details, error)
+        if result is None and error is not None and endpoint_unreachable(error):
+            raise LLMEndpointUnavailableError(
+                f"Experiment arm {self.arm.arm_id}: {side} endpoint for "
+                f"{provider.model!r} is unreachable during {request.label!r}: "
+                f"{type(error).__name__}: {error}"
+            ) from error
         if result is None:
             raise LLMTransportError(
                 f"Experiment arm {self.arm.arm_id}: {side} model "

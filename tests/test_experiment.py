@@ -223,3 +223,28 @@ def test_decoding_per_task_defaults_match_production_sampling():
     assert faithful.seed == 7
     assert uniform._sampling(False, False)["repeat_penalty"] == 1.12
     assert "repeat_penalty" not in production._sampling(False, False)
+
+
+def test_unreachable_endpoint_fails_optional_call_instead_of_degrading(tmp_path):
+    import urllib.error
+    from testgen.llm_contract import LLMEndpointUnavailableError
+    down = urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+    router = ExperimentRouter(arm_from_dict(arm_dict()), Client("code"),
+                              Client("test", error=down), call_log=tmp_path / "calls.jsonl")
+    with pytest.raises(LLMEndpointUnavailableError, match="unreachable"):
+        router.ask(LLMRequest(TaskType.GENERATE_ADAPTIVE_CASES, "p",
+                              failure_policy=FailurePolicy.OPTIONAL, label="cases"))
+    row, = read_log(tmp_path / "calls.jsonl")
+    assert row["outcome"] == "error"
+    # Callers that tolerate a failed optional task must not swallow it.
+    assert not isinstance(LLMEndpointUnavailableError("x"), (LLMTransportError, RuntimeError))
+
+
+def test_bad_request_from_live_endpoint_still_degrades_optional_call(tmp_path):
+    import urllib.error
+    bad = urllib.error.HTTPError("u", 400, "Bad Request", {}, None)
+    router = ExperimentRouter(arm_from_dict(arm_dict()), Client("code"),
+                              Client("test", error=bad), call_log=tmp_path / "calls.jsonl")
+    result = router.ask(LLMRequest(TaskType.GENERATE_ADAPTIVE_CASES, "p",
+                                   failure_policy=FailurePolicy.OPTIONAL, label="cases"))
+    assert result["cases"] == []

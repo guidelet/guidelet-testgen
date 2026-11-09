@@ -34,6 +34,14 @@ class FailurePolicy(str, Enum):
 class LLMTransportError(RuntimeError):
     """A provider could not complete a transport request."""
 
+class LLMEndpointUnavailableError(Exception):
+    """The provider endpoint could not be reached at all (e.g. server down).
+
+    Deliberately not an ``LLMTransportError``/``RuntimeError``: callers that
+    tolerate a failed OPTIONAL task must not swallow it, because a dead server
+    makes every later call fail and the run's result would be meaningless.
+    """
+
 class LLMResponseError(ValueError):
     """The provider exhausted response parsing/validation attempts."""
 
