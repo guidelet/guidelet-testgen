@@ -42,6 +42,6 @@ def validate_suite_report(report: dict, *, minimum_cases: int) -> tuple[str, int
     if isinstance(checker, dict) and checker.get("status") not in {None, "accepted"}:
         raise SuiteNotReadyError("generated output checker is not certified")
     quality = report.get("quality_status")
-    if quality not in {"qualified", "degraded"}:
+    if quality not in {"qualified", "below_target", "degraded"}:
         raise SuiteNotReadyError("pipeline quality label is missing or invalid")
     return quality, len(cases), lock["sha256"]

@@ -7,7 +7,10 @@ def build_report(problem_id, refinement, pool, test_model, locked_suite,
                  batch_size, latency_summary):
     degradation_reasons = list(getattr(refinement, "degradation_reasons", []))
     stop_met = bool(refinement.snapshot["stop_criteria"]["met"])
-    quality_status = "qualified" if stop_met and not degradation_reasons else "degraded"
+    # degraded = the pipeline itself fell short (a stage failed and was worked
+    # around); below_target = it ran fully but the suite missed a quality bar.
+    quality_status = ("degraded" if degradation_reasons
+                      else "qualified" if stop_met else "below_target")
     result = {"problem_id": problem_id, "iterations_used": refinement.iteration + 1,
               "quality_status": quality_status,
               "degradation_reasons": degradation_reasons,
