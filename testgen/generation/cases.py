@@ -22,6 +22,9 @@ from ..llm_contract import (
 )
 
 
+
+RESERVED_FAMILIES = frozenset({"official-sample"})
+
 class CaseGenerationService(CaseGenerator):
     MAX_CASES_PER_REQUEST = 10
     MAX_REPAIRS_PER_REQUEST = 10
@@ -272,6 +275,12 @@ class CaseGenerationService(CaseGenerator):
                 # Large literal stdin is rejected even if otherwise valid. The
                 # next top-up must use the bounded declarative input_parts form.
                 continue
+            if (isinstance(row.get("family"), str)
+                    and row["family"].strip().lower() in RESERVED_FAMILIES):
+                # Only the pipeline injects real official samples. A model
+                # copying that label must not gain their trust (a rejected
+                # "official sample" aborts the whole run).
+                row["family"] = "llm"
             for field in ("predicted_expected", "predicted_candidate_output"):
                 prediction = row.get(field, "")
                 if (not isinstance(prediction, str)

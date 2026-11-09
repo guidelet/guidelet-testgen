@@ -255,7 +255,7 @@ class CaseCertification:
                 f"Test {original_index} {validation_id}: "
                 f"validator từ chối (lần {repair_attempt + 1})"
             )
-            if current.get("family") == "official-sample":
+            if source == "official-sample":
                 raise RuntimeError(
                     "Validator rejected an official sample; inspect the validator"
                 )

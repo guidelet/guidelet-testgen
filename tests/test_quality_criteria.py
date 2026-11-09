@@ -38,3 +38,13 @@ def test_quality_labels_separate_pipeline_failure_from_missed_targets():
     assert report_for(True, [])["quality_status"] == "qualified"
     assert report_for(False, [])["quality_status"] == "below_target"
     assert report_for(True, [{"stage": "oracle"}])["quality_status"] == "degraded"
+
+
+def test_model_cannot_claim_the_reserved_official_sample_family():
+    from testgen.generation.cases import CaseGenerationService as OllamaCaseGenerator
+    rows = OllamaCaseGenerator._valid_rows([
+        {"input": "2 7\na a\n", "family": "official-sample"},
+        {"input": "1\n", "family": "Official-Sample "},
+        {"input": "3\n", "family": "boundary"},
+    ], 10)
+    assert [row["family"] for row in rows] == ["llm", "llm", "boundary"]
