@@ -33,6 +33,11 @@ def create_chat_router(
         dependencies=[Depends(authenticate)],
     )
 
+    def require_conversations() -> ConversationService:
+        if conversations is None:
+            raise HTTPException(status_code=503, detail="conversation service is not configured")
+        return conversations
+
     @router.post("", response_model=ChatResponse, status_code=status.HTTP_201_CREATED)
     def create_chat(body: CreateChatRequest) -> ChatResponse:
         try:
@@ -116,24 +121,25 @@ def create_chat_router(
 
     @router.get("/{chat_id}/runs")
     def list_runs(chat_id: str) -> list[dict]:
-        if conversations is None:
-            raise HTTPException(status_code=503, detail="conversation service is not configured")
+        conversation_service = require_conversations()
         try:
-            return conversations.runs(chat_id)
+            return conversation_service.runs(chat_id)
         except ChatNotFoundError:
             raise HTTPException(status_code=404, detail="chat not found") from None
 
     @router.get("/{chat_id}/runs/{run_id}")
     def get_run(chat_id: str, run_id: str) -> dict:
+        conversation_service = require_conversations()
         try:
-            return conversations.run(chat_id, run_id)
+            return conversation_service.run(chat_id, run_id)
         except (ChatNotFoundError, LookupError):
             raise HTTPException(status_code=404, detail="run not found") from None
 
     @router.delete("/{chat_id}/runs/{run_id}")
     def cancel_run(chat_id: str, run_id: str) -> dict:
+        conversation_service = require_conversations()
         try:
-            return conversations.cancel(chat_id, run_id)
+            return conversation_service.cancel(chat_id, run_id)
         except (ChatNotFoundError, LookupError):
             raise HTTPException(status_code=404, detail="run not found") from None
 
@@ -141,19 +147,20 @@ def create_chat_router(
     def run_events(
         chat_id: str, run_id: str, request: Request, last_event_id: int = Header(default=0, alias="Last-Event-ID", ge=0)
     ) -> StreamingResponse:
+        conversation_service = require_conversations()
         try:
-            conversations.run(chat_id, run_id)
+            conversation_service.run(chat_id, run_id)
         except (ChatNotFoundError, LookupError):
             raise HTTPException(status_code=404, detail="run not found") from None
 
         async def stream():
             cursor = last_event_id
             while True:
-                for event in conversations.run_events(chat_id, run_id, cursor):
+                for event in conversation_service.run_events(chat_id, run_id, cursor):
                     cursor = event["id"]
                     kind = "delta" if event["status"] == "delta" else "checkpoint"
                     yield f"id: {cursor}\nevent: {kind}\ndata: {json.dumps(event)}\n\n"
-                run = conversations.run(chat_id, run_id)
+                run = conversation_service.run(chat_id, run_id)
                 if run["status"] in {"succeeded", "failed", "canceled"}:
                     return
                 if await request.is_disconnected():
@@ -165,9 +172,10 @@ def create_chat_router(
     @router.get("/{chat_id}/runs/{run_id}/updates")
     def run_updates(chat_id: str, run_id: str, after: int = Query(default=0, ge=0)) -> dict:
         """Short polling fallback for networks that do not forward SSE."""
+        conversation_service = require_conversations()
         try:
-            run = conversations.run(chat_id, run_id)
-            events = conversations.run_events(chat_id, run_id, after)
+            run = conversation_service.run(chat_id, run_id)
+            events = conversation_service.run_events(chat_id, run_id, after)
         except (ChatNotFoundError, LookupError):
             raise HTTPException(status_code=404, detail="run not found") from None
         return {"run": run, "events": events}
