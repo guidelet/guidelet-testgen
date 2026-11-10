@@ -6,7 +6,7 @@ from pathlib import Path
 
 from testgen.pipeline import samples
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 PROBLEM = ROOT / "data" / "problems" / "p00061"
 
 

@@ -13,7 +13,7 @@ from testgen.domain import Solution
 from testgen.native_judge import NativeJudge, _bytes_from_limit
 from testgen.runtime import RuntimeCatalog
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class NativeJudgeConfigurationTests(unittest.TestCase):

@@ -111,7 +111,7 @@ class ApiModelTests(unittest.TestCase):
             GenerationOptions(model="task-router")
 
     def test_openapi_exposes_single_and_batch_submission(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             app = create_app(
                 project_root=workspace,
@@ -152,7 +152,7 @@ class JobManagerTests(unittest.TestCase):
         self.assertEqual(JobManager._stage_percent("generation.testcases", False), 68)
 
     def test_job_snapshots_statement_and_collects_report(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             root = Path(temp)
             # A tiny stand-in for main.py verifies the adapter without invoking an LLM.
@@ -191,7 +191,7 @@ statement=pathlib.Path(value('--statement')).read_text(encoding='utf-8')
                 manager.shutdown()
 
     def test_suite_publication_failure_fails_product_job_instead_of_stalling(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             root = Path(temp)
             (root / "main.py").write_text(
@@ -256,7 +256,7 @@ class FakeSubmissionJudge:
 
 class SubmissionManagerTests(unittest.TestCase):
     def test_backend_gate_rejects_submission_before_suite_ready(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             repository = SqliteChatRepository(Path(temp) / "product.db")
             chats = ChatService(repository)
@@ -271,7 +271,7 @@ class SubmissionManagerTests(unittest.TestCase):
                 )
 
     def test_ready_submission_runs_without_exposing_hidden_case_data(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             root = Path(temp)
             repository = SqliteChatRepository(root / "product.db")
@@ -331,7 +331,7 @@ class SubmissionManagerTests(unittest.TestCase):
                 manager.shutdown()
 
     def test_submission_exposes_each_verdict_before_next_case_finishes(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             root = Path(temp)
             repository = SqliteChatRepository(root / "product.db")
@@ -398,7 +398,7 @@ class SubmissionManagerTests(unittest.TestCase):
                 manager.shutdown()
 
     def test_product_job_persists_monotonic_typed_progress(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             root = Path(temp)
             (root / "main.py").write_text(
@@ -460,7 +460,7 @@ out=pathlib.Path(value('--output')); out.mkdir(parents=True, exist_ok=True)
                 manager.shutdown()
 
     def test_restart_marks_active_product_job_failed_not_succeeded(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             root = Path(temp)
             jobs = root / "jobs"

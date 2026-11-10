@@ -11,7 +11,7 @@ from testgen.generation.test_model import _statement_sandbox_limits, build_test_
 from testgen.llm_contract import FailurePolicy, TaskType
 from testgen.retrying_judge import RetryingJudge
 
-TEST_TMP = Path(__file__).resolve().parents[1] / ".test-tmp"
+TEST_TMP = Path(__file__).resolve().parents[2] / ".test-tmp"
 
 
 class TestModelSpecTests(unittest.TestCase):

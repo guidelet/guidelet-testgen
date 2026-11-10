@@ -6,7 +6,6 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
-from test_pipeline import FakeCases, FakeJudge, FakeSolutions
 from testgen.checker import checker_from_profile
 from testgen.experiment import (
     ExperimentConfigError,
@@ -23,8 +22,9 @@ from testgen.llm_contract import (
     TaskType,
 )
 from testgen.pipeline import Pipeline
+from tests.application.test_pipeline import FakeCases, FakeJudge, FakeSolutions
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def provider(name, model="m"):

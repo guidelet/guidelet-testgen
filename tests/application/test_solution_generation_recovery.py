@@ -84,7 +84,7 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
                 }
 
         client = Client()
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             generated = Path(temp)
             solutions = SolutionGenerationService(
                 client,
@@ -130,7 +130,7 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
                 }
 
         client = Client()
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             output.joinpath("generation.json").write_text(json.dumps({"correct": []}), encoding="utf-8")
             replacement = SolutionGenerationService(
@@ -200,7 +200,7 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
 
     def test_uses_recovery_rounds_beyond_the_old_two_round_cap(self):
         client = RecoveryClient(fail_rounds=2)
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             generated = Path(temp)
             solutions = SolutionGenerationService(
                 client,
@@ -217,7 +217,7 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
 
     def test_resumes_valid_partial_artifacts_without_regenerating_them(self):
         client = RecoveryClient()
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             generated = Path(temp)
             (generated / "generation.json").write_text(
                 json.dumps(
@@ -275,7 +275,7 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
                 }
 
         client = Client()
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             replacements = SolutionGenerationService(
                 client,
                 ac_count=1,
@@ -291,7 +291,7 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
             def ask_json(self, prompt, label="LLM"):
                 raise AssertionError("cached accepted replacement should be reused")
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             generated = Path(temp)
             (generated / "reference-replacement-01.json").write_text(
                 json.dumps(
@@ -331,7 +331,7 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
                 return {"wrong": []}
 
         client = Client()
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             generated = Path(temp)
             source = generated / "reference.py"
             source.write_text("print(1)\n", encoding="utf-8")

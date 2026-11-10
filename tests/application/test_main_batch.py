@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from main import child_cli_args, discover_problem_range, run_batch
 
-TEST_TMP = Path(__file__).resolve().parents[1] / ".test-tmp"
+TEST_TMP = Path(__file__).resolve().parents[2] / ".test-tmp"
 
 
 def make_problem(root: Path, name: str, *, statement: bool = True) -> None:

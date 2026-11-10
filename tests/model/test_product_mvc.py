@@ -68,7 +68,7 @@ class SequencedStatementClient:
 
 class ProductModelDependencyTests(unittest.TestCase):
     def test_model_has_no_transport_or_process_imports(self) -> None:
-        root = Path(__file__).resolve().parents[1] / "src" / "testgen" / "model"
+        root = Path(__file__).resolve().parents[2] / "src" / "testgen" / "model"
         forbidden = {"fastapi", "starlette", "subprocess", "urllib", "requests"}
         violations: list[str] = []
         for path in root.rglob("*.py"):
@@ -94,7 +94,7 @@ class ChatModelTests(unittest.TestCase):
         self.assertIn("## Sample Input 1", draft.statement)
 
     def test_chat_first_turn_persists_messages_and_statement_artifact(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             root = Path(temp)
             app = create_app(
@@ -143,7 +143,7 @@ class ChatModelTests(unittest.TestCase):
                 app.state.submission_manager.shutdown()
 
     def test_sqlite_repository_round_trip_and_recent_order(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             service = ChatService(SqliteChatRepository(Path(temp) / "product.db"))
             first = service.create(problem_id="sum-001", statement=STATEMENT)
@@ -157,7 +157,7 @@ class ChatModelTests(unittest.TestCase):
             self.assertEqual([chat.id for chat in service.list_recent()], [second.id, first.id])
 
     def test_http_controller_returns_statement_immediately(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             root = Path(temp)
             app = create_app(
@@ -210,7 +210,7 @@ class ChatModelTests(unittest.TestCase):
                 app.state.jobs.shutdown()
 
     def test_suite_publication_atomically_unlocks_submission(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             repository = SqliteChatRepository(Path(temp) / "product.db")
             chats = ChatService(repository)
@@ -248,7 +248,7 @@ class ChatModelTests(unittest.TestCase):
             self.assertEqual(restored.quality_label, "degraded")
 
     def test_suite_publication_rejects_too_few_or_uncertified_cases(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             repository = SqliteChatRepository(Path(temp) / "product.db")
             chats = ChatService(repository)
@@ -279,7 +279,7 @@ class ChatModelTests(unittest.TestCase):
             self.assertFalse(chats.get(chat.id).submission_enabled)
 
     def test_empty_input_problem_can_publish_its_single_distinct_case(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             repository = SqliteChatRepository(Path(temp) / "product.db")
             chats = ChatService(repository)
@@ -314,7 +314,7 @@ class ChatModelTests(unittest.TestCase):
             self.assertTrue(chats.get(chat.id).submission_enabled)
 
     def test_create_chat_starts_background_generation_and_keeps_statement(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             root = Path(temp)
             (root / "main.py").write_text(
@@ -374,7 +374,7 @@ out=pathlib.Path(value('--output')); out.mkdir(parents=True, exist_ok=True)
                 app.state.jobs.shutdown()
 
     def test_valid_locked_suite_is_published_without_exposing_cases(self) -> None:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             root = Path(temp)
             (root / "main.py").write_text(

@@ -2,15 +2,15 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from test_pipeline import FakeCases, FakeJudge, FakeSolutions
 from testgen.checker import checker_from_profile
 from testgen.pipeline import Pipeline, requires_input_aware_checker
+from tests.application.test_pipeline import FakeCases, FakeJudge, FakeSolutions
 
 
 class SpecialCheckerTests(unittest.TestCase):
     @staticmethod
     def checker():
-        script = Path(__file__).resolve().parents[1] / "data" / "problems" / "p00954" / "output_checker.py"
+        script = Path(__file__).resolve().parents[2] / "data" / "problems" / "p00954" / "output_checker.py"
         return checker_from_profile(
             {
                 "kind": "PYTHON_SCRIPT",
@@ -49,7 +49,7 @@ class SpecialCheckerTests(unittest.TestCase):
     def test_multiple_answer_statement_requires_special_checker(self):
         statement = "When more than one polygon satisfies the conditions, any one of them is acceptable."
         self.assertTrue(requires_input_aware_checker(statement))
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             with self.assertRaisesRegex(RuntimeError, "input-aware special checker"):
                 Pipeline(
                     FakeSolutions(),
@@ -59,7 +59,7 @@ class SpecialCheckerTests(unittest.TestCase):
                 ).run("p00954", statement, Path(temp), iterations=1)
 
     def test_cf2218a_checker_accepts_all_optimal_outputs(self):
-        script = Path(__file__).resolve().parents[1] / "data" / "problems" / "cf2218a" / "output_checker.py"
+        script = Path(__file__).resolve().parents[2] / "data" / "problems" / "cf2218a" / "output_checker.py"
         checker = checker_from_profile(
             {
                 "kind": "PYTHON_SCRIPT",

@@ -75,7 +75,7 @@ class PipelineTests(unittest.TestCase):
                 )
                 return solutions
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             with self.assertRaisesRegex(RuntimeError, "mismatched semantic probes"):
                 Pipeline(
                     ProbedSolutions(),
@@ -104,7 +104,7 @@ class PipelineTests(unittest.TestCase):
                 )
                 return solutions
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             Pipeline(
                 ProbedSolutions(),
@@ -177,7 +177,7 @@ class PipelineTests(unittest.TestCase):
                     )
                 return super().execute(solution, case_id, input_text)
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             generator = RecoveringSolutions()
             report = Pipeline(
                 generator,
@@ -395,7 +395,7 @@ class PipelineTests(unittest.TestCase):
                 actual = "2.000\n" if solution.id.startswith("wa") and input_text == "witness\n" else "1.000\n"
                 return Result(solution.id, "PASS", case_id, actual)
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             cases = AuditCases()
             Pipeline(
                 AuditSolutions(),
@@ -459,7 +459,7 @@ class PipelineTests(unittest.TestCase):
         )
 
     def test_pipeline_rejects_unparsed_sample_section(self):
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             with self.assertRaisesRegex(RuntimeError, "no complete input/output pair"):
                 Pipeline(
                     FakeSolutions(),
@@ -474,7 +474,7 @@ class PipelineTests(unittest.TestCase):
                 )
 
     def test_iteration_and_report(self):
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             report = Pipeline(
                 FakeSolutions(),
@@ -506,7 +506,7 @@ class PipelineTests(unittest.TestCase):
                 ]
 
         statement = "## Sample Input\n\n```text\n1 2\n```\n\n## Output for the Sample Input\n\n```text\n1.000\n```\n"
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             report = Pipeline(
                 UnavailableSolutions(),
@@ -542,7 +542,7 @@ class PipelineTests(unittest.TestCase):
                 raise ValueError("invalid generator configuration")
 
         statement = "## Sample Input\n\n```text\n1 2\n```\n\n## Output for the Sample Input\n\n```text\n1\n```\n"
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             report = Pipeline(
                 IncompleteSolutions(),
                 FakeCases(),
@@ -573,7 +573,7 @@ class PipelineTests(unittest.TestCase):
                 raise RuntimeError("oracle host unavailable")
 
         statement = "## Sample Input\n\n```text\n1 2\n```\n\n## Output for the Sample Input\n\n```text\n1.000\n```\n"
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             report = Pipeline(
                 UnavailableSolutions(),
@@ -646,7 +646,7 @@ class PipelineTests(unittest.TestCase):
                 stderr = "syntax error" if verdict == "CE" else ""
                 return Result(solution.id, verdict, stderr=stderr)
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             solutions = ReferenceReplacingSolutions()
             output = Path(temp)
             report = Pipeline(
@@ -667,7 +667,7 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(report["llm_metrics"]["positive_evaluable"], 2)
 
     def test_console_progress(self):
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             stream = io.StringIO()
             with redirect_stderr(stream):
                 Pipeline(
@@ -695,7 +695,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result["ce_infra"]["negative"], 1)
 
     def test_sample_validators(self):
-        root = Path(__file__).resolve().parents[1] / "data" / "problems"
+        root = Path(__file__).resolve().parents[2] / "data" / "problems"
         for problem in ("p00004", "p00005"):
             spec = importlib.util.spec_from_file_location(problem, root / problem / "validator.py")
             module = importlib.util.module_from_spec(spec)
@@ -785,7 +785,7 @@ class PipelineTests(unittest.TestCase):
                     return Result(solution.id, "PASS", case_id, "2.000\n")
                 return Result(solution.id, "PASS", case_id, "1.000\n")
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             cases = RecordingCases()
             Pipeline(
                 FakeSolutions(), cases, SurvivorJudge(), checker_from_profile({"kind": "TOKEN"}), top_up_rounds=0
@@ -826,7 +826,7 @@ class PipelineTests(unittest.TestCase):
                     return Result(solution.id, "PASS", case_id, "2.000\n")
                 return Result(solution.id, "PASS", case_id, "1.000\n")
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             generator = RepairCases()
             report = Pipeline(
                 FakeSolutions(),
@@ -878,7 +878,7 @@ class PipelineTests(unittest.TestCase):
                     return Result(solution.id, "PASS", case_id, "2.000\n")
                 return Result(solution.id, "PASS", case_id, "1.000\n")
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             generator = BatchRepairCases()
             report = Pipeline(
                 FakeSolutions(),
@@ -942,7 +942,7 @@ class PipelineTests(unittest.TestCase):
                 actual = "2.000\n" if solution.id == "replacement" else "1.000\n"
                 return Result(solution.id, "PASS", case_id, actual)
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             solutions = ReplacingSolutions()
             report = Pipeline(
                 solutions,
@@ -1024,7 +1024,7 @@ class PipelineTests(unittest.TestCase):
                 actual = "2.000\n" if solution.id.startswith("replacement-") else "1.000\n"
                 return Result(solution.id, "PASS", case_id, actual)
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             solutions = MinimumPoolSolutions()
             report = Pipeline(
                 solutions,
@@ -1096,7 +1096,7 @@ class PipelineTests(unittest.TestCase):
                 actual = "2.000\n" if solution.id == "wa1" and input_text == "good\n" else "1.000\n"
                 return Result(solution.id, "PASS", case_id, actual)
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             solutions = WitnessRepairSolutions()
             judge = WitnessRepairJudge()
             report = Pipeline(
@@ -1199,7 +1199,7 @@ class PipelineTests(unittest.TestCase):
                 actual = "2.000\n" if solution.id == "wa2" and input_text == "good-wa2\n" else "1.000\n"
                 return Result(solution.id, "PASS", case_id, actual)
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             solutions = QuotaSolutions()
             judge = QuotaJudge()
             report = Pipeline(
@@ -1275,7 +1275,7 @@ class PipelineTests(unittest.TestCase):
                     )
                 ]
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             solutions = DerivedSolutions()
             report = Pipeline(
                 solutions,
@@ -1297,7 +1297,7 @@ class PipelineTests(unittest.TestCase):
                     return Result(solution.id, "PASS", case_id, "2.000\n")
                 return Result(solution.id, "PASS", case_id, "1.000\n")
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             with self.assertRaisesRegex(RuntimeError, "minimum verified"):
                 Pipeline(
@@ -1356,7 +1356,7 @@ class PipelineTests(unittest.TestCase):
                     return Result(solution.id, "PASS", case_id, "2.000\n")
                 return Result(solution.id, "PASS", case_id, "1.000\n")
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             generator = ContextCases()
             output = Path(temp)
             report = Pipeline(
@@ -1408,7 +1408,7 @@ class PipelineTests(unittest.TestCase):
                     return Result(solution.id, "PASS", case_id, "2.000\n")
                 return Result(solution.id, "PASS", case_id, "1.000\n")
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             report = Pipeline(
                 FakeSolutions(),
@@ -1463,7 +1463,7 @@ class PipelineTests(unittest.TestCase):
                     ],
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             report = Pipeline(
                 FakeSolutions(),
                 CoverageCases(),
@@ -1495,7 +1495,7 @@ class PipelineTests(unittest.TestCase):
                     "cases": [{"input": f"{index + 2} 2\n", "family": "top-up"} for index in range(missing_cases)],
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             report = Pipeline(
                 FakeSolutions(),
                 TopUpCases(),
@@ -1509,7 +1509,7 @@ class PipelineTests(unittest.TestCase):
 
     def test_stable_official_sample_failure_fills_minimum_as_fallback(self):
         statement = "## Sample Input\n\n```text\n1 2\n```\n\n## Output for the Sample Input\n\n```text\n1.000\n```\n"
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             Pipeline(
                 FakeSolutions(),
@@ -1582,7 +1582,7 @@ class PipelineTests(unittest.TestCase):
                 actual = "2.000\n" if is_sample_bad or is_strict_witness else "1.000\n"
                 return Result(solution.id, "PASS", case_id, actual)
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             generator = MixedMutants()
             report = Pipeline(
                 generator,
@@ -1650,7 +1650,7 @@ class PipelineTests(unittest.TestCase):
                     return Result(solution.id, "PASS", case_id, "2.000\n")
                 return Result(solution.id, "PASS", case_id, "1.000\n")
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             generator = RecordingCases()
             report = Pipeline(
                 FiveMutants(),

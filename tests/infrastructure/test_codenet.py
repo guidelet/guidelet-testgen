@@ -11,7 +11,7 @@ from testgen.codenet import (
     validate_codenet_request,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class CodeNetValidationTests(unittest.TestCase):
@@ -30,7 +30,7 @@ class CodeNetValidationTests(unittest.TestCase):
             validate_codenet_request("p00004", 101, 100)
 
     def test_finds_problem_local_oracle_manifest(self) -> None:
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             root = Path(temp)
             bundle = root / "cf2275d" / "oracle"
             bundle.mkdir(parents=True)
@@ -39,7 +39,7 @@ class CodeNetValidationTests(unittest.TestCase):
             self.assertIsNone(find_local_oracle_bundle(root, "missing"))
 
     def test_finds_and_loads_raw_problem_oracle_sources(self) -> None:
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             root = Path(temp)
             bundle = root / "cf2218b" / "oracle"
             accepted = bundle / "sources" / "Accepted"
@@ -66,7 +66,7 @@ class CodeNetValidationTests(unittest.TestCase):
             )
 
     def test_normalizes_non_accepted_manifest_label(self) -> None:
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             root = Path(temp)
             raw_bundle = root / "raw"
             accepted = raw_bundle / "sources" / "Accepted"

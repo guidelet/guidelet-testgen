@@ -24,7 +24,7 @@ STATEMENT = "# Sum\n\nRead two integers and print their sum.\n\nInput: two integ
 )
 def test_admin_sees_other_users_statement_tests_and_messages(tmp_path, monkeypatch):
     monkeypatch.setenv("TESTGEN_API_KEY", "test-secret")
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     db_path = tmp_path / "product.db"
     app = create_app(project_root=root, jobs_root=tmp_path / "jobs", chat_db_path=db_path)
     token = request_owner.set("usr_alice")

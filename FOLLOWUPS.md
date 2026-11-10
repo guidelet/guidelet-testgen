@@ -30,7 +30,6 @@ trong đợt refactor ngày 11/11/2026 (nhánh `testgen-refactor`).
 - **P11**: `generation/solutions.py` (1.736 dòng), `infrastructure/llm/ollama.py`
   (1.229), `generation/cases.py` (1.139) và `application/run_pipeline.py` (948)
   cần tách nhỏ.
-- **S1**: `tests/` vẫn phẳng, chưa phản chiếu cấu trúc `src/testgen/`.
 - **T3**: cảnh báo thread `judge-operations` không mở được SQLite trong test
   (`api/judge_operations.py`). Test vẫn qua, nhưng worker còn chạy sau khi
   thư mục tạm bị xóa.

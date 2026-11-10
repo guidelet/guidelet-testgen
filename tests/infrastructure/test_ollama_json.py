@@ -80,7 +80,7 @@ class OllamaJsonTests(unittest.TestCase):
             "witnesses": [{"index": 0, "input": "2\n"}, {"index": 99, "input": "ignored"}]
         }
         rows = [{"code": "print(1)", "witness_input": "untrusted code-backend witness"}]
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             generator = OllamaSolutionGenerator(code, analysis_client=analysis)
             generator._populate_mutant_witnesses("statement", [], rows, Path(temp), "batch")
         code.ask_json.assert_not_called()
@@ -367,7 +367,7 @@ class OllamaJsonTests(unittest.TestCase):
                     "warnings": [],
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             run_output = Path(temp)
             generated = run_output / "generated"
             (run_output / "test-model.json").write_text(
@@ -1343,7 +1343,7 @@ class OllamaJsonTests(unittest.TestCase):
     @patch("testgen.ollama.urllib.request.urlopen")
     def test_persists_raw_response_for_diagnosis(self, urlopen) -> None:
         urlopen.return_value = response('{"answer": 1}')
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             raw_dir = Path(temp) / "raw"
             result = OllamaClient("http://ollama.test", "model", raw_output_dir=raw_dir).ask_json("prompt")
             self.assertEqual(result, {"answer": 1})
@@ -1402,7 +1402,7 @@ class OllamaJsonTests(unittest.TestCase):
                     ]
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             old_source = output / "old.py"
             old_source.write_text("print(1)", encoding="utf-8")
@@ -1470,7 +1470,7 @@ class OllamaJsonTests(unittest.TestCase):
                     )
                 return {"wrong": rows}
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             short_source = output / "short.py"
             short_source.write_text("SHORT_REFERENCE_MARKER", encoding="utf-8")
@@ -1528,7 +1528,7 @@ class OllamaJsonTests(unittest.TestCase):
                     ]
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             reference = output / "reference.py"
             reference.write_text("print(1)", encoding="utf-8")
@@ -1555,7 +1555,7 @@ class OllamaJsonTests(unittest.TestCase):
                 self.calls += 1
                 return {"wrong": []}
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             reference = output / "reference.py"
             reference.write_text("print(1)", encoding="utf-8")
@@ -1601,7 +1601,7 @@ class OllamaJsonTests(unittest.TestCase):
                     ]
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             reference = output / "reference.py"
             reference.write_text("print(1)", encoding="utf-8")
@@ -1662,7 +1662,7 @@ class OllamaJsonTests(unittest.TestCase):
                     "warnings": [],
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             client = FakeClient()
             generator = OllamaSolutionGenerator(client, ac_count=1, wa_count=2, max_rounds=1)
             solutions = generator.generate("statement", Path(temp))
@@ -1684,7 +1684,7 @@ class OllamaJsonTests(unittest.TestCase):
                     "warnings": [],
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             solutions = OllamaSolutionGenerator(FakeClient(), ac_count=3, wa_count=0, max_rounds=1).generate(
                 "statement", Path(temp)
             )
@@ -1722,7 +1722,7 @@ class OllamaJsonTests(unittest.TestCase):
                     "warnings": [],
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             run_output = Path(temp)
             generated = run_output / "generated"
             (run_output / "test-model.json").write_text(
@@ -1774,7 +1774,7 @@ class OllamaJsonTests(unittest.TestCase):
                     "warnings": [],
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             client = FakeClient()
             analysis_client = FakeClient()
             generator = OllamaSolutionGenerator(
@@ -1833,7 +1833,7 @@ class OllamaJsonTests(unittest.TestCase):
                     "warnings": [],
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             client = FakeClient()
             generator = OllamaSolutionGenerator(client, ac_count=1, wa_count=0, max_rounds=2)
             solutions = generator.generate("statement", Path(temp))
@@ -1871,7 +1871,7 @@ class OllamaJsonTests(unittest.TestCase):
                     ]
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             reference = output / "reference.py"
             reference.write_text("print(1)", encoding="utf-8")
@@ -1917,7 +1917,7 @@ class OllamaJsonTests(unittest.TestCase):
                     ]
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             failed_source = output / "failed.cpp"
             failed_source.write_text("broken", encoding="utf-8")
@@ -1971,7 +1971,7 @@ class OllamaJsonTests(unittest.TestCase):
                     ]
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             ac_source = output / "ac.py"
             ac_source.write_text("print(1)", encoding="utf-8")
@@ -2024,7 +2024,7 @@ class OllamaJsonTests(unittest.TestCase):
                     ]
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             parent_source = output / "parent.py"
             parent_source.write_text("PARENT_SOURCE_MARKER", encoding="utf-8")
@@ -2088,7 +2088,7 @@ class OllamaJsonTests(unittest.TestCase):
                     ]
                 }
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             parent_source = output / "parent.py"
             parent_source.write_text("PARENT_SOURCE_MARKER", encoding="utf-8")
@@ -2136,7 +2136,7 @@ class OllamaJsonTests(unittest.TestCase):
                 self.calls += 1
                 return {"witnesses": []}
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
             output = Path(temp)
             parent_source = output / "parent.py"
             parent_source.write_text("print(1)", encoding="utf-8")

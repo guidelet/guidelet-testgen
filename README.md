@@ -39,7 +39,7 @@ không chạy trong job mặc định.
 
 ## Cấu trúc và quy ước
 
-- `src/testgen/`: mã nguồn gói; `tests/`: test; `scripts/`: script chạy một
+- `src/testgen/`: mã nguồn gói; `tests/`: test, thư mục con phản chiếu `src/testgen/`; `scripts/`: script chạy một
   lần, không được import vào `src/`.
 - `config/`: cấu hình JSON; `schemas/llm/`: JSON Schema xuất từ Pydantic.
 - `apps/web`, `apps/platform`: ứng dụng Node, xem README riêng của từng app.

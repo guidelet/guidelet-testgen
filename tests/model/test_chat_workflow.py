@@ -47,7 +47,7 @@ class FakeResponder:
 
 
 def test_chat_lifecycle_is_account_scoped_and_generation_is_explicit():
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     with TemporaryDirectory(dir=root / ".test-tmp") as temp:
         app = create_app(project_root=root, jobs_root=Path(temp) / "jobs", chat_db_path=Path(temp) / "product.db")
         app.state.conversations.responder = FakeResponder()

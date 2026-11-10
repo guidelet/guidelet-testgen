@@ -25,7 +25,7 @@ class BatchEvidenceTests(TestCase):
             def accepts_case(self, actual, expected, input_text):
                 return actual == expected
 
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1] / "tmp") as directory:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / "tmp") as directory:
             root = Path(directory)
             execution = ExecutionService(Judge(), Checker())
             execution._execution_log = root / "oracle.jsonl"
@@ -37,7 +37,7 @@ class BatchEvidenceTests(TestCase):
             self.assertEqual(execution.oracle_case_verdicts[solution.id][1]["memory_kb"], 1234)
 
     def test_contest_metadata_wins_over_generic_sandbox_defaults(self):
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1] / "tmp") as directory:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / "tmp") as directory:
             root = Path(directory)
             (root / "metadata.json").write_text(
                 json.dumps(
@@ -58,7 +58,7 @@ class BatchEvidenceTests(TestCase):
             self.assertEqual(judge.limits["memory"], "128m")
 
     def test_provenance_contains_config_hashes_and_model_options(self):
-        with TemporaryDirectory(dir=Path(__file__).resolve().parents[1] / "tmp") as directory:
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / "tmp") as directory:
             root = Path(directory)
             for name in ("pipeline.json", "judge.json", "runtimes.json", "sandbox.json"):
                 (root / name).write_text("{}", encoding="utf-8")

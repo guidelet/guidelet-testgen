@@ -22,7 +22,7 @@ from testgen.llm_contract import FailurePolicy, LLMContractError, LLMRequest, LL
 from testgen.persistence import RunCheckpoint
 from testgen.suite import suite_lock
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class TimeoutClient:
