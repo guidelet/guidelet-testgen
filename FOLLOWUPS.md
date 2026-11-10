@@ -23,7 +23,7 @@ trong đợt refactor ngày 11/11/2026 (nhánh `testgen-refactor`).
   `config/pipeline.json` lỗi, thay vì dừng. Sửa sẽ đổi hành vi lúc khởi động.
 - **C1, P7**: cấu hình JSON trong `config/` chưa được kiểm bằng Pydantic lúc
   khởi động.
-- **A7**: `progress.py`, `api/jobs.py` và `experiment/factory.py` đọc biến môi
+- **A7**: `progress.py` đọc biến môi trường trong lớp (đã ghi ngoại lệ chờ duyệt). `experiment/factory.py` đọc secret theo tên khai báo trong config (C2 cho phép); `api/jobs.py` dựng tham số cho process con ở tầng API. Không còn chỗ nào khác. Dòng cũ:
   trường bên trong lớp. Nên chuyển lên composition root.
 - **A1**: đã chuyển 7 adapter vào `infrastructure/` (giữ alias ở đường dẫn cũ). Còn `fallback.py`, `task_router.py` và `throttle.py` ở gốc gói.
 - **A3**: `checkers/generated_python.py` gọi `subprocess` ngoài tầng adapter.
