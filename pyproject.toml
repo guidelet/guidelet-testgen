@@ -31,7 +31,7 @@ testgen = ["**/*.json"]
 target-version = "py312"
 line-length = 120
 src = ["src", "tests", "scripts"]
-extend-exclude = ["data", "reports", "output", "output-gemma4", "apps", "finetune", "kaggle", ".worktrees", ".workspace-archive", "_to_delete", "DEMO1_"]
+extend-exclude = ["data", "reports", "output", "output-gemma4", "apps", "finetune", "kaggle", ".worktrees", ".workspace-archive", "_to_delete", "DEMO1_", ".archify", "tmp"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
