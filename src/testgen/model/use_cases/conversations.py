@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -9,6 +10,8 @@ from datetime import UTC, datetime
 from ..entities import Chat, ChatMessage, ChatRole
 from ..repositories import ConversationRepository, StatementComposer
 from .chats import ChatService
+
+LOG = logging.getLogger(__name__)
 
 
 class ConversationService:
@@ -125,6 +128,7 @@ class ConversationService:
                 ),
             )
         except Exception as error:
+            LOG.exception("conversation run id=%s failed", run_id)
             self.repository.transition_run(run_id, "running", "failed", str(error)[:500])
 
     def runs(self, chat_id: str) -> list[dict]:

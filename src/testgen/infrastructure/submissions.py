@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -20,6 +21,8 @@ from ..model.use_cases import SubmissionService
 from ..runtime import RuntimeCatalog
 from ..suite import suite_lock
 from .file_run_store import FileRunStore
+
+LOG = logging.getLogger(__name__)
 
 
 class SubmissionManager:
@@ -154,6 +157,7 @@ class SubmissionManager:
             )
             self.service.complete(submission.id, verdict=overall, results=results)
         except Exception as error:
+            LOG.exception("submission id=%s judge failed", submission.id)
             self.service.complete(
                 submission.id,
                 verdict=SubmissionVerdict.INFRA,

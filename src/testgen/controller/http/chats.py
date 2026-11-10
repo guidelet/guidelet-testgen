@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
@@ -19,6 +20,8 @@ from ..schemas import (
     StartChatRequest,
 )
 from ..schemas.chats import ProblemVersionResponse, RenameChatRequest, ReviseStatementRequest, SendMessageRequest
+
+LOG = logging.getLogger(__name__)
 
 
 def create_chat_router(
@@ -82,6 +85,7 @@ def create_chat_router(
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from None
         except Exception as error:
+            LOG.exception("statement composition failed for chat")
             raise HTTPException(
                 status_code=502,
                 detail=f"AI could not prepare a valid statement: {error}",

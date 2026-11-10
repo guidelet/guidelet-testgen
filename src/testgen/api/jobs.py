@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import subprocess
@@ -21,6 +22,8 @@ from testgen.model.entities import GenerationJobStatus
 from testgen.model.repositories import ProgressEventPort
 
 from .models import CreateBatchRequest, GenerationOptions
+
+LOG = logging.getLogger(__name__)
 
 FINAL_STATES = {"succeeded", "failed", "canceled"}
 SAFE_JOB_ID = re.compile(r"\d{8}-\d{6}-[0-9a-f]{10}")
@@ -285,6 +288,7 @@ class JobManager:
                         problem_total=len(request.problems),
                     )
             except Exception as exc:  # keep worker alive and persist the failure
+                LOG.exception("job id=%s problem failed", job_id)
                 error = f"{type(exc).__name__}: {exc}"
             finally:
                 with self.lock:
@@ -350,6 +354,7 @@ class JobManager:
                 try:
                     self._publish_product_suites(job_id, request, record)
                 except Exception as exc:
+                    LOG.exception("job id=%s suite publication failed", job_id)
                     publication_error = f"{type(exc).__name__}: {exc}"
                     record["status"] = "failed"
                     record["error"] = publication_error
@@ -430,6 +435,7 @@ class JobManager:
                 request = CreateBatchRequest.model_validate(self.store.read_json(request_path))
                 self._publish_product_suites(record["job_id"], request, record)
             except Exception as exc:
+                LOG.exception("job id=%s suite publication retry failed", record["job_id"])
                 record["suite_publication_error"] = f"{type(exc).__name__}: {exc}"
                 self._write(record["job_id"], record)
                 continue

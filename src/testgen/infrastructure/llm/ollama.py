@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
+import logging
 import queue
 import re
 import sys
@@ -34,6 +35,8 @@ from ...llm_contract import (
 from ...progress import ConsoleProgress
 from ...structured_output import dump_validated_response
 from ...throttle import endpoint_request_gate
+
+LOG = logging.getLogger(__name__)
 
 
 class _ResponseShapeError(ValueError):
@@ -698,8 +701,8 @@ class OllamaClient:
                 def close_response() -> None:
                     try:
                         response.close()
-                    except Exception:
-                        pass
+                    except Exception:  # best-effort cleanup on a daemon thread; the timeout is already raised
+                        LOG.debug("closing timed-out Ollama response failed", exc_info=True)
 
                 threading.Thread(
                     target=close_response,
