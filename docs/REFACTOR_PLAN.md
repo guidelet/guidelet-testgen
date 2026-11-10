@@ -47,3 +47,18 @@ Remote hiện tại là `ktoxz/CPTestcaseGenerator`, chưa nằm trong org `guid
 1. Repo này có phải `guidelet-testgen` không, ai duyệt phạm vi.
 2. `mypy --strict` ngay cho toàn repo hay bật dần theo module.
 3. `tests/test_admin_chat_archive.py` treo: test sai hay code sai.
+
+## 5. Kết quả đợt 11/11/2026 (nhánh `testgen-refactor`)
+
+| Bước | Trạng thái | Commit |
+|---|---|---|
+| R-a | Xong | `docs: add R-a refactor plan` |
+| R-b công cụ | Xong: `pyproject.toml`, `uv.lock`, `src/` layout, ruff sạch, mypy sạch, CI | `refactor: move package to src/ layout…`, `style: fix ruff lint…`, `refactor(types)…`, `ci: …` |
+| R-b format | Xong, commit riêng (R7) | `style: apply ruff format…` |
+| R-c | Một phần: port đủ phương thức, log mọi chỗ bắt rộng; phần còn lại ở `FOLLOWUPS.md` | `refactor(errors)…` |
+| Sửa lỗi | 503 cho các endpoint run khi thiếu service, có test tái hiện (T2) | `fix(api)…` |
+| R-d | Xong: README 4 mục, `ARCHITECTURE.md`, `CONVENTIONS.md`, `FOLLOWUPS.md` | `docs: …` |
+
+Bằng chứng (X10): `pytest -q` cho 369 passed, 8 skipped; `ruff check`,
+`ruff format --check` và `mypy` đều sạch, chạy local trên Windows,
+Python 3.12.10. CI chưa chạy vì nhánh chưa được push.

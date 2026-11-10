@@ -14,11 +14,11 @@ KtoxzJudge (repo riêng)
            -> Docker               compile, validator, checker, hidden tests
 ```
 
-- `testgen/model` và `testgen/domain.py` chứa quy tắc nghiệp vụ và interface; không phụ thuộc HTTP,
+- `src/testgen/model` và `src/testgen/domain.py` chứa quy tắc nghiệp vụ và interface; không phụ thuộc HTTP,
   UI hay process runner.
-- `testgen/application` điều phối use case và pipeline.
-- `testgen/infrastructure` hiện thực Ollama, Docker, persistence và oracle.
-- `testgen/api` cùng `scripts/serve_api.py` là controller/composition root.
+- `src/testgen/application` điều phối use case và pipeline.
+- `src/testgen/infrastructure` hiện thực Ollama, Docker, persistence và oracle.
+- `src/testgen/api` cùng `scripts/serve_api.py` là controller/composition root.
 - KtoxzJudge giữ website, platform DB và worker ở repo riêng. TestcaseGenerator
   giữ pipeline, artifact, runtime catalog và Docker judge. Không dùng chung filesystem.
 
