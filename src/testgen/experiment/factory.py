@@ -46,7 +46,7 @@ def build_experiment_router(
     frozen = None
     if arm.frozen_mode != "off":
         frozen = FrozenResponseStore(
-            Path(arm.frozen_code_dir),
+            Path(arm.frozen_code_dir or ""),  # config validation guarantees a non-empty dir when frozen_mode != "off"
             problem_id,
             arm.frozen_mode,
             arm.code_provider.model,

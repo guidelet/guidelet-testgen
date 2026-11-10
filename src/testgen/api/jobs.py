@@ -392,6 +392,9 @@ class JobManager:
         request: CreateBatchRequest,
         record: dict,
     ) -> None:
+        publisher = self.suite_publisher
+        if publisher is None:
+            return
         context_path = self.jobs_root / job_id / "product-context.json"
         if not context_path.is_file() or len(request.problems) != 1:
             return
@@ -400,7 +403,7 @@ class JobManager:
         report_path = self.jobs_root / job_id / "tasks" / problem.problem_id / "run" / "report.json"
         if not report_path.is_file():
             return
-        self.suite_publisher(
+        publisher(
             chat_id=context["chat_id"],
             problem_version_id=context["problem_version_id"],
             generation_job_id=job_id,

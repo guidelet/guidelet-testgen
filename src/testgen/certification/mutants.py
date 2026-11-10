@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import time
+from typing import Any
 
 from ..domain import Result, Solution
 
@@ -24,7 +25,8 @@ class MutantCertification:
     ) -> dict:
         started = time.monotonic()
         selected_witness = solution.witness_input if witness_input is None else witness_input
-        evidence = {
+        # Any: evidence is a heterogeneous JSON record written straight into the run report.
+        evidence: dict[str, Any] = {
             "solution_id": solution.id,
             "strategy_id": solution.strategy_id,
             "bug_class": solution.bug_class,

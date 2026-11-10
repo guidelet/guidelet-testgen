@@ -7,6 +7,7 @@ import json
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, Security, status
 from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
@@ -28,6 +29,7 @@ from ..infrastructure.persistence import SqliteChatRepository
 from ..infrastructure.statements import OllamaStatementComposer
 from ..infrastructure.submissions import SubmissionManager
 from ..model.entities import Chat
+from ..model.repositories import StatementComposer
 from ..model.use_cases import (
     ChatService,
     ConversationService,
@@ -86,7 +88,8 @@ class ErrorResponse(BaseModel):
     detail: str
 
 
-AUTH_RESPONSES = {
+# Any: FastAPI types the OpenAPI response map loosely as dict[str, Any].
+AUTH_RESPONSES: dict[int | str, dict[str, Any]] = {
     401: {
         "model": ErrorResponse,
         "description": "Missing or invalid X-API-Key header.",
@@ -105,7 +108,7 @@ def create_app(
     jobs_root: Path | None = None,
     chat_db_path: Path | None = None,
     max_workers: int | None = None,
-    statement_composer: object | None = None,
+    statement_composer: StatementComposer | None = None,
 ) -> FastAPI:
     project_root = Path(project_root).resolve()
     resolved_jobs_root = (

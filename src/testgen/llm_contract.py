@@ -73,7 +73,7 @@ class LLMClient(Protocol):
     def ask(self, request: LLMRequest) -> dict: ...
 
 
-SHAPES = {
+SHAPES: dict[TaskType, dict[str, type]] = {
     TaskType.GENERATE_STATEMENT: dict(
         problem_id=str,
         title=str,

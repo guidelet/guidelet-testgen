@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from ..entities import Chat
+from ..entities import Chat, ProblemVersion
 
 
 class ChatRepository(Protocol):
@@ -18,4 +18,6 @@ class ChatRepository(Protocol):
 
     def replace(self, chat: Chat) -> None: ...
 
-    def add_problem_version(self, version, chat_id: str) -> None: ...
+    def add_problem_version(self, version: ProblemVersion, chat_id: str) -> None: ...
+
+    def list_problem_versions(self, chat_id: str) -> list[ProblemVersion]: ...

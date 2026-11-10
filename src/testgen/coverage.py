@@ -186,7 +186,7 @@ def normalize_test_model(raw: dict) -> dict:
                     "required": row.get("required", True) is not False,
                 }
             )
-    checker = raw.get("checker") if isinstance(raw.get("checker"), dict) else {}
+    checker: dict = raw["checker"] if isinstance(raw.get("checker"), dict) else {}
     checker_kind = str(checker.get("kind", "TOKEN")).strip().upper()
     if checker_kind not in {"TOKEN", "FLOAT", "EXACT", "PYTHON_SCRIPT"}:
         checker_kind = "TOKEN"
@@ -198,7 +198,7 @@ def normalize_test_model(raw: dict) -> dict:
     if epsilon is not None and not 0 < epsilon <= 1:
         epsilon = None
 
-    sandbox = raw.get("sandbox") if isinstance(raw.get("sandbox"), dict) else {}
+    sandbox: dict = raw["sandbox"] if isinstance(raw.get("sandbox"), dict) else {}
     try:
         time_limit = min(60.0, max(0.1, float(sandbox.get("time_limit_seconds", 5.0))))
     except (TypeError, ValueError):

@@ -30,6 +30,17 @@ class Checker(ABC):
         return {"kind": self.kind, **options}
 
 
+def require_expected(expected: str | None, kind: str) -> str:
+    """Return ``expected`` or raise when a comparing checker gets no expected output.
+
+    Raises:
+        ValueError: ``expected`` is None for a checker that compares against it.
+    """
+    if expected is None:
+        raise ValueError(f"{kind} checker needs an expected output")
+    return expected
+
+
 _REGISTRY: dict[str, type[Checker]] = {}
 _LOADED = False
 

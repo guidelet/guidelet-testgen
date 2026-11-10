@@ -19,7 +19,7 @@ class PythonScriptChecker(Checker):
     input_aware: ClassVar[bool] = True
     script: str
     function: str = "accepts"
-    _callback: Callable[[str, str, str], bool] = field(init=False, repr=False, compare=False)
+    _callback: Callable[[str, str, str | None], bool] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         path = Path(self.script)
@@ -36,10 +36,10 @@ class PythonScriptChecker(Checker):
             raise ValueError(f"Special checker {path} has no callable {self.function!r}")
         object.__setattr__(self, "_callback", callback)
 
-    def accepts(self, actual: str, expected: str) -> bool:
+    def accepts(self, actual: str, expected: str | None) -> bool:
         return bool(self._callback("", actual, expected))
 
-    def accepts_case(self, actual: str, expected: str, input_text: str) -> bool:
+    def accepts_case(self, actual: str, expected: str | None, input_text: str) -> bool:
         return bool(self._callback(input_text, actual, expected))
 
     def profile(self) -> dict:

@@ -38,7 +38,8 @@ class CaseProposalRunner:
                     continue
                 original_index = repaired.get("proposal_index")
                 if (
-                    original_index not in rejected_indices
+                    not isinstance(original_index, int)
+                    or original_index not in rejected_indices
                     or original_index in repaired_by_index
                     or not isinstance(repaired.get("input"), str)
                 ):

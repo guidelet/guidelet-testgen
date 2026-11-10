@@ -60,6 +60,8 @@ class CheckerProvisioningError(RuntimeError):
 
 class RunPipeline:
     MAX_VALIDATOR_REPLACEMENT_ROUNDS = 2
+    # Set by bootstrap after construction when an experiment arm is active; read by reporting.
+    experiment_router: object | None = None
 
     def __init__(
         self,

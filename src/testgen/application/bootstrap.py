@@ -11,7 +11,9 @@ from testgen.chatgpt import ChatGPTClient
 from testgen.claude import ClaudeClient
 from testgen.codenet import LocalCodeNetSource, SSHCodeNetSource
 from testgen.docker_judge import DockerJudge
+from testgen.domain import Judge
 from testgen.fallback import FallbackLLMClient
+from testgen.llm_contract import LLMClient
 from testgen.native_judge import NativeJudge
 from testgen.remote_judge import RemoteDockerJudge
 from testgen.retrying_judge import RetryingJudge, retry_setup
@@ -49,6 +51,8 @@ def build_pipeline(
 ):
     ROOT = root
     local_error = None
+    judge: Judge
+    client: LLMClient
     if args.judge == "native":
         try:
             judge = NativeJudge(
@@ -99,7 +103,7 @@ def build_pipeline(
                 component="startup.remote_judge_probe",
                 host=args.judge_host,
             ):
-                judge = retry_setup(
+                remote_judge = retry_setup(
                     lambda: RemoteDockerJudge(output / "build", args.judge_host, catalog, args.sandbox_config),
                     label="kết nối judge KHOI",
                     max_attempts=judge_settings["infra_max_attempts"],
@@ -113,7 +117,8 @@ def build_pipeline(
                     backend="remote",
                     image=image["tag"],
                 ):
-                    judge.ensure_images([image], ROOT / "docker")
+                    remote_judge.ensure_images([image], ROOT / "docker")
+            judge = remote_judge
         except RuntimeError as exc:
             parser.error(f"Remote judge unavailable ({args.judge_host}): {exc}")
         progress.log(f"Judge backend: remote ({args.judge_host})")

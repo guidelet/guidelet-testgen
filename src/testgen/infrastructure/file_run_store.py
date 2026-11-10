@@ -5,6 +5,7 @@ import os
 import tempfile
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 from ..domain import Case
 from ..persistence import RunCheckpoint
@@ -33,7 +34,8 @@ class FileRunStore:
     def write_json(self, path: Path, value: object) -> None:
         self.write_text(path, json.dumps(value, ensure_ascii=False, indent=2))
 
-    def read_json(self, path: Path) -> object:
+    # Any: a JSON document has no static shape; callers validate the fields they use.
+    def read_json(self, path: Path) -> Any:
         return json.loads(self.read_text(path))
 
     def checkpoint(self, path: Path, checkpoint: RunCheckpoint) -> None:

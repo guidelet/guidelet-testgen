@@ -158,9 +158,12 @@ def validate_generated_checker_source(source: str, *, allow_expected: bool = Fal
         ):
             raise GeneratedCheckerSafetyError("top-level expression is forbidden")
         if isinstance(node, (ast.Assign, ast.AnnAssign)):
-            value = node.value
+            assigned = node.value
             try:
-                ast.literal_eval(value)
+                # A bare annotation (`x: int`) has no value; literal_eval rejects it like any non-literal.
+                if assigned is None:
+                    raise ValueError("annotation without value")
+                ast.literal_eval(assigned)
             except (ValueError, TypeError):
                 raise GeneratedCheckerSafetyError("top-level assignments must contain literal values") from None
     return tree
@@ -174,7 +177,8 @@ class GeneratedPythonScriptChecker(Checker):
     script: str
     function: str = "accepts"
     timeout_seconds: float = 2.0
-    requires_expected_output: bool = False
+    # Kept a dataclass field (not ClassVar): profile() serialises it, so changing it would change report output.
+    requires_expected_output: bool = False  # type: ignore[misc]
 
     def __post_init__(self) -> None:
         path = Path(self.script)

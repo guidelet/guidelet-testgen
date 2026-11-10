@@ -77,9 +77,10 @@ class NativeJudge(Judge):
         config_path = sandbox_config or CONFIG_DIR / "sandbox.json"
         self.limits = json.loads(config_path.read_text(encoding="utf-8"))
         self.memory_bytes = _bytes_from_limit(self.limits["memory"])
-        self.prlimit = shutil.which("prlimit")
-        if self.prlimit is None:
+        prlimit = shutil.which("prlimit")
+        if prlimit is None:
             raise RuntimeError("NativeJudge requires the Linux util-linux 'prlimit' command")
+        self.prlimit: str = prlimit
         self._compiled: dict[str, _NativeArtifact] = {}
 
     def apply_sandbox_spec(self, spec: dict) -> None:

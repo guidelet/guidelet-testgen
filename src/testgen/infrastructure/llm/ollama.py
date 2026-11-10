@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from collections import Counter
 from pathlib import Path
-from typing import get_args, get_origin
+from typing import Any, get_args, get_origin
 
 from pydantic import BaseModel, ValidationError
 
@@ -661,7 +661,8 @@ class OllamaClient:
         and bound the whole operation from request start instead.
         """
         outcomes: queue.Queue[tuple[str, object]] = queue.Queue(maxsize=1)
-        response_holder: dict[str, object] = {}
+        # Any: urlopen returns a different response class per scheme; only .close() is used here.
+        response_holder: dict[str, Any] = {}
         cancelled = threading.Event()
 
         def load() -> None:
@@ -707,6 +708,7 @@ class OllamaClient:
                 ).start()
             raise TimeoutError(f"LLM request exceeded hard timeout of {self.timeout_seconds}s") from error
         if status == "error":
+            assert isinstance(value, BaseException)  # the worker only queues ("error", exception)
             raise value
         if not isinstance(value, dict):
             raise ValueError("LLM HTTP response envelope must be a JSON object")
@@ -1022,6 +1024,8 @@ class OllamaClient:
                 if attached_sources:
                     repair_mode += "+attached_typed_source_fences"
                 result, truncated_metadata = _truncate_reference_metadata(result, task_type)
+                if not isinstance(result, dict):
+                    raise _ResponseShapeError("Ollama JSON response must be an object")
                 if truncated_metadata:
                     repair_mode += "+truncated_reference_metadata"
                 missing = [key for key in expected_shape if key not in result]

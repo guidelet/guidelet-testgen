@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import ClassVar
 
-from ..checker import Checker, register_checker
+from ..checker import Checker, register_checker, require_expected
 
 
 @register_checker
@@ -9,7 +9,8 @@ from ..checker import Checker, register_checker
 class TokenChecker(Checker):
     kind: ClassVar[str] = "TOKEN"
 
-    def accepts(self, actual: str, expected: str) -> bool:
+    def accepts(self, actual: str, expected: str | None) -> bool:
+        expected = require_expected(expected, self.kind)
         return actual.split() == expected.split()
 
 
@@ -18,5 +19,6 @@ class TokenChecker(Checker):
 class CaseInsensitiveTokenChecker(Checker):
     kind: ClassVar[str] = "CASE_INSENSITIVE_TOKEN"
 
-    def accepts(self, actual: str, expected: str) -> bool:
+    def accepts(self, actual: str, expected: str | None) -> bool:
+        expected = require_expected(expected, self.kind)
         return [value.casefold() for value in actual.split()] == [value.casefold() for value in expected.split()]

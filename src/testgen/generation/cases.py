@@ -353,10 +353,14 @@ class CaseGenerationService(CaseGenerator):
         for repair in repairs:
             if not isinstance(repair, dict):
                 continue
-            case_index = repair.get("case_index")
-            if not isinstance(case_index, int) or isinstance(case_index, bool) or case_index not in requested_indices:
+            repair_index = repair.get("case_index")
+            if (
+                not isinstance(repair_index, int)
+                or isinstance(repair_index, bool)
+                or repair_index not in requested_indices
+            ):
                 continue
-            row = rows[case_index]
+            row = rows[repair_index]
             repair_evidence = repair.get("coverage_evidence", [])
             combined = [
                 *row.get("coverage_evidence", []),
@@ -748,7 +752,7 @@ class CaseGenerationService(CaseGenerator):
             survivors = []
         obligations = prompt_feedback.get("test_model", {}).get("coverage_obligations", [])
         obligation_ids = (
-            [row.get("id") for row in obligations if isinstance(row, dict) and isinstance(row.get("id"), str)]
+            [row["id"] for row in obligations if isinstance(row, dict) and isinstance(row.get("id"), str)]
             if isinstance(obligations, list)
             else []
         )
@@ -762,7 +766,7 @@ class CaseGenerationService(CaseGenerator):
         # model in a single prompt instead of one request per item.
         assignments = []
         for item_index in range(request_max):
-            assignment = {"assignment_index": item_index + 1}
+            assignment: dict[str, object] = {"assignment_index": item_index + 1}
             if survivors:
                 assignment["surviving_wrong_candidate"] = survivors[item_index % len(survivors)]
             assigned_ids = obligation_ids[item_index::request_max]

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import ClassVar
 
-from ..checker import Checker, register_checker
+from ..checker import Checker, register_checker, require_expected
 from .formatting import valid_numeric_layout
 
 
@@ -14,7 +14,8 @@ class FloatChecker(Checker):
     decimal_places: int | None = None
     values_per_line: int | None = None
 
-    def accepts(self, actual: str, expected: str) -> bool:
+    def accepts(self, actual: str, expected: str | None) -> bool:
+        expected = require_expected(expected, self.kind)
         try:
             epsilon = Decimal(str(self.epsilon))
         except InvalidOperation as exc:

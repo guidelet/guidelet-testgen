@@ -168,7 +168,7 @@ class ExperimentRouter:
         by_side: dict[str, dict] = {}
         for row in rows:
             side = by_side.setdefault(
-                row["side"], {"calls": 0, "failed": 0, "latency_seconds": 0.0, "completion_tokens": 0}
+                str(row["side"]), {"calls": 0, "failed": 0, "latency_seconds": 0.0, "completion_tokens": 0}
             )
             side["calls"] += row["calls"]
             if row["outcome"] in {"error", "neutral_after_error"}:

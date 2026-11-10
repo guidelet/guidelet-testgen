@@ -12,6 +12,7 @@ import time
 import tokenize
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 from testgen.persistence import RunStore, default_run_store
 
@@ -79,7 +80,7 @@ class SolutionGenerationService(SolutionGenerator):
     def _compact_analysis(analysis: dict) -> dict:
         """Keep the complete bounded pipeline model used for code generation."""
         if analysis.get("analysis_source") == "pipeline_test_model":
-            keys = (
+            keys: tuple[str, ...] = (
                 "model_version",
                 "checker",
                 "sandbox",
@@ -397,15 +398,16 @@ class SolutionGenerationService(SolutionGenerator):
 
         self.store.write_json(output / "analysis.json", analysis)
 
-        payload = {
+        # Any: the payload mirrors the LLM JSON contract and is written to the run report as-is.
+        payload: dict[str, Any] = {
             "correct": [],
             "wrong": [],
             "validator_python": "",
             "validator_semantic_probes": [],
             "warnings": [],
         }
-        seen = set()
-        feedback = []
+        seen: set[tuple[str, str]] = set()
+        feedback: list[str] = []
 
         def add_warnings(value):
             if isinstance(value, str):
@@ -482,7 +484,7 @@ class SolutionGenerationService(SolutionGenerator):
                     continue
 
                 language = self._canonical_language(row["language"])
-                if language not in languages:
+                if not isinstance(language, str) or language not in languages:
                     batch_feedback.append(f"{prefix}: unsupported language {row['language']!r}.")
                     continue
                 row["language"] = language
@@ -815,6 +817,7 @@ class SolutionGenerationService(SolutionGenerator):
         if issues:
             return None
 
+        assert isinstance(source, str)  # the issues check above returned when source was not a non-empty string
         name = f"validator-replacement-{round_number:02d}"
         source_path = output / f"{name}.py"
         self.store.write_text(source_path, source, encoding="utf-8")
@@ -990,8 +993,8 @@ class SolutionGenerationService(SolutionGenerator):
             )
             for solution in existing
         }
-        replacements = []
-        validation_rows = []
+        replacements: list[Solution] = []
+        validation_rows: list[dict[str, Any]] = []
         for row_index, row in enumerate(rows, 1):
             issues = []
             if len(replacements) >= count:
@@ -1014,7 +1017,7 @@ class SolutionGenerationService(SolutionGenerator):
                 continue
             language = self._canonical_language(row.get("language", ""))
             code = row.get("code")
-            if language not in languages:
+            if not isinstance(language, str) or language not in languages:
                 issues.append(f"unsupported language {row.get('language')!r}")
             if not isinstance(code, str) or not code.strip():
                 issues.append("missing non-empty code")
@@ -1027,6 +1030,8 @@ class SolutionGenerationService(SolutionGenerator):
                     }
                 )
                 continue
+            # The issues check above already rejected rows without a supported language or non-empty code.
+            assert isinstance(language, str) and isinstance(code, str)
             quality_error = self._source_quality_error(language, code)
             if quality_error:
                 validation_rows.append(
@@ -1309,8 +1314,8 @@ class SolutionGenerationService(SolutionGenerator):
             and solution.mutation_operator.strip()
             and solution.target_behavior.strip()
         }
-        replacements = []
-        validation_rows = []
+        replacements: list[Solution] = []
+        validation_rows: list[dict[str, Any]] = []
         required = (
             "language",
             "strategy_id",
@@ -1354,7 +1359,9 @@ class SolutionGenerationService(SolutionGenerator):
                 issues.append(str(error))
             code = row.get("code")
             if "code_edits" in row:
-                edit_parent = reference_by_id.get(row.get("parent_ac_id"))
+                edit_parent = (
+                    reference_by_id.get(parent_id) if isinstance(parent_id := row.get("parent_ac_id"), str) else None
+                )
                 try:
                     if edit_parent is None:
                         raise ValueError("source edit has no verified parent")
@@ -1370,11 +1377,11 @@ class SolutionGenerationService(SolutionGenerator):
                 issues.append("missing non-empty fields: " + ", ".join(missing))
             raw_language = row.get("language", "")
             language = self._canonical_language(raw_language)
-            if language not in languages:
+            if not isinstance(language, str) or language not in languages:
                 issues.append(f"unsupported language {raw_language!r}")
             if row.get("bug_origin") not in {"intentional", "accidental", "near_correct"}:
                 issues.append(f"invalid bug_origin {row.get('bug_origin')!r}")
-            parent = reference_by_id.get(row.get("parent_ac_id"))
+            parent = reference_by_id.get(parent_id) if isinstance(parent_id := row.get("parent_ac_id"), str) else None
             if parent is None:
                 issues.append(f"unknown or unverified parent_ac_id {row.get('parent_ac_id')!r}")
             elif language != parent["language"]:
@@ -1388,6 +1395,8 @@ class SolutionGenerationService(SolutionGenerator):
                     }
                 )
                 continue
+            # The issues check above already rejected rows without a supported language or non-empty code.
+            assert isinstance(language, str) and isinstance(code, str)
             quality_error = self._source_quality_error(language, code)
             if quality_error:
                 validation_rows.append(
@@ -1525,13 +1534,13 @@ class SolutionGenerationService(SolutionGenerator):
         for witness in witnesses:
             if not isinstance(witness, dict):
                 continue
-            index = witness.get("index")
+            witness_index = witness.get("index")
             try:
                 value = expand_input_field(witness)
             except ValueError:
                 continue
-            if type(index) is int and 0 <= index < len(rows) and isinstance(rows[index], dict):
-                rows[index]["witness_input"] = value
+            if type(witness_index) is int and 0 <= witness_index < len(rows) and isinstance(rows[witness_index], dict):
+                rows[witness_index]["witness_input"] = value
 
     def generate_mutant_witnesses(
         self,
@@ -1551,7 +1560,7 @@ class SolutionGenerationService(SolutionGenerator):
         # Group the same repair mode so parents are sent once per batch.
         requested_candidates = 1
         witness_batch_size = 4
-        batches = []
+        batches: list[list] = []
         for mode in (True, False):
             group = [
                 item

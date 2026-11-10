@@ -240,7 +240,7 @@ class LocalCodeNetSource(OracleSource):
             if manifest.is_file()
             else _build_raw_manifest(output, problem_id, per_label)
         )
-        solutions = []
+        solutions: list[Solution] = []
         for row in rows:
             if row.get("problem_id", problem_id) != problem_id:
                 raise ValueError("Cached oracle bundle belongs to a different problem")

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import ClassVar
 
-from ..checker import Checker, register_checker
+from ..checker import Checker, register_checker, require_expected
 
 
 @register_checker
@@ -9,5 +9,6 @@ from ..checker import Checker, register_checker
 class ExactChecker(Checker):
     kind: ClassVar[str] = "EXACT"
 
-    def accepts(self, actual: str, expected: str) -> bool:
+    def accepts(self, actual: str, expected: str | None) -> bool:
+        expected = require_expected(expected, self.kind)
         return actual.replace("\r\n", "\n").rstrip("\n") == expected.replace("\r\n", "\n").rstrip("\n")
