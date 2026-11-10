@@ -54,6 +54,7 @@ pythonpath = ["src", "."]
 markers = [
     "docker: cần Docker engine thật, không chạy trong job CI mặc định",
     "gpu: cần GPU thật, không chạy trong job CI mặc định",
+    "native: chạy compiler và process thật trên host Linux, không chạy trong job CI mặc định",
 ]
 
 [tool.ruff.lint.per-file-ignores]

@@ -7,6 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import pytest
+
 from testgen.domain import Solution
 from testgen.native_judge import NativeJudge, _bytes_from_limit
 from testgen.runtime import RuntimeCatalog
@@ -36,6 +38,7 @@ class NativeJudgeConfigurationTests(unittest.TestCase):
         self.assertEqual(command[-1], str(work / "main"))
 
 
+@pytest.mark.native
 @unittest.skipUnless(sys.platform == "linux", "Kaggle native judge is Linux-only")
 class NativeJudgeLinuxSmokeTests(unittest.TestCase):
     def test_compiles_and_runs_python_with_scrubbed_environment(self) -> None:
