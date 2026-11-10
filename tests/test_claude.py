@@ -11,17 +11,18 @@ class ClaudeClientTests(unittest.TestCase):
     @patch.object(ClaudeClient, "_run_cli")
     def test_uses_cli_login_and_structured_output(self, run) -> None:
         run.return_value = subprocess.CompletedProcess(
-            ["claude"], 0,
-            stdout=json.dumps({
-                "type": "result",
-                "structured_output": {"answer": 42},
-            }),
+            ["claude"],
+            0,
+            stdout=json.dumps(
+                {
+                    "type": "result",
+                    "structured_output": {"answer": 42},
+                }
+            ),
             stderr="",
         )
         progress = ConsoleProgress()
-        client = ClaudeClient(
-            executable="claude.cmd", progress=progress
-        )
+        client = ClaudeClient(executable="claude.cmd", progress=progress)
         self.assertEqual(client.ask_json("prompt", label="test"), {"answer": 42})
         args = run.call_args.args[0]
         submitted_prompt = run.call_args.args[1]
@@ -45,7 +46,8 @@ class ClaudeClientTests(unittest.TestCase):
     @patch.object(ClaudeClient, "_run_cli")
     def test_accepts_result_text_envelope(self, run) -> None:
         run.return_value = subprocess.CompletedProcess(
-            ["claude"], 0,
+            ["claude"],
+            0,
             stdout=json.dumps({"type": "result", "result": '{"ok":true}'}),
             stderr="",
         )
@@ -54,9 +56,7 @@ class ClaudeClientTests(unittest.TestCase):
 
     @patch.object(ClaudeClient, "_run_cli")
     def test_reports_cli_failure(self, run) -> None:
-        run.return_value = subprocess.CompletedProcess(
-            ["claude"], 1, stdout="", stderr="authentication required"
-        )
+        run.return_value = subprocess.CompletedProcess(["claude"], 1, stdout="", stderr="authentication required")
         with self.assertRaisesRegex(RuntimeError, "authentication required"):
             ClaudeClient(executable="claude.cmd").ask_json("prompt")
 
@@ -80,13 +80,9 @@ class ClaudeClientTests(unittest.TestCase):
 
     @patch.object(ClaudeClient, "_terminate_process_tree")
     @patch("testgen.claude.subprocess.Popen")
-    def test_hard_timeout_terminates_the_cli_process_tree(
-        self, popen, terminate
-    ) -> None:
+    def test_hard_timeout_terminates_the_cli_process_tree(self, popen, terminate) -> None:
         process = popen.return_value
-        process.communicate.side_effect = subprocess.TimeoutExpired(
-            cmd=["claude"], timeout=50
-        )
+        process.communicate.side_effect = subprocess.TimeoutExpired(cmd=["claude"], timeout=50)
         client = ClaudeClient(executable="claude.cmd", timeout_seconds=50)
         with self.assertRaises(subprocess.TimeoutExpired):
             client._run_cli(["claude.cmd", "--print"], "prompt")

@@ -27,14 +27,12 @@ class EndpointRequestGate:
                 now = time.monotonic()
                 if self._in_flight:
                     raise EndpointBusyError(
-                        f"Ollama endpoint {endpoint} still has an in-flight "
-                        "request; refusing to queue another request"
+                        f"Ollama endpoint {endpoint} still has an in-flight request; refusing to queue another request"
                     )
                 if now < self._failure_until:
                     remaining = self._failure_until - now
                     raise EndpointBusyError(
-                        f"Ollama endpoint {endpoint} is cooling down for "
-                        f"{remaining:.1f}s after a timeout"
+                        f"Ollama endpoint {endpoint} is cooling down for {remaining:.1f}s after a timeout"
                     )
                 remaining = self._cooldown_until - now
                 if remaining <= 0:
@@ -119,9 +117,7 @@ class PromptThrottle:
         with self._lock:
             now = time.monotonic()
             if self._last_dispatch is not None:
-                remaining = (
-                    self._last_dispatch + self.min_interval_seconds - now
-                )
+                remaining = self._last_dispatch + self.min_interval_seconds - now
                 if remaining > 0:
                     time.sleep(remaining)
                     now = time.monotonic()

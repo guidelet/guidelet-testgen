@@ -109,13 +109,9 @@ def create_app(
 ) -> FastAPI:
     project_root = Path(project_root).resolve()
     resolved_jobs_root = (
-        Path(jobs_root).resolve()
-        if jobs_root is not None
-        else project_root / "output" / "api" / "jobs"
+        Path(jobs_root).resolve() if jobs_root is not None else project_root / "output" / "api" / "jobs"
     )
-    chat_repository = SqliteChatRepository(
-        chat_db_path or resolved_jobs_root.parent / "product.db"
-    )
+    chat_repository = SqliteChatRepository(chat_db_path or resolved_jobs_root.parent / "product.db")
     chat_service = ChatService(chat_repository)
     if statement_composer is None:
         config_path = project_root / "config" / "pipeline.json"
@@ -123,47 +119,56 @@ def create_app(
             pipeline_config = json.loads(config_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pipeline_config = {}
-        statement_composer = OllamaStatementComposer(OllamaClient(
-            os.environ.get(
-                "TESTGEN_OLLAMA_URL",
-                str(pipeline_config.get("ollama_url", "http://127.0.0.1:11434")),
-            ),
-            os.environ.get(
-                "TESTGEN_OLLAMA_MODEL",
-                str(pipeline_config.get("ollama_model", "gemma4:31b-cloud")),
-            ),
-            timeout_seconds=int(os.environ.get(
-                "TESTGEN_OLLAMA_TIMEOUT",
-                pipeline_config.get("ollama_timeout_seconds", 120),
-            )),
-            max_output_tokens=int(os.environ.get(
-                "TESTGEN_OLLAMA_MAX_TOKENS",
-                pipeline_config.get("ollama_max_tokens", 32768),
-            )),
-            post_request_cooldown_seconds=float(
-                pipeline_config.get("ollama_post_request_cooldown_seconds", 1)
-            ),
-            timeout_cooldown_seconds=float(
-                pipeline_config.get("ollama_timeout_cooldown_seconds", 10)
-            ),
-        ))
+        statement_composer = OllamaStatementComposer(
+            OllamaClient(
+                os.environ.get(
+                    "TESTGEN_OLLAMA_URL",
+                    str(pipeline_config.get("ollama_url", "http://127.0.0.1:11434")),
+                ),
+                os.environ.get(
+                    "TESTGEN_OLLAMA_MODEL",
+                    str(pipeline_config.get("ollama_model", "gemma4:31b-cloud")),
+                ),
+                timeout_seconds=int(
+                    os.environ.get(
+                        "TESTGEN_OLLAMA_TIMEOUT",
+                        pipeline_config.get("ollama_timeout_seconds", 120),
+                    )
+                ),
+                max_output_tokens=int(
+                    os.environ.get(
+                        "TESTGEN_OLLAMA_MAX_TOKENS",
+                        pipeline_config.get("ollama_max_tokens", 32768),
+                    )
+                ),
+                post_request_cooldown_seconds=float(pipeline_config.get("ollama_post_request_cooldown_seconds", 1)),
+                timeout_cooldown_seconds=float(pipeline_config.get("ollama_timeout_cooldown_seconds", 10)),
+            )
+        )
     conversation_service = ConversationService(
-        chat_service, chat_repository, statement_composer,
-        responder=(OllamaConversationResponder(statement_composer.client)
-                   if hasattr(statement_composer, "client") else None),
+        chat_service,
+        chat_repository,
+        statement_composer,
+        responder=(
+            OllamaConversationResponder(statement_composer.client) if hasattr(statement_composer, "client") else None
+        ),
     )
     generation_progress = GenerationProgressService(chat_repository, chat_service)
     suite_publication = SuitePublicationService(chat_repository)
     submission_service = SubmissionService(
-        chat_repository, chat_repository, chat_repository,
+        chat_repository,
+        chat_repository,
+        chat_repository,
     )
     submission_manager = SubmissionManager(
         resolved_jobs_root.parent / "submissions",
         submission_service,
         chat_repository,
-        max_workers=(max_workers if max_workers is not None else
-                     int(os.environ.get("TESTGEN_SUBMISSION_WORKERS",
-                                        os.environ.get("TESTGEN_API_WORKERS", "1")))),
+        max_workers=(
+            max_workers
+            if max_workers is not None
+            else int(os.environ.get("TESTGEN_SUBMISSION_WORKERS", os.environ.get("TESTGEN_API_WORKERS", "1")))
+        ),
     )
     manager = JobManager(
         project_root,
@@ -174,7 +179,8 @@ def create_app(
     )
     online_judge = DockerOnlineJudge(resolved_jobs_root.parent / "online-judge")
     judge_operations = JudgeOperationManager(
-        resolved_jobs_root.parent / "online-judge" / "operations.sqlite3", online_judge,
+        resolved_jobs_root.parent / "online-judge" / "operations.sqlite3",
+        online_judge,
     )
 
     @asynccontextmanager
@@ -221,6 +227,7 @@ def create_app(
             return await call_next(request)
         finally:
             request_owner.reset(token)
+
     api_key_header = APIKeyHeader(
         name="X-API-Key",
         scheme_name="TestGenApiKey",
@@ -250,7 +257,10 @@ def create_app(
         }
 
     def status_payload(request: Request, record: dict) -> dict:
-        return {**{key: value for key, value in record.items() if key != "error"}, "links": links(request, record["job_id"])}
+        return {
+            **{key: value for key, value in record.items() if key != "error"},
+            "links": links(request, record["job_id"]),
+        }
 
     def get_record(job_id: str) -> dict:
         try:
@@ -259,16 +269,15 @@ def create_app(
             raise HTTPException(status_code=404, detail="job not found") from None
 
     def start_chat_generation(chat: Chat, raw_options: object) -> str:
-        payload = (
-            raw_options.model_dump(mode="python")
-            if hasattr(raw_options, "model_dump") else raw_options
-        )
+        payload = raw_options.model_dump(mode="python") if hasattr(raw_options, "model_dump") else raw_options
         options = GenerationOptions.model_validate(payload)
         request = CreateBatchRequest(
-            problems=[ProblemSubmission(
-                problem_id=chat.problem_version.problem_id,
-                statement=chat.problem_version.statement,
-            )],
+            problems=[
+                ProblemSubmission(
+                    problem_id=chat.problem_version.problem_id,
+                    statement=chat.problem_version.statement,
+                )
+            ],
             options=options,
         )
         record = manager.submit(
@@ -279,7 +288,10 @@ def create_app(
         return record["job_id"]
 
     chat_router = create_chat_router(
-        chat_service, authenticate, start_chat_generation, conversation_service,
+        chat_service,
+        authenticate,
+        start_chat_generation,
+        conversation_service,
     )
     generation_router = create_generation_router(
         generation_progress,
@@ -290,7 +302,9 @@ def create_app(
     )
     suite_router = create_suite_router(suite_publication, authenticate)
     submission_router = create_submission_router(
-        submission_service, authenticate, submission_manager.submit,
+        submission_service,
+        authenticate,
+        submission_manager.submit,
     )
     app.state.chat_router = chat_router
     app.state.generation_router = generation_router
@@ -302,8 +316,9 @@ def create_app(
     app.include_router(submission_router)
 
     @app.get("/v1/admin-chats", dependencies=[Depends(authenticate_admin)])
-    def list_admin_chats(limit: int = Query(default=500, ge=1, le=1000),
-                         offset: int = Query(default=0, ge=0)) -> list[dict]:
+    def list_admin_chats(
+        limit: int = Query(default=500, ge=1, le=1000), offset: int = Query(default=0, ge=0)
+    ) -> list[dict]:
         return [
             {**ChatResponse.from_entity(chat).model_dump(mode="json"), "owner_id": chat.owner_id}
             for chat in chat_repository.list_all_for_admin(limit, offset)
@@ -315,7 +330,8 @@ def create_app(
         if chat is None:
             raise HTTPException(status_code=404, detail="chat not found")
         detail = ChatDetailResponse.from_conversation(
-            chat, chat_repository.list_messages(chat_id),
+            chat,
+            chat_repository.list_messages(chat_id),
         ).model_dump(mode="json")
         suite = chat_repository.get_chat_suite(chat_id)
         cases: list[dict] = []
@@ -325,19 +341,32 @@ def create_app(
             try:
                 report = json.loads(report_path.read_text(encoding="utf-8"))
                 cases = [
-                    {"ordinal": index, "input": case.get("input", ""),
-                     "expected": case.get("expected"), "family": case.get("family", "")}
+                    {
+                        "ordinal": index,
+                        "input": case.get("input", ""),
+                        "expected": case.get("expected"),
+                        "family": case.get("family", ""),
+                    }
                     for index, case in enumerate(report.get("cases", []), 1)
                     if isinstance(case, dict)
                 ]
             except (OSError, ValueError):
                 testcase_error = "Không đọc được file testcase đã lưu"
-        return {**detail, "owner_id": chat.owner_id, "testcases": cases,
-                "suite_status": suite.status.value if suite else None,
-                "testcase_error": testcase_error}
-    app.include_router(create_online_judge_router(
-        online_judge, authenticate, judge_operations,
-    ))
+        return {
+            **detail,
+            "owner_id": chat.owner_id,
+            "testcases": cases,
+            "suite_status": suite.status.value if suite else None,
+            "testcase_error": testcase_error,
+        }
+
+    app.include_router(
+        create_online_judge_router(
+            online_judge,
+            authenticate,
+            judge_operations,
+        )
+    )
 
     @app.get("/", include_in_schema=False)
     def swagger() -> RedirectResponse:
@@ -349,8 +378,12 @@ def create_app(
         return {"status": "ok", "submission_workers": submission_manager.max_workers}
 
     @app.post(
-        "/v1/jobs", response_model=JobStatus, status_code=status.HTTP_202_ACCEPTED,
-        dependencies=[Depends(authenticate)], tags=["jobs"], responses=AUTH_RESPONSES,
+        "/v1/jobs",
+        response_model=JobStatus,
+        status_code=status.HTTP_202_ACCEPTED,
+        dependencies=[Depends(authenticate)],
+        tags=["jobs"],
+        responses=AUTH_RESPONSES,
     )
     def create_job(body: CreateJobRequest, request: Request, response: Response) -> dict:
         """Queue one complete programming problem and return its durable job ID."""
@@ -359,15 +392,17 @@ def create_app(
         return status_payload(request, record)
 
     @app.post(
-        "/v1/batches", response_model=JobStatus, status_code=status.HTTP_202_ACCEPTED,
-        dependencies=[Depends(authenticate)], tags=["jobs"], responses=AUTH_RESPONSES,
+        "/v1/batches",
+        response_model=JobStatus,
+        status_code=status.HTTP_202_ACCEPTED,
+        dependencies=[Depends(authenticate)],
+        tags=["jobs"],
+        responses=AUTH_RESPONSES,
     )
     def create_batch(body: CreateBatchRequest, request: Request, response: Response) -> dict:
         """Queue a sequential batch of programming problems under one job ID."""
         if "min_total_cases" not in body.options.model_fields_set:
-            body = body.model_copy(update={
-                "options": body.options.model_copy(update={"min_total_cases": 18})
-            })
+            body = body.model_copy(update={"options": body.options.model_copy(update={"min_total_cases": 18})})
         if body.options.min_total_cases < 18:
             raise HTTPException(status_code=422, detail="Batch requires min_total_cases >= 18")
         record = manager.submit(body)
@@ -380,16 +415,22 @@ def create_app(
         return [status_payload(request, record) for record in manager.list(limit)]
 
     @app.get(
-        "/v1/jobs/{job_id}", response_model=JobStatus,
-        dependencies=[Depends(authenticate)], tags=["jobs"], responses=AUTH_RESPONSES,
+        "/v1/jobs/{job_id}",
+        response_model=JobStatus,
+        dependencies=[Depends(authenticate)],
+        tags=["jobs"],
+        responses=AUTH_RESPONSES,
     )
     def get_job(job_id: str, request: Request) -> dict:
         """Read aggregate and per-problem job status."""
         return status_payload(request, get_record(job_id))
 
     @app.delete(
-        "/v1/jobs/{job_id}", response_model=JobStatus,
-        dependencies=[Depends(authenticate)], tags=["jobs"], responses=AUTH_RESPONSES,
+        "/v1/jobs/{job_id}",
+        response_model=JobStatus,
+        dependencies=[Depends(authenticate)],
+        tags=["jobs"],
+        responses=AUTH_RESPONSES,
     )
     def cancel_job(job_id: str, request: Request) -> dict:
         """Cancel queued work and terminate the currently running pipeline process."""
@@ -397,8 +438,11 @@ def create_app(
         return status_payload(request, manager.cancel(job_id))
 
     @app.get(
-        "/v1/jobs/{job_id}/logs", response_class=PlainTextResponse,
-        dependencies=[Depends(authenticate)], tags=["jobs"], responses=AUTH_RESPONSES,
+        "/v1/jobs/{job_id}/logs",
+        response_class=PlainTextResponse,
+        dependencies=[Depends(authenticate)],
+        tags=["jobs"],
+        responses=AUTH_RESPONSES,
     )
     def get_logs(job_id: str, tail: int = Query(default=200, ge=1, le=10_000)) -> str:
         """Return the latest pipeline log lines for every problem in the job."""
@@ -406,8 +450,10 @@ def create_app(
         return manager.logs(job_id, tail)
 
     @app.get(
-        "/v1/jobs/{job_id}/result", dependencies=[Depends(authenticate)],
-        tags=["jobs"], responses=AUTH_RESPONSES,
+        "/v1/jobs/{job_id}/result",
+        dependencies=[Depends(authenticate)],
+        tags=["jobs"],
+        responses=AUTH_RESPONSES,
     )
     def get_result(job_id: str) -> dict:
         """Return complete pipeline reports after a job reaches a final state."""
@@ -417,8 +463,10 @@ def create_app(
         return manager.result(job_id)
 
     @app.get(
-        "/v1/jobs/{job_id}/testcases", dependencies=[Depends(authenticate)],
-        tags=["jobs"], responses=AUTH_RESPONSES,
+        "/v1/jobs/{job_id}/testcases",
+        dependencies=[Depends(authenticate)],
+        tags=["jobs"],
+        responses=AUTH_RESPONSES,
     )
     def get_testcases(job_id: str) -> dict:
         """Return only the certified testcase records from finished reports."""
@@ -428,15 +476,14 @@ def create_app(
         result = manager.result(job_id)
         return {
             "job_id": job_id,
-            "problems": {
-                problem_id: report.get("cases", [])
-                for problem_id, report in result["reports"].items()
-            },
+            "problems": {problem_id: report.get("cases", []) for problem_id, report in result["reports"].items()},
         }
 
     @app.get(
-        "/v1/jobs/{job_id}/artifacts", dependencies=[Depends(authenticate)],
-        tags=["jobs"], responses=AUTH_RESPONSES,
+        "/v1/jobs/{job_id}/artifacts",
+        dependencies=[Depends(authenticate)],
+        tags=["jobs"],
+        responses=AUTH_RESPONSES,
     )
     def get_artifacts(job_id: str) -> FileResponse:
         """Download a ZIP containing inputs, logs, reports and generation evidence."""

@@ -46,10 +46,7 @@ class ChatGPTClient:
             raise ValueError("model must not be empty")
         resolved = str(executable) if executable else shutil.which("codex")
         if not resolved:
-            raise RuntimeError(
-                "Codex CLI was not found. Install/login to Codex or select "
-                "the Ollama backend."
-            )
+            raise RuntimeError("Codex CLI was not found. Install/login to Codex or select the Ollama backend.")
         self.executable = resolved
         self.model = model
         self.timeout_seconds = timeout_seconds
@@ -75,8 +72,7 @@ class ChatGPTClient:
                 "payload_json": {
                     "type": "string",
                     "description": (
-                        "The complete task response encoded as a JSON object "
-                        "string, with no Markdown fences."
+                        "The complete task response encoded as a JSON object string, with no Markdown fences."
                     ),
                 },
             },
@@ -103,32 +99,27 @@ class ChatGPTClient:
             self._raw_output_counter += 1
             counter = self._raw_output_counter
             self.raw_output_dir.mkdir(parents=True, exist_ok=True)
-            path = self.raw_output_dir / (
-                f"{counter:04d}-{safe_label or 'chatgpt'}-attempt-{attempt}.txt"
-            )
+            path = self.raw_output_dir / (f"{counter:04d}-{safe_label or 'chatgpt'}-attempt-{attempt}.txt")
             path.write_text(raw, encoding="utf-8")
         return str(path)
 
     def ask(self, request: LLMRequest) -> dict:
-        return self.ask_json(request.prompt, request.label, request.response_model,
-                             task_type=request.task_type)
+        return self.ask_json(request.prompt, request.label, request.response_model, task_type=request.task_type)
 
     def ask_json(
         self,
         prompt: str,
         label: str = "ChatGPT",
         response_model: type[BaseModel] | None = None,
-        *, task_type: TaskType = TaskType.GENERIC,
+        *,
+        task_type: TaskType = TaskType.GENERIC,
     ) -> dict:
         schema_instruction = ""
         if response_model is not None:
-            schema_instruction = (
-                "\n\nThe inner task payload must conform to this JSON Schema:\n"
-                + json.dumps(
-                    response_model.model_json_schema(),
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                )
+            schema_instruction = "\n\nThe inner task payload must conform to this JSON Schema:\n" + json.dumps(
+                response_model.model_json_schema(),
+                ensure_ascii=False,
+                separators=(",", ":"),
             )
         current_prompt = prompt + schema_instruction
         expected_shape = SHAPES.get(task_type, {})
@@ -163,11 +154,16 @@ class ChatGPTClient:
                         "--ignore-user-config",
                         "--ignore-rules",
                         "--skip-git-repo-check",
-                        "--sandbox", "read-only",
-                        "--model", self.model,
-                        "--cd", str(temp_dir),
-                        "--output-schema", str(schema_path),
-                        "--output-last-message", str(result_path),
+                        "--sandbox",
+                        "read-only",
+                        "--model",
+                        self.model,
+                        "--cd",
+                        str(temp_dir),
+                        "--output-schema",
+                        str(schema_path),
+                        "--output-last-message",
+                        str(result_path),
                         "-",
                     ]
                     completed = subprocess.run(
@@ -182,18 +178,20 @@ class ChatGPTClient:
                     )
                     if completed.returncode != 0:
                         detail = (completed.stderr or completed.stdout).strip()[-2000:]
-                        raise LLMTransportError(
-                            f"Codex CLI exited {completed.returncode}: {detail}"
-                        )
+                        raise LLMTransportError(f"Codex CLI exited {completed.returncode}: {detail}")
                     if not result_path.is_file():
                         raise LLMTransportError("Codex CLI did not write its final response")
                     raw = result_path.read_text(encoding="utf-8").strip()
             except (OSError, subprocess.TimeoutExpired, RuntimeError) as error:
                 if self.progress:
                     self.progress.latency(
-                        "chatgpt.request", time.monotonic() - request_started,
-                        status="error", label=label, model=self.model,
-                        attempt=attempt, request_chars=len(current_prompt),
+                        "chatgpt.request",
+                        time.monotonic() - request_started,
+                        status="error",
+                        label=label,
+                        model=self.model,
+                        attempt=attempt,
+                        request_chars=len(current_prompt),
                         error=type(error).__name__,
                     )
                 raise LLMTransportError(f"ChatGPT request failed: {error}") from error
@@ -201,9 +199,13 @@ class ChatGPTClient:
             raw_output_path = self._save_raw_output(raw, label, attempt)
             if self.progress:
                 self.progress.latency(
-                    "chatgpt.request", time.monotonic() - request_started,
-                    label=label, model=self.model, attempt=attempt,
-                    request_chars=len(current_prompt), response_chars=len(raw),
+                    "chatgpt.request",
+                    time.monotonic() - request_started,
+                    label=label,
+                    model=self.model,
+                    attempt=attempt,
+                    request_chars=len(current_prompt),
+                    response_chars=len(raw),
                     raw_output=raw_output_path,
                 )
             try:
@@ -212,21 +214,17 @@ class ChatGPTClient:
                     raise ValueError("ChatGPT transport response must be an object")
                 payload = envelope.get("payload_json")
                 if not isinstance(payload, str):
-                    raise ValueError(
-                        "ChatGPT transport response is missing string payload_json"
-                    )
+                    raise ValueError("ChatGPT transport response is missing string payload_json")
                 result, payload_repair_mode = _parse_json_locally(payload)
                 if not isinstance(result, dict):
                     raise ValueError("ChatGPT JSON response must be an object")
                 missing = [key for key in expected_shape if key not in result]
                 wrong_types = [
-                    key for key, kind in expected_shape.items()
-                    if key in result and not isinstance(result[key], kind)
+                    key for key, kind in expected_shape.items() if key in result and not isinstance(result[key], kind)
                 ]
                 if missing or wrong_types:
                     raise ValueError(
-                        "wrong JSON structure; missing=" + repr(missing)
-                        + ", wrong_types=" + repr(wrong_types)
+                        "wrong JSON structure; missing=" + repr(missing) + ", wrong_types=" + repr(wrong_types)
                     )
                 if response_model is not None:
                     result = dump_validated_response(response_model, result)
@@ -237,8 +235,12 @@ class ChatGPTClient:
                         else f"envelope:{envelope_repair_mode};payload:{payload_repair_mode}"
                     )
                     self.progress.latency(
-                        "chatgpt.parse", 0.0, label=label, attempt=attempt,
-                        valid=True, locally_repaired=repair_mode != "exact",
+                        "chatgpt.parse",
+                        0.0,
+                        label=label,
+                        attempt=attempt,
+                        valid=True,
+                        locally_repaired=repair_mode != "exact",
                         repair_mode=repair_mode,
                     )
                 return result
@@ -246,8 +248,12 @@ class ChatGPTClient:
                 last_error = error
                 if self.progress:
                     self.progress.latency(
-                        "chatgpt.parse", 0.0, status="invalid_json",
-                        label=label, attempt=attempt, valid=False,
+                        "chatgpt.parse",
+                        0.0,
+                        status="invalid_json",
+                        label=label,
+                        attempt=attempt,
+                        valid=False,
                         error=type(error).__name__,
                     )
                 if attempt == self.json_attempts:
@@ -256,18 +262,18 @@ class ChatGPTClient:
                     ) from error
                 if compact_case_task:
                     current_prompt = (
-                        prompt + "\n" + COMPACT_RETRY_INSTRUCTION
+                        prompt
+                        + "\n"
+                        + COMPACT_RETRY_INSTRUCTION
                         + f"\nParser validation error: {error}."
                         + schema_instruction
                     )
                 elif compact_witness_task:
                     current_prompt = (
-                        prompt + "\n" + COMPACT_WITNESS_RETRY_INSTRUCTION
-                        + (
-                            REPAIR_WITNESS_OUTPUT_CONTRACT
-                            if task_type == TaskType.REPAIR_WITNESSES
-                            else ""
-                        )
+                        prompt
+                        + "\n"
+                        + COMPACT_WITNESS_RETRY_INSTRUCTION
+                        + (REPAIR_WITNESS_OUTPUT_CONTRACT if task_type == TaskType.REPAIR_WITNESSES else "")
                         + f"\nParser validation error: {error}."
                         + schema_instruction
                     )
@@ -275,7 +281,6 @@ class ChatGPTClient:
                     current_prompt = (
                         "Repair the response below. Return one complete JSON object "
                         "matching the original requested structure, with no Markdown.\n"
-                        f"Parser error: {error}\n<invalid_json>\n{raw}\n</invalid_json>"
-                        + schema_instruction
+                        f"Parser error: {error}\n<invalid_json>\n{raw}\n</invalid_json>" + schema_instruction
                     )
         raise AssertionError(f"unreachable: {last_error}")

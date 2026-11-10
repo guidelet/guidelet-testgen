@@ -97,25 +97,49 @@ def _container_args(request: dict, source: Path, work: Path, input_index: int = 
     container = f"tg-{run_id[:10]}-{input_index:04d}-{uuid.uuid4().hex[:8]}"
     peak_name = f".{container}.memory-peak"
     oom_name = f".{container}.memory-events"
-    wrapped = (f"timeout -s TERM -k 1s {timeout:g}s sh -lc {shlex.quote(command)}; "
-               "rc=$?; (cat /sys/fs/cgroup/memory.peak 2>/dev/null || "
-               "cat /sys/fs/cgroup/memory/memory.max_usage_in_bytes 2>/dev/null) "
-               f"> /work/{peak_name}; "
-               f"cat /sys/fs/cgroup/memory.events > /work/{oom_name} 2>/dev/null; "
-               "exit $rc")
+    wrapped = (
+        f"timeout -s TERM -k 1s {timeout:g}s sh -lc {shlex.quote(command)}; "
+        "rc=$?; (cat /sys/fs/cgroup/memory.peak 2>/dev/null || "
+        "cat /sys/fs/cgroup/memory/memory.max_usage_in_bytes 2>/dev/null) "
+        f"> /work/{peak_name}; "
+        f"cat /sys/fs/cgroup/memory.events > /work/{oom_name} 2>/dev/null; "
+        "exit $rc"
+    )
     args = [
-        "docker", "run", "--name", container,
-        "--label", OWNER_LABEL, "--label", f"testgen.run={run_id}",
-        "-i", "--network", "none", "--read-only", "--cap-drop", "ALL",
-        "--security-opt", "no-new-privileges",
-        "--pids-limit", str(limits.get("pids_limit", 64)),
-        "--memory", str(limits.get("memory", "512m")),
-        "--memory-swap", str(limits.get("memory", "512m")),
-        "--cpus", str(limits.get("cpus", "1")),
-        "--tmpfs", f"/tmp:rw,nosuid,size={limits.get('tmpfs_size', '32m')}",
-        "--mount", f"type=bind,src={source.resolve()},dst=/src,readonly",
-        "--mount", f"type=bind,src={work.resolve()},dst=/work",
-        image, "sh", "-lc", wrapped,
+        "docker",
+        "run",
+        "--name",
+        container,
+        "--label",
+        OWNER_LABEL,
+        "--label",
+        f"testgen.run={run_id}",
+        "-i",
+        "--network",
+        "none",
+        "--read-only",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        str(limits.get("pids_limit", 64)),
+        "--memory",
+        str(limits.get("memory", "512m")),
+        "--memory-swap",
+        str(limits.get("memory", "512m")),
+        "--cpus",
+        str(limits.get("cpus", "1")),
+        "--tmpfs",
+        f"/tmp:rw,nosuid,size={limits.get('tmpfs_size', '32m')}",
+        "--mount",
+        f"type=bind,src={source.resolve()},dst=/src,readonly",
+        "--mount",
+        f"type=bind,src={work.resolve()},dst=/work",
+        image,
+        "sh",
+        "-lc",
+        wrapped,
     ]
     if os.name == "posix":
         args[2:2] = ["--user", f"{os.getuid()}:{os.getgid()}"]
@@ -133,7 +157,12 @@ def _run_one(request: dict, source: Path, work: Path, input_text: str, index: in
             timeout=max(1.0, min(float(limits.get("container_cleanup_timeout_seconds", 15)), 60.0)),
         )
         detail = cleanup["err"].strip() or cleanup["out"].strip()
-        return {"code": 125, "out": "", "err": f"Docker invocation timed out; cleanup {container}: {detail}", "timed_out": False}
+        return {
+            "code": 125,
+            "out": "",
+            "err": f"Docker invocation timed out; cleanup {container}: {detail}",
+            "timed_out": False,
+        }
     inspected = run_command(["docker", "inspect", "--format", "{{.State.OOMKilled}}", container], timeout=10)
     run_command(["docker", "rm", "-f", container], timeout=10)
     result["oom_killed"] = inspected["code"] == 0 and inspected["out"].strip().lower() == "true"

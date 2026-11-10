@@ -27,7 +27,11 @@ class ConsoleProgress:
             self._structured_path.parent.mkdir(parents=True, exist_ok=True)
 
     def _structured_event(
-        self, event_type: str, *, stage: str, message: str,
+        self,
+        event_type: str,
+        *,
+        stage: str,
+        message: str,
         details: dict | None = None,
     ) -> None:
         """Write machine-readable progress; stdout/stderr remain human diagnostics."""
@@ -56,16 +60,17 @@ class ConsoleProgress:
                     event = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                if (isinstance(event, dict)
-                        and isinstance(event.get("component"), str)
-                        and isinstance(event.get("duration_ms"), (int, float))):
+                if (
+                    isinstance(event, dict)
+                    and isinstance(event.get("component"), str)
+                    and isinstance(event.get("duration_ms"), (int, float))
+                ):
                     existing.append(event)
         with self._lock:
             self._latency_path = path
             self._latency_events.extend(existing)
 
-    def latency(self, component: str, duration_seconds: float, *,
-                status: str = "ok", **details) -> dict:
+    def latency(self, component: str, duration_seconds: float, *, status: str = "ok", **details) -> dict:
         duration_ms = round(max(0.0, duration_seconds) * 1000, 3)
         event = {
             "timestamp": datetime.now().astimezone().isoformat(timespec="milliseconds"),
@@ -75,8 +80,7 @@ class ConsoleProgress:
             **details,
         }
         rendered_details = " ".join(
-            f"{key}={json.dumps(value, ensure_ascii=False, separators=(',', ':'))}"
-            for key, value in details.items()
+            f"{key}={json.dumps(value, ensure_ascii=False, separators=(',', ':'))}" for key, value in details.items()
         )
         suffix = f" {rendered_details}" if rendered_details else ""
         with self._lock:
@@ -86,8 +90,7 @@ class ConsoleProgress:
                     stream.write(json.dumps(event, ensure_ascii=False) + "\n")
             stamp = datetime.now().strftime("%H:%M:%S")
             print(
-                f"[{stamp}] LATENCY component={component} duration_ms={duration_ms:.3f} "
-                f"status={status}{suffix}",
+                f"[{stamp}] LATENCY component={component} duration_ms={duration_ms:.3f} status={status}{suffix}",
                 file=sys.stderr,
                 flush=True,
             )
@@ -125,9 +128,7 @@ class ConsoleProgress:
     def waiting(self, label: str, *, component: str = "stage", **details) -> Iterator[None]:
         started = time.monotonic()
         stopped = threading.Event()
-        self._structured_event(
-            "stage_started", stage=component, message=label, details=details
-        )
+        self._structured_event("stage_started", stage=component, message=label, details=details)
         self.log(f"{label} — bắt đầu")
 
         def heartbeat() -> None:
@@ -141,7 +142,9 @@ class ConsoleProgress:
         except BaseException:
             elapsed = time.monotonic() - started
             self._structured_event(
-                "stage_failed", stage=component, message=label,
+                "stage_failed",
+                stage=component,
+                message=label,
                 details={"duration_seconds": round(elapsed, 3), **details},
             )
             self.log(f"{label} — lỗi sau {elapsed:.0f}s")
@@ -150,7 +153,9 @@ class ConsoleProgress:
         else:
             elapsed = time.monotonic() - started
             self._structured_event(
-                "stage_completed", stage=component, message=label,
+                "stage_completed",
+                stage=component,
+                message=label,
                 details={"duration_seconds": round(elapsed, 3), **details},
             )
             self.log(f"{label} — xong ({elapsed:.0f}s)")

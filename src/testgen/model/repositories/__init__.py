@@ -7,8 +7,11 @@ from .submissions import SubmissionRepository
 from .suites import TestSuiteRepository
 
 __all__ = [
-    "ChatRepository", "ConversationRepository", "StatementComposer",
-    "GenerationJobRepository", "ProgressEventPort",
+    "ChatRepository",
+    "ConversationRepository",
+    "StatementComposer",
+    "GenerationJobRepository",
+    "ProgressEventPort",
     "TestSuiteRepository",
     "SubmissionRepository",
 ]

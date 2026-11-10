@@ -20,23 +20,27 @@ def _test_model() -> dict:
         "model_version": 1,
         "input_grammar": "N followed by N integers",
         "constraints": ["1 <= N <= 10"],
-        "variables": [{
-            "name": "N",
-            "description": "number of integers",
-            "domain": "integer in [1, 10]",
-        }],
+        "variables": [
+            {
+                "name": "N",
+                "description": "number of integers",
+                "domain": "integer in [1, 10]",
+            }
+        ],
         "relations": ["Exactly N integers follow"],
         "output_partitions": ["one integer"],
         "sequences": ["one record"],
         "fault_model": ["off-by-one"],
         "warnings": [],
-        "coverage_obligations": [{
-            "id": "minimum-n",
-            "category": "boundary",
-            "description": "exercise N = 1",
-            "priority": "critical",
-            "required": True,
-        }],
+        "coverage_obligations": [
+            {
+                "id": "minimum-n",
+                "category": "boundary",
+                "description": "exercise N = 1",
+                "priority": "critical",
+                "required": True,
+            }
+        ],
     }
 
 
@@ -44,31 +48,39 @@ def test_collect_run_keeps_only_execution_certified_cases(tmp_path) -> None:
     run = tmp_path / "run"
     refinement = run / "refinement"
     refinement.mkdir(parents=True)
-    (run / "statement.md").write_text(
-        "Given N integers, print their sum.\n", encoding="utf-8"
+    (run / "statement.md").write_text("Given N integers, print their sum.\n", encoding="utf-8")
+    (run / "test-model.json").write_text(json.dumps(_test_model()), encoding="utf-8")
+    (run / "report.json").write_text(
+        json.dumps(
+            {
+                "problem_id": "toy-sum",
+                "cases": [
+                    {
+                        "id": "generated-1",
+                        "input": "1\n7\n",
+                        "expected": "7\n",
+                        "family": "minimum",
+                        "iteration": 0,
+                        "coverage_tags": ["minimum-n"],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
     )
-    (run / "test-model.json").write_text(
-        json.dumps(_test_model()), encoding="utf-8"
+    (refinement / "case-plan-0.json").write_text(
+        json.dumps(
+            {
+                "requested_count": 2,
+                "rationale": "boundaries",
+                "cases": [
+                    {"input": "1\n7\n", "family": "minimum", "coverage_tags": ["minimum-n"]},
+                    {"input": "2\n1 2\n", "family": "uncertified", "coverage_tags": []},
+                ],
+            }
+        ),
+        encoding="utf-8",
     )
-    (run / "report.json").write_text(json.dumps({
-        "problem_id": "toy-sum",
-        "cases": [{
-            "id": "generated-1",
-            "input": "1\n7\n",
-            "expected": "7\n",
-            "family": "minimum",
-            "iteration": 0,
-            "coverage_tags": ["minimum-n"],
-        }],
-    }), encoding="utf-8")
-    (refinement / "case-plan-0.json").write_text(json.dumps({
-        "requested_count": 2,
-        "rationale": "boundaries",
-        "cases": [
-            {"input": "1\n7\n", "family": "minimum", "coverage_tags": ["minimum-n"]},
-            {"input": "2\n1 2\n", "family": "uncertified", "coverage_tags": []},
-        ],
-    }), encoding="utf-8")
 
     samples, rejections, group = collect_run(
         run / "report.json",
@@ -112,27 +124,23 @@ def test_case_cleaning_rejects_uncertified_and_oversized_literals() -> None:
 
 def test_split_is_group_level_and_deterministic() -> None:
     groups = {f"group-{index}": {f"p{index}"} for index in range(20)}
-    first = _assign_splits(
-        groups, seed="fixed", validation_ratio=0.1, test_ratio=0.2
-    )
-    second = _assign_splits(
-        groups, seed="fixed", validation_ratio=0.1, test_ratio=0.2
-    )
+    first = _assign_splits(groups, seed="fixed", validation_ratio=0.1, test_ratio=0.2)
+    second = _assign_splits(groups, seed="fixed", validation_ratio=0.1, test_ratio=0.2)
     assert first == second
     assert set(first) == set(groups)
     assert set(first.values()) == {"train", "validation", "test"}
 
 
 def test_stable_trials_requires_two_identical_results() -> None:
-    stable = {"candidate_trials": [
-        {"verdict": "WA", "actual": "0"},
-        {"verdict": "WA", "actual": "0"},
-    ]}
+    stable = {
+        "candidate_trials": [
+            {"verdict": "WA", "actual": "0"},
+            {"verdict": "WA", "actual": "0"},
+        ]
+    }
     assert _stable_trials(stable)
     assert not _stable_trials({"candidate_trials": stable["candidate_trials"][:1]})
-    assert not _stable_trials({"candidate_trials": [
-        *stable["candidate_trials"][:1], {"verdict": "TLE", "actual": ""}
-    ]})
+    assert not _stable_trials({"candidate_trials": [*stable["candidate_trials"][:1], {"verdict": "TLE", "actual": ""}]})
 
 
 def test_training_contract_rejects_problem_group_leakage() -> None:
@@ -165,33 +173,29 @@ def test_completion_collator_masks_prompt_and_disables_thinking() -> None:
         def __init__(self):
             self.thinking_flags = []
 
-        def apply_chat_template(
-            self, messages, *, tokenize, add_generation_prompt, enable_thinking
-        ):
+        def apply_chat_template(self, messages, *, tokenize, add_generation_prompt, enable_thinking):
             assert tokenize is False
             self.thinking_flags.append(enable_thinking)
-            rendered = "".join(
-                f"<{message['role']}>{message['content']}" for message in messages
-            )
+            rendered = "".join(f"<{message['role']}>{message['content']}" for message in messages)
             if add_generation_prompt:
                 rendered += "<assistant>"
             return rendered
 
     processor = FakeProcessor()
     collator = CompletionOnlyCollator(processor, max_length=1024, overlong_policy="error")
-    encoded = collator.encode({
-        "id": "row-1",
-        "prompt": [
-            {"role": "system", "content": "JSON only"},
-            {"role": "user", "content": "solve"},
-        ],
-        "completion": [{"role": "assistant", "content": '{"ok":true}'}],
-    })
+    encoded = collator.encode(
+        {
+            "id": "row-1",
+            "prompt": [
+                {"role": "system", "content": "JSON only"},
+                {"role": "user", "content": "solve"},
+            ],
+            "completion": [{"role": "assistant", "content": '{"ok":true}'}],
+        }
+    )
 
     assert encoded is not None
-    first_supervised = encoded["labels"].index(next(
-        label for label in encoded["labels"] if label != -100
-    ))
+    first_supervised = encoded["labels"].index(next(label for label in encoded["labels"] if label != -100))
     assert all(label == -100 for label in encoded["labels"][:first_supervised])
     assert encoded["labels"][first_supervised:] == encoded["input_ids"][first_supervised:]
     assert processor.thinking_flags == [False, False]

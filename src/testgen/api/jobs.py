@@ -33,15 +33,24 @@ def now() -> str:
 def cli_options(options: GenerationOptions) -> list[str]:
     args = [
         "--auto-checker",
-        "--model", options.model,
-        "--judge", options.judge,
-        "--oracle-limit", str(options.oracle_limit),
-        "--iterations", str(options.iterations),
-        "--ac", str(options.ac_candidates),
-        "--wa", str(options.wa_candidates),
-        "--cases-per-round", str(options.cases_per_round),
-        "--min-total-cases", str(options.min_total_cases),
-        "--top-up-rounds", str(options.top_up_rounds),
+        "--model",
+        options.model,
+        "--judge",
+        options.judge,
+        "--oracle-limit",
+        str(options.oracle_limit),
+        "--iterations",
+        str(options.iterations),
+        "--ac",
+        str(options.ac_candidates),
+        "--wa",
+        str(options.wa_candidates),
+        "--cases-per-round",
+        str(options.cases_per_round),
+        "--min-total-cases",
+        str(options.min_total_cases),
+        "--top-up-rounds",
+        str(options.top_up_rounds),
     ]
     if options.oracle:
         args.append("--oracle")
@@ -105,7 +114,8 @@ class JobManager:
                 if self.progress is not None:
                     try:
                         self.progress.finished(
-                            record["job_id"], GenerationJobStatus.FAILED,
+                            record["job_id"],
+                            GenerationJobStatus.FAILED,
                             message="Generation interrupted by API restart",
                             error=record["error"],
                         )
@@ -129,21 +139,26 @@ class JobManager:
             problem_dir = inputs / problem.problem_id
             problem_dir.mkdir()
             self.store.write_text(problem_dir / "statement.md", problem.statement)
-            tasks.append({
-                "problem_id": problem.problem_id,
-                "status": "queued",
-                "exit_code": None,
-                "started_at": None,
-                "finished_at": None,
-                "report_available": False,
-                "error": None,
-            })
+            tasks.append(
+                {
+                    "problem_id": problem.problem_id,
+                    "status": "queued",
+                    "exit_code": None,
+                    "started_at": None,
+                    "finished_at": None,
+                    "report_available": False,
+                    "error": None,
+                }
+            )
         self.store.write_json(job_dir / "request.json", request.model_dump(mode="json"))
         if chat_id and problem_version_id:
-            self.store.write_json(job_dir / "product-context.json", {
-                "chat_id": chat_id,
-                "problem_version_id": problem_version_id,
-            })
+            self.store.write_json(
+                job_dir / "product-context.json",
+                {
+                    "chat_id": chat_id,
+                    "problem_version_id": problem_version_id,
+                },
+            )
         record = {
             "job_id": job_id,
             "status": "queued",
@@ -200,9 +215,7 @@ class JobManager:
             self._write(job_id, record)
             if self.progress is not None:
                 self.progress.started(job_id)
-        request = CreateBatchRequest.model_validate(
-            self.store.read_json(self.jobs_root / job_id / "request.json")
-        )
+        request = CreateBatchRequest.model_validate(self.store.read_json(self.jobs_root / job_id / "request.json"))
         job_log = self.jobs_root / job_id / "job.log"
         for index, problem in enumerate(request.problems):
             with self.lock:
@@ -225,10 +238,14 @@ class JobManager:
             task_dir.mkdir(parents=True, exist_ok=True)
             statement_path = self.jobs_root / job_id / "inputs" / problem.problem_id / "statement.md"
             command = [
-                sys.executable, str(self.project_root / "main.py"),
-                "--problem", problem.problem_id,
-                "--statement", str(statement_path),
-                "--output", str(output_dir),
+                sys.executable,
+                str(self.project_root / "main.py"),
+                "--problem",
+                problem.problem_id,
+                "--statement",
+                str(statement_path),
+                "--output",
+                str(output_dir),
                 *cli_options(request.options),
             ]
             task_log = task_dir / "pipeline.log"
@@ -252,14 +269,20 @@ class JobManager:
                     event_cursor = 0
                     while process.poll() is None:
                         event_cursor = self._forward_structured_progress(
-                            job_id, structured_progress, event_cursor,
-                            problem_index=index, problem_total=len(request.problems),
+                            job_id,
+                            structured_progress,
+                            event_cursor,
+                            problem_index=index,
+                            problem_total=len(request.problems),
                         )
                         time.sleep(0.1)
                     exit_code = process.wait()
                     self._forward_structured_progress(
-                        job_id, structured_progress, event_cursor,
-                        problem_index=index, problem_total=len(request.problems),
+                        job_id,
+                        structured_progress,
+                        event_cursor,
+                        problem_index=index,
+                        problem_total=len(request.problems),
                     )
             except Exception as exc:  # keep worker alive and persist the failure
                 error = f"{type(exc).__name__}: {exc}"
@@ -269,25 +292,31 @@ class JobManager:
 
             report_path = output_dir / "report.json"
             canceled = job_id in self.cancel_requested
-            task_status = "canceled" if canceled else ("succeeded" if exit_code == 0 and report_path.is_file() else "failed")
+            task_status = (
+                "canceled" if canceled else ("succeeded" if exit_code == 0 and report_path.is_file() else "failed")
+            )
             if task_status == "succeeded" and request.options.min_total_cases >= 18:
                 report = self.store.read_json(report_path)
                 if len(report.get("cases", [])) < request.options.min_total_cases:
                     task_status = "failed"
-                    error = (f"suite below fixed batch floor: {len(report.get('cases', []))} "
-                             f"< {request.options.min_total_cases}")
+                    error = (
+                        f"suite below fixed batch floor: {len(report.get('cases', []))} "
+                        f"< {request.options.min_total_cases}"
+                    )
             if task_status == "failed" and error is None:
                 error = self._last_nonempty_line(task_log) or f"pipeline exited with code {exit_code}"
             with self.lock:
                 record = self._read(job_id)
                 task = record["tasks"][index]
-                task.update({
-                    "status": task_status,
-                    "exit_code": exit_code,
-                    "finished_at": now(),
-                    "report_available": report_path.is_file(),
-                    "error": error,
-                })
+                task.update(
+                    {
+                        "status": task_status,
+                        "exit_code": exit_code,
+                        "finished_at": now(),
+                        "report_available": report_path.is_file(),
+                        "error": error,
+                    }
+                )
                 record["completed"] += 1
                 record[task_status] += 1
                 self._write(job_id, record)
@@ -327,11 +356,7 @@ class JobManager:
                     record["suite_publication_error"] = publication_error
                     self._write(job_id, record)
             if self.progress is not None:
-                terminal = (
-                    GenerationJobStatus.FAILED
-                    if record["status"] == "failed"
-                    else GenerationJobStatus.SUCCEEDED
-                )
+                terminal = GenerationJobStatus.FAILED if record["status"] == "failed" else GenerationJobStatus.SUCCEEDED
                 first_error = record.get("error") or next(
                     (task.get("error") for task in record["tasks"] if task.get("error")),
                     None,
@@ -362,16 +387,17 @@ class JobManager:
             )
 
     def _publish_product_suites(
-        self, job_id: str, request: CreateBatchRequest, record: dict,
+        self,
+        job_id: str,
+        request: CreateBatchRequest,
+        record: dict,
     ) -> None:
         context_path = self.jobs_root / job_id / "product-context.json"
         if not context_path.is_file() or len(request.problems) != 1:
             return
         context = self.store.read_json(context_path)
         problem = request.problems[0]
-        report_path = (
-            self.jobs_root / job_id / "tasks" / problem.problem_id / "run" / "report.json"
-        )
+        report_path = self.jobs_root / job_id / "tasks" / problem.problem_id / "run" / "report.json"
         if not report_path.is_file():
             return
         self.suite_publisher(
@@ -392,18 +418,13 @@ class JobManager:
                 record = self.store.read_json(status_path)
             except (OSError, ValueError, json.JSONDecodeError):
                 continue
-            if (
-                record.get("status") != "succeeded"
-                or not record.get("suite_publication_error")
-            ):
+            if record.get("status") != "succeeded" or not record.get("suite_publication_error"):
                 continue
             request_path = status_path.parent / "request.json"
             if not request_path.is_file():
                 continue
             try:
-                request = CreateBatchRequest.model_validate(
-                    self.store.read_json(request_path)
-                )
+                request = CreateBatchRequest.model_validate(self.store.read_json(request_path))
                 self._publish_product_suites(record["job_id"], request, record)
             except Exception as exc:
                 record["suite_publication_error"] = f"{type(exc).__name__}: {exc}"
@@ -459,13 +480,9 @@ class JobManager:
                 continue
             if not isinstance(component, str) or not isinstance(message, str):
                 continue
-            local_percent = self._stage_percent(
-                component, event_type == "stage_completed"
-            )
+            local_percent = self._stage_percent(component, event_type == "stage_completed")
             task_span = 95 / max(1, problem_total)
-            aggregate_percent = round(
-                task_span * problem_index + task_span * local_percent / 100
-            )
+            aggregate_percent = round(task_span * problem_index + task_span * local_percent / 100)
             self.progress.stage(
                 job_id,
                 stage=component,
@@ -480,7 +497,9 @@ class JobManager:
     def _last_nonempty_line(path: Path) -> str | None:
         if not path.is_file():
             return None
-        lines = [line.strip() for line in path.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()]
+        lines = [
+            line.strip() for line in path.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()
+        ]
         return lines[-1][:1000] if lines else None
 
     def cancel(self, job_id: str) -> dict:

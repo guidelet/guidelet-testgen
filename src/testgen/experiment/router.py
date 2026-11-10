@@ -10,6 +10,7 @@ Differences from ``TaskRoutingLLMClient``:
   provider, source (live / frozen_replay / frozen_record), outcome, latency
   and token usage.
 """
+
 from __future__ import annotations
 
 import json
@@ -30,14 +31,21 @@ from ..llm_contract import (
 from ..throttle import EndpointBusyError
 from .config import ExperimentArm
 
-CALL_ERRORS = (LLMTransportError, LLMResponseError, EndpointBusyError,
-               TimeoutError, OSError)
+CALL_ERRORS = (LLMTransportError, LLMResponseError, EndpointBusyError, TimeoutError, OSError)
 
 
 class ExperimentRouter:
-    def __init__(self, arm: ExperimentArm, code_client, test_client, *,
-                 call_log: Path | None = None, frozen=None, progress=None,
-                 replicate: int = 0) -> None:
+    def __init__(
+        self,
+        arm: ExperimentArm,
+        code_client,
+        test_client,
+        *,
+        call_log: Path | None = None,
+        frozen=None,
+        progress=None,
+        replicate: int = 0,
+    ) -> None:
         self.arm = arm
         self.clients = {"code": code_client, "test": test_client}
         self.providers = {"code": arm.code_provider, "test": arm.test_provider}
@@ -48,16 +56,16 @@ class ExperimentRouter:
         self._lock = threading.Lock()
         self._sequence = 0
         self._totals: dict[tuple[str, str, str], dict] = defaultdict(
-            lambda: {"calls": 0, "latency_seconds": 0.0, "prompt_tokens": 0,
-                     "completion_tokens": 0}
+            lambda: {"calls": 0, "latency_seconds": 0.0, "prompt_tokens": 0, "completion_tokens": 0}
         )
 
     # The pipeline also calls ask_json on some clients.
-    def ask_json(self, prompt, label="LLM", response_model=None, *,
-                 task_type=None, failure_policy=FailurePolicy.REQUIRED):
+    def ask_json(
+        self, prompt, label="LLM", response_model=None, *, task_type=None, failure_policy=FailurePolicy.REQUIRED
+    ):
         from ..llm_contract import TaskType
-        return self.ask(LLMRequest(task_type or TaskType.GENERIC, prompt,
-                                   response_model, failure_policy, label))
+
+        return self.ask(LLMRequest(task_type or TaskType.GENERIC, prompt, response_model, failure_policy, label))
 
     @staticmethod
     def _pop_stats(client) -> dict:
@@ -84,6 +92,7 @@ class ExperimentRouter:
             error = caught
             outcome = "error"
             from .frozen import FrozenMissError, FrozenReplayedError
+
             if isinstance(caught, FrozenReplayedError):
                 source = "frozen_replay"
             elif isinstance(caught, FrozenMissError):
@@ -96,8 +105,7 @@ class ExperimentRouter:
                     result = None
             else:
                 result = None
-        self._record(request, side, provider, source, outcome, started, stats,
-                     details, error)
+        self._record(request, side, provider, source, outcome, started, stats, details, error)
         if result is None:
             raise LLMTransportError(
                 f"Experiment arm {self.arm.arm_id}: {side} model "
@@ -106,8 +114,7 @@ class ExperimentRouter:
             ) from error
         return result
 
-    def _record(self, request, side, provider, source, outcome, started, stats,
-                details, error) -> None:
+    def _record(self, request, side, provider, source, outcome, started, stats, details, error) -> None:
         latency = time.monotonic() - started
         with self._lock:
             self._sequence += 1
@@ -145,24 +152,24 @@ class ExperimentRouter:
                 with self.call_log.open("a", encoding="utf-8") as stream:
                     stream.write(json.dumps(row, ensure_ascii=False) + "\n")
         if self.progress and outcome in {"error", "neutral_after_error"}:
-            self.progress.log(
-                f"EXPERIMENT {side}/{provider.name} lỗi ở {request.label}: "
-                f"{outcome} (không fallback)"
-            )
+            self.progress.log(f"EXPERIMENT {side}/{provider.name} lỗi ở {request.label}: {outcome} (không fallback)")
 
     def summary(self) -> dict:
         with self._lock:
             rows = [
-                {"side": side, "task_type": task, "outcome": outcome,
-                 **{k: (round(v, 4) if isinstance(v, float) else v)
-                    for k, v in values.items()}}
+                {
+                    "side": side,
+                    "task_type": task,
+                    "outcome": outcome,
+                    **{k: (round(v, 4) if isinstance(v, float) else v) for k, v in values.items()},
+                }
                 for (side, task, outcome), values in sorted(self._totals.items())
             ]
         by_side: dict[str, dict] = {}
         for row in rows:
-            side = by_side.setdefault(row["side"], {"calls": 0, "failed": 0,
-                                                     "latency_seconds": 0.0,
-                                                     "completion_tokens": 0})
+            side = by_side.setdefault(
+                row["side"], {"calls": 0, "failed": 0, "latency_seconds": 0.0, "completion_tokens": 0}
+            )
             side["calls"] += row["calls"]
             if row["outcome"] in {"error", "neutral_after_error"}:
                 side["failed"] += row["calls"]

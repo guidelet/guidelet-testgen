@@ -31,8 +31,7 @@ class RuntimeCatalog:
         data = json.loads(path.read_text(encoding="utf-8"))
         self.images: dict[str, dict] = data["images"]
         self.prompt_notes: tuple[str, ...] = tuple(data.get("prompt_notes", []))
-        self.runtimes = [RuntimeSpec(**{**row, "dialects": tuple(row["dialects"])})
-                         for row in data["runtimes"]]
+        self.runtimes = [RuntimeSpec(**{**row, "dialects": tuple(row["dialects"])}) for row in data["runtimes"]]
         self._by_language_dialect: dict[tuple[str, str], RuntimeSpec] = {}
         self.extensions: dict[str, str] = {}
         for runtime in self.runtimes:
@@ -57,5 +56,4 @@ class RuntimeCatalog:
         return list(dict.fromkeys(runtime.language for runtime in self.runtimes if runtime.llm))
 
     def images_to_build(self, include_oracle: bool) -> list[dict]:
-        return [image for image in self.images.values()
-                if include_oracle or not image.get("oracle_only", False)]
+        return [image for image in self.images.values() if include_oracle or not image.get("oracle_only", False)]

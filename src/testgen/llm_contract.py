@@ -1,4 +1,5 @@
 """Typed provider-neutral requests and classified LLM failures."""
+
 from dataclasses import dataclass
 from enum import Enum
 from typing import Protocol
@@ -29,18 +30,23 @@ class TaskType(str, Enum):
     AUDIT = "audit"
     AUDIT_BATCH = "audit_batch"
 
+
 class FailurePolicy(str, Enum):
     REQUIRED = "required"
     OPTIONAL = "optional"
 
+
 class LLMTransportError(RuntimeError):
     """A provider could not complete a transport request."""
+
 
 class LLMResponseError(ValueError):
     """The provider exhausted response parsing/validation attempts."""
 
+
 class LLMContractError(TypeError):
     """An invalid caller or adapter contract; never silently degraded."""
+
 
 @dataclass(frozen=True)
 class LLMRequest:
@@ -60,27 +66,42 @@ class LLMRequest:
         ):
             raise LLMContractError("response_model must be a Pydantic model class")
         if self.response_model is None:
-            object.__setattr__(
-                self, "response_model", response_model_for_task(self.task_type)
-            )
+            object.__setattr__(self, "response_model", response_model_for_task(self.task_type))
+
 
 class LLMClient(Protocol):
     def ask(self, request: LLMRequest) -> dict: ...
 
+
 SHAPES = {
     TaskType.GENERATE_STATEMENT: dict(
-        problem_id=str, title=str, statement=str, assistant_message=str,
+        problem_id=str,
+        title=str,
+        statement=str,
+        assistant_message=str,
     ),
-    TaskType.BUILD_TEST_MODEL: dict(input_grammar=str, constraints=list, variables=list,
-        relations=list, output_partitions=list, sequences=list, fault_model=list,
-        warnings=list, coverage_obligations=list),
+    TaskType.BUILD_TEST_MODEL: dict(
+        input_grammar=str,
+        constraints=list,
+        variables=list,
+        relations=list,
+        output_partitions=list,
+        sequences=list,
+        fault_model=list,
+        warnings=list,
+        coverage_obligations=list,
+    ),
     TaskType.GENERATE_SOLUTIONS: dict(correct=list),
     TaskType.REPLACE_REFERENCE: dict(correct=list),
     TaskType.GENERATE_VALIDATOR: dict(
-        validator_python=str, semantic_probes=list, warnings=list,
+        validator_python=str,
+        semantic_probes=list,
+        warnings=list,
     ),
     TaskType.GENERATE_CHECKER: dict(
-        checker_python=str, requires_expected_output=bool, reasoning=str,
+        checker_python=str,
+        requires_expected_output=bool,
+        reasoning=str,
     ),
     TaskType.GENERATE_MUTANTS: dict(wrong=list),
     TaskType.GENERATE_WITNESSES: dict(witnesses=list),
@@ -97,13 +118,16 @@ SHAPES = {
     TaskType.AUDIT: dict(classification=str),
 }
 
-def ask_json(client, task_type, prompt, label="LLM", response_model=None,
-             failure_policy=None):
+
+def ask_json(client, task_type, prompt, label="LLM", response_model=None, failure_policy=None):
     """Bridge existing third-party/fake ask_json clients without inferring task from labels."""
     if failure_policy is None:
-        failure_policy = (FailurePolicy.REQUIRED if task_type in {
-            TaskType.GENERIC, TaskType.GENERATE_SOLUTIONS, TaskType.REPLACE_REFERENCE,
-            TaskType.GENERATE_VALIDATOR} else FailurePolicy.OPTIONAL)
+        failure_policy = (
+            FailurePolicy.REQUIRED
+            if task_type
+            in {TaskType.GENERIC, TaskType.GENERATE_SOLUTIONS, TaskType.REPLACE_REFERENCE, TaskType.GENERATE_VALIDATOR}
+            else FailurePolicy.OPTIONAL
+        )
     request = LLMRequest(task_type, prompt, response_model, failure_policy, label)
     if callable(getattr(type(client), "ask", None)):
         return client.ask(request)

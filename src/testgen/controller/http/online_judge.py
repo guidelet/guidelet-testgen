@@ -53,11 +53,11 @@ class JudgeOperationResponse(BaseModel):
 
 
 def create_online_judge_router(
-    service: OnlineJudgePort, authenticate: Callable,
+    service: OnlineJudgePort,
+    authenticate: Callable,
     operations: JudgeOperationManager | None = None,
 ) -> APIRouter:
-    router = APIRouter(prefix="/v1/judge", tags=["online-judge"],
-                       dependencies=[Depends(authenticate)])
+    router = APIRouter(prefix="/v1/judge", tags=["online-judge"], dependencies=[Depends(authenticate)])
     if operations is None:
         operations = JudgeOperationManager(Path(tempfile.mkdtemp(prefix="judge-api-")) / "operations.db", service)
     slots = BoundedSemaphore(1)
@@ -81,10 +81,15 @@ def create_online_judge_router(
         finally:
             slots.release()
 
-    @router.post("/operations", status_code=202, response_model=JudgeOperationResponse,
-                 responses={409: {"description": "Idempotency key reused with a different request"}})
+    @router.post(
+        "/operations",
+        status_code=202,
+        response_model=JudgeOperationResponse,
+        responses={409: {"description": "Idempotency key reused with a different request"}},
+    )
     def create_operation(
-        body: JudgeRequest, response: Response,
+        body: JudgeRequest,
+        response: Response,
         idempotency_key: str | None = Header(default=None, min_length=1, max_length=200),
     ) -> dict:
         """Persist evaluation before executing; poll Location after a disconnect."""

@@ -14,24 +14,13 @@ def validate_suite_report(report: dict, *, minimum_cases: int) -> tuple[str, int
     if not isinstance(cases, list) or not cases:
         raise SuiteNotReadyError("pipeline report contains no testcase")
     test_model = report.get("test_model")
-    input_grammar = (
-        test_model.get("input_grammar")
-        if isinstance(test_model, dict) else None
-    )
-    empty_input_problem = (
-        input_grammar == "EMPTY"
-        and all(
-            isinstance(case, dict)
-            and isinstance(case.get("input"), str)
-            and not case["input"].strip()
-            for case in cases
-        )
+    input_grammar = test_model.get("input_grammar") if isinstance(test_model, dict) else None
+    empty_input_problem = input_grammar == "EMPTY" and all(
+        isinstance(case, dict) and isinstance(case.get("input"), str) and not case["input"].strip() for case in cases
     )
     effective_minimum = 1 if empty_input_problem else minimum_cases
     if len(cases) < effective_minimum:
-        raise SuiteNotReadyError(
-            f"suite has {len(cases)} testcase(s); requires at least {effective_minimum}"
-        )
+        raise SuiteNotReadyError(f"suite has {len(cases)} testcase(s); requires at least {effective_minimum}")
     lock = report.get("test_suite_lock")
     if not isinstance(lock, dict) or not isinstance(lock.get("sha256"), str):
         raise SuiteNotReadyError("suite lock hash is missing")

@@ -186,9 +186,12 @@ class SqliteChatRepository:
             ).fetchall()
             if interrupted:
                 interrupted_at = datetime.now().astimezone().isoformat()
-                connection.execute("""UPDATE chat_runs SET status = 'failed',
+                connection.execute(
+                    """UPDATE chat_runs SET status = 'failed',
                     error = 'Chat response interrupted by API restart', updated_at = ?
-                    WHERE status IN ('queued', 'running')""", (interrupted_at,))
+                    WHERE status IN ('queued', 'running')""",
+                    (interrupted_at,),
+                )
                 connection.executemany(
                     """INSERT INTO chat_run_events(run_id, status, error, created_at)
                     VALUES(?, 'failed', 'Chat response interrupted by API restart', ?)""",
@@ -285,21 +288,21 @@ class SqliteChatRepository:
 
     def get(self, chat_id: str) -> Chat | None:
         with closing(self._connect()) as connection:
-            row = connection.execute(
-                self._select_sql("WHERE c.id = ?"), (chat_id,)
-            ).fetchone()
+            row = connection.execute(self._select_sql("WHERE c.id = ?"), (chat_id,)).fetchone()
         return self._from_row(row) if row else None
 
-    def list_recent(self, limit: int, *, owner_id: str = "legacy",
-                    archived: bool = False, deleted: bool = False) -> list[Chat]:
-        visibility = ("c.deleted_at IS NOT NULL" if deleted else
-                      "c.deleted_at IS NULL AND (c.archived_at IS NOT NULL) = ?")
-        parameters = ((owner_id, limit) if deleted else
-                      (owner_id, int(archived), limit))
+    def list_recent(
+        self, limit: int, *, owner_id: str = "legacy", archived: bool = False, deleted: bool = False
+    ) -> list[Chat]:
+        visibility = (
+            "c.deleted_at IS NOT NULL" if deleted else "c.deleted_at IS NULL AND (c.archived_at IS NOT NULL) = ?"
+        )
+        parameters = (owner_id, limit) if deleted else (owner_id, int(archived), limit)
         with closing(self._connect()) as connection:
             rows = connection.execute(
                 self._select_sql(f"""WHERE c.owner_id = ? AND {visibility}
-                ORDER BY c.updated_at DESC LIMIT ?"""), parameters,
+                ORDER BY c.updated_at DESC LIMIT ?"""),
+                parameters,
             ).fetchall()
         return [self._from_row(row) for row in rows]
 
@@ -340,21 +343,33 @@ class SqliteChatRepository:
                 """INSERT INTO problem_versions
                 (id, problem_id, statement, statement_sha256, created_at, chat_id)
                 VALUES (?, ?, ?, ?, ?, ?)""",
-                (version.id, version.problem_id, version.statement,
-                 version.statement_sha256, version.created_at.isoformat(), chat_id),
+                (
+                    version.id,
+                    version.problem_id,
+                    version.statement,
+                    version.statement_sha256,
+                    version.created_at.isoformat(),
+                    chat_id,
+                ),
             )
 
     def list_problem_versions(self, chat_id: str) -> list[ProblemVersion]:
         with closing(self._connect()) as connection:
             rows = connection.execute(
                 """SELECT * FROM problem_versions WHERE chat_id = ?
-                ORDER BY created_at DESC""", (chat_id,)
+                ORDER BY created_at DESC""",
+                (chat_id,),
             ).fetchall()
-        return [ProblemVersion(
-            id=row["id"], problem_id=row["problem_id"],
-            statement=row["statement"], statement_sha256=row["statement_sha256"],
-            created_at=datetime.fromisoformat(row["created_at"]),
-        ) for row in rows]
+        return [
+            ProblemVersion(
+                id=row["id"],
+                problem_id=row["problem_id"],
+                statement=row["statement"],
+                statement_sha256=row["statement_sha256"],
+                created_at=datetime.fromisoformat(row["created_at"]),
+            )
+            for row in rows
+        ]
 
     def add_messages(self, messages: list[ChatMessage]) -> None:
         if not messages:
@@ -365,8 +380,11 @@ class SqliteChatRepository:
                 VALUES (?, ?, ?, ?, ?)""",
                 [
                     (
-                        message.id, message.chat_id, message.role.value,
-                        message.content, message.created_at.isoformat(),
+                        message.id,
+                        message.chat_id,
+                        message.role.value,
+                        message.content,
+                        message.created_at.isoformat(),
                     )
                     for message in messages
                 ],
@@ -381,15 +399,16 @@ class SqliteChatRepository:
             ).fetchall()
         return [
             ChatMessage(
-                id=row["id"], chat_id=row["chat_id"],
-                role=ChatRole(row["role"]), content=row["content"],
+                id=row["id"],
+                chat_id=row["chat_id"],
+                role=ChatRole(row["role"]),
+                content=row["content"],
                 created_at=datetime.fromisoformat(row["created_at"]),
             )
             for row in rows
         ]
 
-    def recent_owner_messages(self, owner_id: str, exclude_chat_id: str,
-                              limit: int = 20) -> list[ChatMessage]:
+    def recent_owner_messages(self, owner_id: str, exclude_chat_id: str, limit: int = 20) -> list[ChatMessage]:
         with closing(self._connect()) as connection:
             rows = connection.execute(
                 """SELECT m.* FROM chat_messages m JOIN chats c ON c.id = m.chat_id
@@ -397,16 +416,21 @@ class SqliteChatRepository:
                 ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?""",
                 (owner_id, exclude_chat_id, limit),
             ).fetchall()
-        return [ChatMessage(
-            id=row["id"], chat_id=row["chat_id"], role=ChatRole(row["role"]),
-            content=row["content"], created_at=datetime.fromisoformat(row["created_at"]),
-        ) for row in reversed(rows)]
+        return [
+            ChatMessage(
+                id=row["id"],
+                chat_id=row["chat_id"],
+                role=ChatRole(row["role"]),
+                content=row["content"],
+                created_at=datetime.fromisoformat(row["created_at"]),
+            )
+            for row in reversed(rows)
+        ]
 
-    def relevant_owner_messages(self, owner_id: str, exclude_chat_id: str,
-                                query: str, limit: int = 8) -> list[ChatMessage]:
-        terms = list(dict.fromkeys(
-            term.casefold() for term in re.findall(r"\w{4,}", query)
-        ))[:8]
+    def relevant_owner_messages(
+        self, owner_id: str, exclude_chat_id: str, query: str, limit: int = 8
+    ) -> list[ChatMessage]:
+        terms = list(dict.fromkeys(term.casefold() for term in re.findall(r"\w{4,}", query)))[:8]
         if not terms:
             return []
         # Search persisted account history beyond the short recent window.
@@ -419,10 +443,16 @@ class SqliteChatRepository:
                 ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?""",
                 (owner_id, exclude_chat_id, *(f"%{term}%" for term in terms), limit),
             ).fetchall()
-        return [ChatMessage(
-            id=row["id"], chat_id=row["chat_id"], role=ChatRole(row["role"]),
-            content=row["content"], created_at=datetime.fromisoformat(row["created_at"]),
-        ) for row in reversed(rows)]
+        return [
+            ChatMessage(
+                id=row["id"],
+                chat_id=row["chat_id"],
+                role=ChatRole(row["role"]),
+                content=row["content"],
+                created_at=datetime.fromisoformat(row["created_at"]),
+            )
+            for row in reversed(rows)
+        ]
 
     def add_run(self, run_id: str, chat_id: str, message_id: str) -> None:
         now = datetime.now().astimezone().isoformat()
@@ -453,7 +483,8 @@ class SqliteChatRepository:
         with closing(self._connect()) as connection:
             rows = connection.execute(
                 """SELECT * FROM chat_run_events WHERE run_id = ? AND id > ?
-                ORDER BY id""", (run_id, after_id),
+                ORDER BY id""",
+                (run_id, after_id),
             ).fetchall()
         return [dict(row) for row in rows]
 
@@ -475,8 +506,7 @@ class SqliteChatRepository:
             )
         return True
 
-    def transition_run(self, run_id: str, from_status: str, to_status: str,
-                       error: str | None = None) -> bool:
+    def transition_run(self, run_id: str, from_status: str, to_status: str, error: str | None = None) -> bool:
         with closing(self._connect()) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
             now = datetime.now().astimezone().isoformat()
@@ -488,7 +518,8 @@ class SqliteChatRepository:
             if result.rowcount == 1:
                 connection.execute(
                     """INSERT INTO chat_run_events(run_id, status, error, created_at)
-                    VALUES(?, ?, ?, ?)""", (run_id, to_status, error, now),
+                    VALUES(?, ?, ?, ?)""",
+                    (run_id, to_status, error, now),
                 )
         return result.rowcount == 1
 
@@ -505,8 +536,7 @@ class SqliteChatRepository:
             connection.execute(
                 """INSERT INTO chat_messages(id, chat_id, role, content, created_at)
                 VALUES (?, ?, ?, ?, ?)""",
-                (message.id, message.chat_id, message.role.value,
-                 message.content, message.created_at.isoformat()),
+                (message.id, message.chat_id, message.role.value, message.content, message.created_at.isoformat()),
             )
             connection.execute(
                 """INSERT INTO chat_run_events(run_id, status, created_at)
@@ -555,18 +585,25 @@ class SqliteChatRepository:
                  total_units, percent, created_at, started_at, finished_at, error)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    job.id, job.chat_id, job.problem_version_id, job.status.value,
-                    job.stage, job.completed_units, job.total_units, job.percent,
-                    job.created_at.isoformat(), None, None, job.error,
+                    job.id,
+                    job.chat_id,
+                    job.problem_version_id,
+                    job.status.value,
+                    job.stage,
+                    job.completed_units,
+                    job.total_units,
+                    job.percent,
+                    job.created_at.isoformat(),
+                    None,
+                    None,
+                    job.error,
                 ),
             )
             self._insert_event(connection, event)
 
     def get_job(self, job_id: str) -> GenerationJob | None:
         with closing(self._connect()) as connection:
-            row = connection.execute(
-                "SELECT * FROM generation_jobs WHERE id = ?", (job_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM generation_jobs WHERE id = ?", (job_id,)).fetchone()
         return self._job_from_row(row) if row else None
 
     @staticmethod
@@ -577,9 +614,15 @@ class SqliteChatRepository:
              percent, message, timestamp)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
-                event.job_id, event.sequence, event.type.value, event.stage,
-                event.completed_units, event.total_units, event.percent,
-                event.message, event.timestamp.isoformat(),
+                event.job_id,
+                event.sequence,
+                event.type.value,
+                event.stage,
+                event.completed_units,
+                event.total_units,
+                event.percent,
+                event.message,
+                event.timestamp.isoformat(),
             ),
         )
 
@@ -600,9 +643,7 @@ class SqliteChatRepository:
         now = datetime.now().astimezone()
         with closing(self._connect()) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
-            row = connection.execute(
-                "SELECT * FROM generation_jobs WHERE id = ?", (job_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM generation_jobs WHERE id = ?", (job_id,)).fetchone()
             if row is None:
                 raise KeyError(job_id)
             current = self._job_from_row(row)
@@ -638,8 +679,15 @@ class SqliteChatRepository:
                 completed_units = ?, total_units = ?, percent = ?, started_at = ?,
                 finished_at = ?, error = ? WHERE id = ?""",
                 (
-                    next_status.value, stage, bounded_completed, bounded_total,
-                    monotonic_percent, started_at, finished_at, error, job_id,
+                    next_status.value,
+                    stage,
+                    bounded_completed,
+                    bounded_total,
+                    monotonic_percent,
+                    started_at,
+                    finished_at,
+                    error,
+                    job_id,
                 ),
             )
             if chat_status is not None and row["chat_id"]:
@@ -664,8 +712,7 @@ class SqliteChatRepository:
                     connection.execute(
                         """INSERT INTO chat_messages(id, chat_id, role, content, created_at)
                         VALUES (?, ?, 'assistant', ?, ?)""",
-                        (f"msg_{uuid.uuid4().hex}", row["chat_id"], notice,
-                         now.isoformat()),
+                        (f"msg_{uuid.uuid4().hex}", row["chat_id"], notice, now.isoformat()),
                     )
             self._insert_event(connection, event)
         return event
@@ -697,9 +744,7 @@ class SqliteChatRepository:
         """Atomically publish a suite and switch the Current Chat readiness."""
         with closing(self._connect()) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
-            chat = connection.execute(
-                "SELECT problem_version_id FROM chats WHERE id = ?", (chat_id,)
-            ).fetchone()
+            chat = connection.execute("SELECT problem_version_id FROM chats WHERE id = ?", (chat_id,)).fetchone()
             if chat is None:
                 raise KeyError(chat_id)
             if chat["problem_version_id"] != suite.problem_version_id:
@@ -710,9 +755,14 @@ class SqliteChatRepository:
                  quality_label, suite_sha256, artifact_path, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    suite.id, suite.problem_version_id, suite.generation_job_id,
-                    suite.status.value, suite.case_count, suite.quality_label,
-                    suite.suite_sha256, suite.artifact_path,
+                    suite.id,
+                    suite.problem_version_id,
+                    suite.generation_job_id,
+                    suite.status.value,
+                    suite.case_count,
+                    suite.quality_label,
+                    suite.suite_sha256,
+                    suite.artifact_path,
                     suite.created_at.isoformat(),
                 ),
             )
@@ -720,16 +770,16 @@ class SqliteChatRepository:
                 """UPDATE chats SET status = ?, active_suite_id = ?, updated_at = ?
                 WHERE id = ?""",
                 (
-                    suite.status.value, suite.id, suite.created_at.isoformat(),
+                    suite.status.value,
+                    suite.id,
+                    suite.created_at.isoformat(),
                     chat_id,
                 ),
             )
 
     def get_suite(self, suite_id: str) -> TestSuite | None:
         with closing(self._connect()) as connection:
-            row = connection.execute(
-                "SELECT * FROM test_suites WHERE id = ?", (suite_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM test_suites WHERE id = ?", (suite_id,)).fetchone()
         return self._suite_from_row(row) if row else None
 
     def get_chat_suite(self, chat_id: str) -> TestSuite | None:
@@ -744,7 +794,8 @@ class SqliteChatRepository:
 
     @staticmethod
     def _submission_from_row(
-        row: sqlite3.Row, results: list[sqlite3.Row],
+        row: sqlite3.Row,
+        results: list[sqlite3.Row],
     ) -> Submission:
         return Submission(
             id=row["id"],
@@ -779,12 +830,18 @@ class SqliteChatRepository:
                  started_at, finished_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    submission.id, submission.chat_id, submission.suite_id,
-                    submission.language, submission.source_path,
-                    submission.source_sha256, submission.status.value,
+                    submission.id,
+                    submission.chat_id,
+                    submission.suite_id,
+                    submission.language,
+                    submission.source_path,
+                    submission.source_sha256,
+                    submission.status.value,
                     submission.verdict.value if submission.verdict else None,
-                    submission.passed_cases, submission.total_cases,
-                    submission.error, submission.created_at.isoformat(),
+                    submission.passed_cases,
+                    submission.total_cases,
+                    submission.error,
+                    submission.created_at.isoformat(),
                     submission.started_at.isoformat() if submission.started_at else None,
                     submission.finished_at.isoformat() if submission.finished_at else None,
                 ),
@@ -800,7 +857,8 @@ class SqliteChatRepository:
                 (
                     submission.status.value,
                     submission.verdict.value if submission.verdict else None,
-                    submission.passed_cases, submission.total_cases,
+                    submission.passed_cases,
+                    submission.total_cases,
                     submission.error,
                     submission.started_at.isoformat() if submission.started_at else None,
                     submission.finished_at.isoformat() if submission.finished_at else None,
@@ -816,17 +874,12 @@ class SqliteChatRepository:
             connection.executemany(
                 """INSERT INTO submission_results(submission_id, ordinal, verdict)
                 VALUES (?, ?, ?)""",
-                [
-                    (submission.id, item.ordinal, item.verdict.value)
-                    for item in submission.results
-                ],
+                [(submission.id, item.ordinal, item.verdict.value) for item in submission.results],
             )
 
     def get_submission(self, submission_id: str) -> Submission | None:
         with closing(self._connect()) as connection:
-            row = connection.execute(
-                "SELECT * FROM submissions WHERE id = ?", (submission_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM submissions WHERE id = ?", (submission_id,)).fetchone()
             if row is None:
                 return None
             results = connection.execute(

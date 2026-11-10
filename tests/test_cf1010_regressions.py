@@ -31,13 +31,7 @@ class Cf1010RegressionTests(unittest.TestCase):
 
     def test_fly_validator_rejects_feasible_fuel_above_guaranteed_bound(self):
         validator = load_cf1010a_validator()
-        invalid = (
-            "1000\n1\n"
-            + " ".join(["10"] * 1000)
-            + "\n"
-            + " ".join(["10"] * 1000)
-            + "\n"
-        )
+        invalid = "1000\n1\n" + " ".join(["10"] * 1000) + "\n" + " ".join(["10"] * 1000) + "\n"
         self.assertFalse(validator.valid_input(invalid))
 
     def test_fly_validator_keeps_impossible_flights(self):

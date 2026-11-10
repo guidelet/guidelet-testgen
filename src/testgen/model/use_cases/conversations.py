@@ -38,13 +38,18 @@ class ConversationService:
         now = datetime.now(UTC)
         messages = [
             ChatMessage(
-                id=f"msg_{uuid.uuid4().hex}", chat_id=chat.id,
-                role=ChatRole.USER, content=message, created_at=now,
+                id=f"msg_{uuid.uuid4().hex}",
+                chat_id=chat.id,
+                role=ChatRole.USER,
+                content=message,
+                created_at=now,
             ),
             ChatMessage(
-                id=f"msg_{uuid.uuid4().hex}", chat_id=chat.id,
+                id=f"msg_{uuid.uuid4().hex}",
+                chat_id=chat.id,
                 role=ChatRole.ASSISTANT,
-                content=draft.assistant_message.strip(), created_at=now,
+                content=draft.assistant_message.strip(),
+                created_at=now,
             ),
         ]
         self.repository.add_messages(messages)
@@ -62,8 +67,10 @@ class ConversationService:
         if not 1 <= len(content) <= 100_000:
             raise ValueError("content must contain 1..100000 characters")
         message = ChatMessage(
-            id=f"msg_{uuid.uuid4().hex}", chat_id=chat_id,
-            role=ChatRole.USER, content=content,
+            id=f"msg_{uuid.uuid4().hex}",
+            chat_id=chat_id,
+            role=ChatRole.USER,
+            content=content,
             created_at=datetime.now(UTC),
         )
         self.repository.add_messages([message])
@@ -80,7 +87,10 @@ class ConversationService:
             messages = self.repository.list_messages(chat_id)[-20:]
             recent = self.repository.recent_owner_messages(owner_id, chat_id, 12)
             relevant = self.repository.relevant_owner_messages(
-                owner_id, chat_id, messages[-1].content, 8,
+                owner_id,
+                chat_id,
+                messages[-1].content,
+                8,
             )
             memory = list({item.id: item for item in [*relevant, *recent]}.values())
             prior_chats = self.chats.repository.list_recent(10, owner_id=owner_id)
@@ -104,11 +114,16 @@ class ConversationService:
             reply = "".join(parts).strip()
             if not reply:
                 raise ValueError("AI returned an empty reply")
-            self.repository.complete_run(run_id, ChatMessage(
-                    id=f"msg_{uuid.uuid4().hex}", chat_id=chat_id,
-                    role=ChatRole.ASSISTANT, content=reply,
+            self.repository.complete_run(
+                run_id,
+                ChatMessage(
+                    id=f"msg_{uuid.uuid4().hex}",
+                    chat_id=chat_id,
+                    role=ChatRole.ASSISTANT,
+                    content=reply,
                     created_at=datetime.now(UTC),
-                ))
+                ),
+            )
         except Exception as error:
             self.repository.transition_run(run_id, "running", "failed", str(error)[:500])
 

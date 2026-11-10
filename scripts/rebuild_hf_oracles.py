@@ -83,7 +83,9 @@ def diverse_order(candidates: list[Candidate]) -> list[Candidate]:
     return ordered
 
 
-def write_bundle(problem_id: str, accepted: list[Candidate], wrong: list[Candidate], output: Path, limit: int = 100) -> None:
+def write_bundle(
+    problem_id: str, accepted: list[Candidate], wrong: list[Candidate], output: Path, limit: int = 100
+) -> None:
     destination = output / problem_id / "oracle"
     destination.mkdir(parents=True, exist_ok=True)
     manifest = {"problem_id": problem_id, "source": "dataset-export", "solutions": []}
@@ -93,8 +95,12 @@ def write_bundle(problem_id: str, accepted: list[Candidate], wrong: list[Candida
         for index, candidate in enumerate(values[:limit], 1):
             filename = f"{index:02d}-{candidate.submission_id}{candidate.extension}"
             (directory / filename).write_text(candidate.source, encoding="utf-8")
-            manifest["solutions"].append({**asdict(candidate), "label": label, "path": f"sources/{label}/{filename}", "source": None})
-    (destination / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            manifest["solutions"].append(
+                {**asdict(candidate), "label": label, "path": f"sources/{label}/{filename}", "source": None}
+            )
+    (destination / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def main() -> int:
@@ -114,13 +120,28 @@ def main() -> int:
         if runtime is None:
             continue
         language, dialect, extension, standard = runtime
-        item = Candidate(str(row["submission_id"]), str(row["source"]), str(row["verdict"]),
-                         str(row["language"]), language, dialect, extension, standard,
-                         row.get("passed_test_count"))
+        item = Candidate(
+            str(row["submission_id"]),
+            str(row["source"]),
+            str(row["verdict"]),
+            str(row["language"]),
+            language,
+            dialect,
+            extension,
+            standard,
+            row.get("passed_test_count"),
+        )
         (accepted if item.verdict in {"OK", "Accepted"} else wrong).append(item)
     write_bundle(args.problem.lower(), accepted, wrong, args.output, args.limit)
-    print(json.dumps({"problem": args.problem.lower(), "accepted": min(len(accepted), args.limit),
-                      "wrong": min(len(wrong), args.limit)}))
+    print(
+        json.dumps(
+            {
+                "problem": args.problem.lower(),
+                "accepted": min(len(accepted), args.limit),
+                "wrong": min(len(wrong), args.limit),
+            }
+        )
+    )
     return 0
 
 

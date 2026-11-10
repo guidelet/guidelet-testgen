@@ -1,4 +1,5 @@
 """Statement sample parsing and checker requirements."""
+
 import re
 import textwrap
 import unicodedata
@@ -8,10 +9,7 @@ def _normalized_heading(value: str) -> str:
     # Unicode decomposition removes combining accents but Vietnamese đ is a
     # distinct letter, so normalize it explicitly for ASCII keyword matching.
     decomposed = unicodedata.normalize("NFKD", value.casefold().replace("đ", "d"))
-    without_accents = "".join(
-        character for character in decomposed
-        if not unicodedata.combining(character)
-    )
+    without_accents = "".join(character for character in decomposed if not unicodedata.combining(character))
     return " ".join(without_accents.split())
 
 
@@ -57,7 +55,7 @@ def samples(markdown: str) -> list[tuple[str, str]]:
         bold = re.fullmatch(r"\*\*([^*]+)\*\*", label_line)
         label = heading.group(1) if heading else bold.group(1) if bold else ""
         kind = _sample_block_kind(label)
-        body = textwrap.dedent("\n".join(lines[index + 1:closing])).rstrip() + "\n"
+        body = textwrap.dedent("\n".join(lines[index + 1 : closing])).rstrip() + "\n"
         if kind == "input":
             pending = body
         elif kind == "output" and pending is not None:
@@ -82,5 +80,3 @@ def requires_input_aware_checker(markdown: str) -> bool:
         r"\bif there are many possible answers?,? (?:you may )?print any\b",
     )
     return any(re.search(pattern, normalized) for pattern in indicators)
-
-

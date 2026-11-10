@@ -31,24 +31,31 @@ class TestModelSpecTests(unittest.TestCase):
 
     def test_explicit_statement_limits_are_parsed_without_llm_guessing(self):
         self.assertEqual(
-            _statement_sandbox_limits(
-                "- Time limit: `3000 ms`\n- Memory limit: `1048576 KB`"
-            ),
+            _statement_sandbox_limits("- Time limit: `3000 ms`\n- Memory limit: `1048576 KB`"),
             {"time_limit_seconds": 3.0, "memory_limit_mb": 1024},
         )
+
     def test_schema_accepts_checker_and_sandbox(self):
         payload = {
             "checker": {"kind": "FLOAT", "epsilon": 1e-6},
             "sandbox": {"time_limit_seconds": 3, "memory_limit_mb": 1024},
             "input_grammar": "n followed by n integers",
-            "constraints": [], "variables": [], "relations": [],
-            "output_partitions": [], "sequences": [], "fault_model": [],
+            "constraints": [],
+            "variables": [],
+            "relations": [],
+            "output_partitions": [],
+            "sequences": [],
+            "fault_model": [],
             "warnings": [],
-            "coverage_obligations": [{
-                "id": "minimum", "category": "boundary",
-                "description": "minimum valid input", "priority": "critical",
-                "required": True,
-            }],
+            "coverage_obligations": [
+                {
+                    "id": "minimum",
+                    "category": "boundary",
+                    "description": "minimum valid input",
+                    "priority": "critical",
+                    "required": True,
+                }
+            ],
         }
         model = TestModelResponse.model_validate(payload)
         self.assertEqual(model.checker.kind, "FLOAT")
@@ -58,13 +65,21 @@ class TestModelSpecTests(unittest.TestCase):
         base = {
             "checker": {"kind": "FLOAT", "epsilon": 1e-6},
             "input_grammar": "n followed by records",
-            "constraints": [], "relations": [], "output_partitions": [],
-            "sequences": [], "fault_model": [], "warnings": [],
-            "coverage_obligations": [{
-                "id": "minimum", "category": "boundary",
-                "description": "minimum valid input", "priority": "critical",
-                "required": True,
-            }],
+            "constraints": [],
+            "relations": [],
+            "output_partitions": [],
+            "sequences": [],
+            "fault_model": [],
+            "warnings": [],
+            "coverage_obligations": [
+                {
+                    "id": "minimum",
+                    "category": "boundary",
+                    "description": "minimum valid input",
+                    "priority": "critical",
+                    "required": True,
+                }
+            ],
         }
         for variables in (
             ["n", "x"],
@@ -75,10 +90,12 @@ class TestModelSpecTests(unittest.TestCase):
             self.assertEqual(model.variables[0].name, "n")
 
     def test_normalizer_bounds_untrusted_specs(self):
-        normalized = normalize_test_model({
-            "checker": {"kind": "FLOAT", "epsilon": "0.000001"},
-            "sandbox": {"time_limit_seconds": 1000, "memory_limit_mb": 99999},
-        })
+        normalized = normalize_test_model(
+            {
+                "checker": {"kind": "FLOAT", "epsilon": "0.000001"},
+                "sandbox": {"time_limit_seconds": 1000, "memory_limit_mb": 99999},
+            }
+        )
         self.assertEqual(normalized["checker"]["epsilon"], 1e-6)
         self.assertEqual(normalized["sandbox"]["time_limit_seconds"], 60.0)
         self.assertEqual(normalized["sandbox"]["memory_limit_mb"], 4096)
@@ -97,14 +114,19 @@ class TestModelSpecTests(unittest.TestCase):
             backend = DockerJudge(Path(directory))
             judge = RetryingJudge(backend)
             pipeline = RunPipeline(
-                Generator(), Generator(), judge,
+                Generator(),
+                Generator(),
+                judge,
                 checker_from_profile({"kind": "TOKEN"}),
-                auto_checker=True, auto_sandbox=True,
+                auto_checker=True,
+                auto_sandbox=True,
             )
-            model = normalize_test_model({
-                "checker": {"kind": "FLOAT", "epsilon": 1e-5},
-                "sandbox": {"time_limit_seconds": 3, "memory_limit_mb": 1024},
-            })
+            model = normalize_test_model(
+                {
+                    "checker": {"kind": "FLOAT", "epsilon": 1e-5},
+                    "sandbox": {"time_limit_seconds": 3, "memory_limit_mb": 1024},
+                }
+            )
             pipeline._apply_test_model_specs(model)
             self.assertEqual(pipeline.checker.kind, "FLOAT")
             self.assertEqual(pipeline.execution.checker.kind, "FLOAT")
@@ -112,24 +134,27 @@ class TestModelSpecTests(unittest.TestCase):
             self.assertEqual(backend.limits["memory"], "1024m")
 
     def test_pipeline_test_model_is_preserved_for_solution_generation(self):
-        model = normalize_test_model({
-            "checker": {"kind": "FLOAT", "epsilon": 1e-6},
-            "input_grammar": "n followed by n values",
-            "variables": [{
-                "name": "n", "description": "size", "domain": "1..100"
-            }],
-            "fault_model": ["off-by-one"],
-            "coverage_obligations": [{
-                "id": "minimum", "category": "boundary",
-                "description": "n = 1", "priority": "critical",
-                "required": True,
-            }],
-        })
+        model = normalize_test_model(
+            {
+                "checker": {"kind": "FLOAT", "epsilon": 1e-6},
+                "input_grammar": "n followed by n values",
+                "variables": [{"name": "n", "description": "size", "domain": "1..100"}],
+                "fault_model": ["off-by-one"],
+                "coverage_obligations": [
+                    {
+                        "id": "minimum",
+                        "category": "boundary",
+                        "description": "n = 1",
+                        "priority": "critical",
+                        "required": True,
+                    }
+                ],
+            }
+        )
         from testgen.generation.cases import CaseGenerationService
         from testgen.generation.solutions import SolutionGenerationService
-        forwarded = SolutionGenerationService._compact_analysis({
-            "analysis_source": "pipeline_test_model", **model
-        })
+
+        forwarded = SolutionGenerationService._compact_analysis({"analysis_source": "pipeline_test_model", **model})
         self.assertEqual(forwarded["checker"]["kind"], "FLOAT")
         self.assertEqual(forwarded["input_grammar"], "n followed by n values")
         self.assertEqual(forwarded["fault_model"], ["off-by-one"])
@@ -145,12 +170,13 @@ class TestModelSpecTests(unittest.TestCase):
 
         with TemporaryDirectory(dir=TEST_TMP, ignore_cleanup_errors=True) as directory:
             pipeline = RunPipeline(
-                Generator(), Generator(), DockerJudge(Path(directory)),
-                checker_from_profile({"kind": "TOKEN"}), auto_checker=True,
+                Generator(),
+                Generator(),
+                DockerJudge(Path(directory)),
+                checker_from_profile({"kind": "TOKEN"}),
+                auto_checker=True,
             )
-            model = normalize_test_model({
-                "checker": {"kind": "PYTHON_SCRIPT", "multiple_valid_answers": True}
-            })
+            model = normalize_test_model({"checker": {"kind": "PYTHON_SCRIPT", "multiple_valid_answers": True}})
             with self.assertRaisesRegex(RuntimeError, "audited problem-local checker"):
                 pipeline._apply_test_model_specs(model)
 

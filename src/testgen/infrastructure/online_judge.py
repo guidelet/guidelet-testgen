@@ -21,14 +21,20 @@ class DockerOnlineJudge(OnlineJudgePort):
 
     def languages(self) -> list[dict]:
         return [
-            {"id": runtime.id, "name": next((d for d in runtime.dialects if d), runtime.language),
-             "extension": runtime.extension, "mode": "ONLINE_JUDGE"}
+            {
+                "id": runtime.id,
+                "name": next((d for d in runtime.dialects if d), runtime.language),
+                "extension": runtime.extension,
+                "mode": "ONLINE_JUDGE",
+            }
             for runtime in self.catalog.runtimes
             if not self.catalog.images[runtime.image].get("oracle_only", False)
         ]
 
     def judge(
-        self, request: dict, should_cancel: Callable[[], bool] | None = None,
+        self,
+        request: dict,
+        should_cancel: Callable[[], bool] | None = None,
         progress: Callable[[dict], None] | None = None,
     ) -> dict:
         def check_cancel() -> None:
@@ -45,8 +51,7 @@ class DockerOnlineJudge(OnlineJudgePort):
             work = Path(temporary)
             source = work / runtime.source_file
             source.write_text(request["source"], encoding="utf-8")
-            solution = Solution("submission", "user_submission", runtime.language, source,
-                                dialect=runtime.dialects[0])
+            solution = Solution("submission", "user_submission", runtime.language, source, dialect=runtime.dialects[0])
             judge = DockerJudge(work / "build", self.catalog)
             judge.limits["run_timeout_seconds"] = request["timeLimitMs"] / 1000
             judge.limits["memory"] = f"{request['memoryLimitMb']}m"
@@ -54,8 +59,14 @@ class DockerOnlineJudge(OnlineJudgePort):
             compile_started = time.monotonic()
             compiled = judge.compile(solution)
             if progress is not None:
-                progress({"phase": "compile", "elapsed_ms": round((time.monotonic() - compile_started) * 1000),
-                          "verdict": compiled.verdict, "memory_kb": compiled.memory_kb})
+                progress(
+                    {
+                        "phase": "compile",
+                        "elapsed_ms": round((time.monotonic() - compile_started) * 1000),
+                        "verdict": compiled.verdict,
+                        "memory_kb": compiled.memory_kb,
+                    }
+                )
             check_cancel()
             if compiled.verdict == "CE":
                 return {"mode": "ONLINE_JUDGE", "compileError": compiled.stderr, "results": []}
@@ -69,17 +80,32 @@ class DockerOnlineJudge(OnlineJudgePort):
                 check_cancel()
                 verdict = result.verdict
                 if verdict == "PASS":
-                    verdict = "AC" if checker.accepts_case(
-                        result.actual, case["expected_output"], case["input_text"]
-                    ) else "WA"
+                    verdict = (
+                        "AC"
+                        if checker.accepts_case(result.actual, case["expected_output"], case["input_text"])
+                        else "WA"
+                    )
                 if verdict not in {"AC", "WA", "RE", "TLE", "MLE"}:
                     raise RuntimeError(result.stderr or verdict)
                 elapsed_ms = round((time.monotonic() - started) * 1000)
                 if progress is not None:
-                    progress({"phase": "case", "case_id": case["id"], "elapsed_ms": elapsed_ms,
-                              "verdict": verdict, "memory_kb": result.memory_kb})
-                results.append({"id": case["id"], "verdict": verdict,
-                                "stdout": result.actual, "stderr": result.stderr,
-                                "elapsedMs": elapsed_ms,
-                                "memoryKb": result.memory_kb})
+                    progress(
+                        {
+                            "phase": "case",
+                            "case_id": case["id"],
+                            "elapsed_ms": elapsed_ms,
+                            "verdict": verdict,
+                            "memory_kb": result.memory_kb,
+                        }
+                    )
+                results.append(
+                    {
+                        "id": case["id"],
+                        "verdict": verdict,
+                        "stdout": result.actual,
+                        "stderr": result.stderr,
+                        "elapsedMs": elapsed_ms,
+                        "memoryKb": result.memory_kb,
+                    }
+                )
             return {"mode": "ONLINE_JUDGE", "results": results}

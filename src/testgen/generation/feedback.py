@@ -1,4 +1,5 @@
 """Build adaptive feedback exclusively from development executions."""
+
 from ..domain import Case, Result, Solution
 from ..suite import case_record
 
@@ -78,14 +79,13 @@ def source_feedback(solution: Solution, result: Result, source_code: str) -> dic
     }
 
 
-def record_round_feedback(development_wrong, candidate_contexts, round_certified,
-                          case_intents, latest, iteration, checked_result):
+def record_round_feedback(
+    development_wrong, candidate_contexts, round_certified, case_intents, latest, iteration, checked_result
+):
     """Update only development candidate history from already cached results."""
     for solution in development_wrong:
         candidate_context = candidate_contexts[solution.id]
-        known_case_ids = {
-            attempt["case_id"] for attempt in candidate_context["attempts"]
-        }
+        known_case_ids = {attempt["case_id"] for attempt in candidate_context["attempts"]}
         for case in round_certified:
             checked = checked_result(solution, case)
             if checked is None or case.id in known_case_ids:
@@ -97,38 +97,32 @@ def record_round_feedback(development_wrong, candidate_contexts, round_certified
             lesson = (
                 f"Candidate was distinguished: expected {case.expected!r}, "
                 f"observed verdict={checked.verdict}, output={checked.actual!r}."
-                if killed else
-                f"Targeted prediction failed: candidate output "
+                if killed
+                else f"Targeted prediction failed: candidate output "
                 f"{checked.actual!r} matched expected {case.expected!r}."
-                if targeted else
-                f"Candidate matched expected output {case.expected!r} on "
-                "this general coverage test."
+                if targeted
+                else f"Candidate matched expected output {case.expected!r} on this general coverage test."
             )
-            candidate_context["attempts"].append({
-                "round": iteration,
-                "case_id": case.id,
-                "family": case.family,
-                "coverage_tags": list(case.coverage_tags),
-                "targeted": targeted,
-                "target_solution_ids": targets,
-                "hypothesis_id": intent.get("hypothesis_id", ""),
-                "input": case.input,
-                "predicted_expected": intent.get("predicted_expected", ""),
-                "predicted_candidate_output": intent.get(
-                    "predicted_candidate_output", ""
-                ),
-                "reason_for_difference": intent.get(
-                    "reason_for_difference", ""
-                ),
-                "observed_expected": case.expected,
-                "observed_candidate_output": checked.actual,
-                "observed_verdict": checked.verdict,
-                "killed": killed,
-                "lesson": lesson,
-            })
+            candidate_context["attempts"].append(
+                {
+                    "round": iteration,
+                    "case_id": case.id,
+                    "family": case.family,
+                    "coverage_tags": list(case.coverage_tags),
+                    "targeted": targeted,
+                    "target_solution_ids": targets,
+                    "hypothesis_id": intent.get("hypothesis_id", ""),
+                    "input": case.input,
+                    "predicted_expected": intent.get("predicted_expected", ""),
+                    "predicted_candidate_output": intent.get("predicted_candidate_output", ""),
+                    "reason_for_difference": intent.get("reason_for_difference", ""),
+                    "observed_expected": case.expected,
+                    "observed_candidate_output": checked.actual,
+                    "observed_verdict": checked.verdict,
+                    "killed": killed,
+                    "lesson": lesson,
+                }
+            )
         result_for_candidate = latest[solution.id]
-        candidate_context["status"] = (
-            "survived" if result_for_candidate.verdict == "PASS" else "killed"
-        )
+        candidate_context["status"] = "survived" if result_for_candidate.verdict == "PASS" else "killed"
         candidate_context["first_failing_case"] = result_for_candidate.case_id
-

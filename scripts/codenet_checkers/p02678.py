@@ -9,7 +9,7 @@ def accepts(input_text: str, actual: str, expected: str) -> bool:
             return False
         graph = [set() for _ in range(n)]
         for i in range(2, len(data), 2):
-            u, v = data[i:i + 2]
+            u, v = data[i : i + 2]
             if not (1 <= u <= n and 1 <= v <= n and u != v):
                 return False
             graph[u - 1].add(v - 1)

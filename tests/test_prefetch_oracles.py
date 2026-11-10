@@ -10,9 +10,7 @@ from scripts.prefetch_oracles import cached_count, safe_extract
 def test_cached_count_handles_invalid_manifest_roots(tmp_path: Path):
     bundle = tmp_path / "oracle"
     bundle.mkdir()
-    (bundle / "manifest.json").write_text(
-        json.dumps({"label": "Accepted"}), encoding="utf-8"
-    )
+    (bundle / "manifest.json").write_text(json.dumps({"label": "Accepted"}), encoding="utf-8")
     assert cached_count(bundle, "Accepted") == 0
 
 
@@ -20,12 +18,14 @@ def test_cached_count_counts_only_matching_rows(tmp_path: Path):
     bundle = tmp_path / "oracle"
     bundle.mkdir()
     (bundle / "manifest.json").write_text(
-        json.dumps([
-            {"label": "Accepted"},
-            {"label": "Accepted"},
-            {"label": "Wrong Answer"},
-            "invalid",
-        ]),
+        json.dumps(
+            [
+                {"label": "Accepted"},
+                {"label": "Accepted"},
+                {"label": "Wrong Answer"},
+                "invalid",
+            ]
+        ),
         encoding="utf-8",
     )
     assert cached_count(bundle, "Accepted") == 2

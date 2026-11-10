@@ -21,15 +21,25 @@ class RemoteJudgeTests(TestCase):
                 return {"code": 0, "out": "answer\n", "err": "", "timed_out": False}
 
             request = {
-                "action": "run", "run_id": "a" * 20, "work_key": "b" * 20,
-                "source_name": "main.py", "source_b64": base64.b64encode(b"print(1)\n").decode(),
-                "image": "test:local", "command": "python3 /src/main.py", "input": "1\n",
+                "action": "run",
+                "run_id": "a" * 20,
+                "work_key": "b" * 20,
+                "source_name": "main.py",
+                "source_b64": base64.b64encode(b"print(1)\n").decode(),
+                "image": "test:local",
+                "command": "python3 /src/main.py",
+                "input": "1\n",
                 "timeout": 5,
-                "limits": {"pids_limit": 64, "memory": "512m", "cpus": "1",
-                           "tmpfs_size": "32m", "stdout_limit_bytes": 65536,
-                           "stderr_limit_bytes": 8192,
-                           "docker_startup_grace_seconds": 30,
-                           "container_cleanup_timeout_seconds": 15},
+                "limits": {
+                    "pids_limit": 64,
+                    "memory": "512m",
+                    "cpus": "1",
+                    "tmpfs_size": "32m",
+                    "stdout_limit_bytes": 65536,
+                    "stderr_limit_bytes": 8192,
+                    "docker_startup_grace_seconds": 30,
+                    "container_cleanup_timeout_seconds": 15,
+                },
             }
             with patch.object(worker, "run_command", side_effect=fake_run):
                 result = worker.handle(request)
@@ -39,8 +49,11 @@ class RemoteJudgeTests(TestCase):
             self.assertIn("none", calls[0][0])
             self.assertIn("--label", calls[0][0])
             self.assertIn("timeout", calls[0][0][-1])
-            self.assertTrue((Path(directory) / "testgen-remote-judge" / ("a" * 20) /
-                             "build" / ("b" * 20) / "source" / "main.py").exists())
+            self.assertTrue(
+                (
+                    Path(directory) / "testgen-remote-judge" / ("a" * 20) / "build" / ("b" * 20) / "source" / "main.py"
+                ).exists()
+            )
 
     def test_client_sends_source_once(self):
         with TemporaryDirectory() as directory:
@@ -49,9 +62,12 @@ class RemoteJudgeTests(TestCase):
             source.mkdir(parents=True)
             (source / "main.py").write_text("print(1)\n")
             judge = RemoteDockerJudge.__new__(RemoteDockerJudge)
-            judge.limits = {"stdout_limit_bytes": 65536, "stderr_limit_bytes": 8192,
-                            "docker_startup_grace_seconds": 30,
-                            "container_cleanup_timeout_seconds": 15}
+            judge.limits = {
+                "stdout_limit_bytes": 65536,
+                "stderr_limit_bytes": 8192,
+                "docker_startup_grace_seconds": 30,
+                "container_cleanup_timeout_seconds": 15,
+            }
             judge._synced = set()
             sent = []
 
@@ -76,15 +92,25 @@ class RemoteJudgeTests(TestCase):
                 return {"code": -1, "out": "", "err": "wall timeout", "timed_out": True}
 
             request = {
-                "action": "run", "run_id": "a" * 20, "work_key": "b" * 20,
-                "source_name": "main.py", "source_b64": base64.b64encode(b"print(1)\n").decode(),
-                "image": "test:local", "command": "python3 /src/main.py", "input": "1\n",
+                "action": "run",
+                "run_id": "a" * 20,
+                "work_key": "b" * 20,
+                "source_name": "main.py",
+                "source_b64": base64.b64encode(b"print(1)\n").decode(),
+                "image": "test:local",
+                "command": "python3 /src/main.py",
+                "input": "1\n",
                 "timeout": 5,
-                "limits": {"pids_limit": 64, "memory": "512m", "cpus": "1",
-                           "tmpfs_size": "32m", "stdout_limit_bytes": 65536,
-                           "stderr_limit_bytes": 8192,
-                           "docker_startup_grace_seconds": 30,
-                           "container_cleanup_timeout_seconds": 15},
+                "limits": {
+                    "pids_limit": 64,
+                    "memory": "512m",
+                    "cpus": "1",
+                    "tmpfs_size": "32m",
+                    "stdout_limit_bytes": 65536,
+                    "stderr_limit_bytes": 8192,
+                    "docker_startup_grace_seconds": 30,
+                    "container_cleanup_timeout_seconds": 15,
+                },
             }
             with patch.object(worker, "run_command", side_effect=fake_run):
                 result = worker.handle(request)
@@ -101,19 +127,28 @@ class RemoteJudgeTests(TestCase):
                 if args[:2] != ["docker", "run"]:
                     return {"code": 0, "out": "false", "err": "", "timed_out": False}
                 inputs.append(kwargs["input_text"])
-                return {"code": 0, "out": kwargs["input_text"],
-                        "err": "", "timed_out": False}
+                return {"code": 0, "out": kwargs["input_text"], "err": "", "timed_out": False}
 
             request = {
-                "action": "run_many", "run_id": "a" * 20, "work_key": "b" * 20,
-                "source_name": "main.py", "source_b64": base64.b64encode(b"print(1)\n").decode(),
-                "image": "test:local", "command": "python3 /src/main.py",
-                "inputs": ["1\n", "2\n"], "timeout": 5,
-                "limits": {"pids_limit": 64, "memory": "512m", "cpus": "1",
-                           "tmpfs_size": "32m", "stdout_limit_bytes": 65536,
-                           "stderr_limit_bytes": 8192,
-                           "docker_startup_grace_seconds": 30,
-                           "container_cleanup_timeout_seconds": 15},
+                "action": "run_many",
+                "run_id": "a" * 20,
+                "work_key": "b" * 20,
+                "source_name": "main.py",
+                "source_b64": base64.b64encode(b"print(1)\n").decode(),
+                "image": "test:local",
+                "command": "python3 /src/main.py",
+                "inputs": ["1\n", "2\n"],
+                "timeout": 5,
+                "limits": {
+                    "pids_limit": 64,
+                    "memory": "512m",
+                    "cpus": "1",
+                    "tmpfs_size": "32m",
+                    "stdout_limit_bytes": 65536,
+                    "stderr_limit_bytes": 8192,
+                    "docker_startup_grace_seconds": 30,
+                    "container_cleanup_timeout_seconds": 15,
+                },
             }
             with patch.object(worker, "run_command", side_effect=fake_run):
                 result = worker.handle(request)
@@ -123,17 +158,25 @@ class RemoteJudgeTests(TestCase):
     def test_worker_reports_container_oom_as_mle_evidence(self):
         with TemporaryDirectory() as directory, patch.object(worker.tempfile, "gettempdir", return_value=directory):
             request = {
-                "action": "run", "run_id": "a" * 20, "work_key": "b" * 20,
-                "source_name": "main.py", "source_b64": base64.b64encode(b"print(1)\n").decode(),
-                "image": "test:local", "command": "python3 /src/main.py", "input": "",
-                "timeout": 2, "limits": {"memory": "64m"},
+                "action": "run",
+                "run_id": "a" * 20,
+                "work_key": "b" * 20,
+                "source_name": "main.py",
+                "source_b64": base64.b64encode(b"print(1)\n").decode(),
+                "image": "test:local",
+                "command": "python3 /src/main.py",
+                "input": "",
+                "timeout": 2,
+                "limits": {"memory": "64m"},
             }
+
             def fake_run(args, **kwargs):
                 if args[:2] == ["docker", "inspect"]:
                     return {"code": 0, "out": "true\n", "err": "", "timed_out": False}
                 if args[:2] == ["docker", "rm"]:
                     return {"code": 0, "out": "", "err": "", "timed_out": False}
                 return {"code": 137, "out": "", "err": "", "timed_out": False}
+
             with patch.object(worker, "run_command", side_effect=fake_run):
                 result = worker.handle(request)
             self.assertTrue(result["oom_killed"])

@@ -72,8 +72,7 @@ text before or after the answer.
 
 class PrepareStatementTests(unittest.TestCase):
     def test_strip_json_fence_from_ollama(self) -> None:
-        self.assertEqual(strip_outer_fence('```json\n{"title":"Sum"}\n```'),
-                         '{"title":"Sum"}')
+        self.assertEqual(strip_outer_fence('```json\n{"title":"Sum"}\n```'), '{"title":"Sum"}')
 
     def test_split_statement_metadata(self) -> None:
         title, body, metadata = split_statement(ENGLISH)
@@ -105,18 +104,27 @@ class PrepareStatementTests(unittest.TestCase):
             source.write_text(JAPANESE + "\n![diagram](diagram.png)\n", encoding="utf-8")
             (source.parent / "diagram.png").write_bytes(b"png")
             metadata = source.parent / "metadata.json"
-            metadata.write_text(json.dumps({
-                "problem_id": "p00002", "name": "Wa", "dataset": "AIZU",
-                "time_limit_ms": 1000, "memory_limit_kb": 131072,
-            }), encoding="utf-8")
+            metadata.write_text(
+                json.dumps(
+                    {
+                        "problem_id": "p00002",
+                        "name": "Wa",
+                        "dataset": "AIZU",
+                        "time_limit_ms": 1000,
+                        "memory_limit_kb": 131072,
+                    }
+                ),
+                encoding="utf-8",
+            )
 
             def fake_translator(title, body, source_language, target_language):
                 self.assertEqual(source_language, "Japanese")
                 return "Sum", TRANSLATED + "\n![diagram](diagram.png)\n"
 
             output = root / "output" / "p00002"
-            result = prepare_problem(source, output, metadata_path=metadata,
-                                     translator=fake_translator, translate_mode="auto")
+            result = prepare_problem(
+                source, output, metadata_path=metadata, translator=fake_translator, translate_mode="auto"
+            )
             self.assertTrue(result["translated"])
             self.assertTrue((output / "statement.original.md").is_file())
             self.assertEqual((output / "diagram.png").read_bytes(), b"png")

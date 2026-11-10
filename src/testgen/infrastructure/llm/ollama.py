@@ -49,9 +49,7 @@ def _response_error_details(error: Exception, limit: int = 8) -> tuple[str, str]
     if isinstance(error, _RunawayResponseError):
         return "runaway_repetition", str(error)[:1_000]
     if isinstance(error, json.JSONDecodeError):
-        return "syntax_error", (
-            f"line {error.lineno}, column {error.colno}: {error.msg}"
-        )
+        return "syntax_error", (f"line {error.lineno}, column {error.colno}: {error.msg}")
     if isinstance(error, ValidationError):
         details = []
         for item in error.errors()[:limit]:
@@ -89,9 +87,7 @@ def _escape_json_string_controls(value: str) -> str:
             escaped.append(character)
             in_string = False
         elif ord(character) < 0x20:
-            escaped.append(replacements.get(
-                character, f"\\u{ord(character):04x}"
-            ))
+            escaped.append(replacements.get(character, f"\\u{ord(character):04x}"))
         else:
             escaped.append(character)
     return "".join(escaped)
@@ -139,10 +135,9 @@ def _json_candidates(raw: str) -> list[tuple[str, str]]:
     fence = re.search(r"```(?:json)?\s*(.*?)\s*```", stripped, re.DOTALL | re.I)
     if fence:
         candidates.append((fence.group(1).strip(), "markdown_fence"))
-    starts = [position for position in (stripped.find("{"), stripped.find("["))
-              if position >= 0]
+    starts = [position for position in (stripped.find("{"), stripped.find("[")) if position >= 0]
     if starts:
-        candidates.append((stripped[min(starts):], "prefix_suffix"))
+        candidates.append((stripped[min(starts) :], "prefix_suffix"))
     # Preserve order while avoiding repeated parsing of identical candidates.
     unique = []
     seen = set()
@@ -160,13 +155,11 @@ def _parse_json_locally(raw: str) -> tuple[object, str]:
     for candidate, extraction_mode in _json_candidates(raw):
         variants = [
             (candidate, extraction_mode),
-            (_escape_json_string_controls(candidate),
-             extraction_mode + "+control_chars"),
+            (_escape_json_string_controls(candidate), extraction_mode + "+control_chars"),
         ]
-        variants.extend([
-            (_remove_json_trailing_commas(value), mode + "+trailing_commas")
-            for value, mode in list(variants)
-        ])
+        variants.extend(
+            [(_remove_json_trailing_commas(value), mode + "+trailing_commas") for value, mode in list(variants)]
+        )
         variant_seen = set()
         for value, mode in variants:
             if value in variant_seen:
@@ -200,7 +193,9 @@ _SOURCE_FENCE_LANGUAGES = {
 
 
 def _attach_unambiguous_trailing_source_fences(
-    raw: str, result: object, task_type: TaskType,
+    raw: str,
+    result: object,
+    task_type: TaskType,
 ) -> tuple[object, bool]:
     """Recover source emitted in typed Markdown fences outside reference JSON.
 
@@ -209,23 +204,26 @@ def _attach_unambiguous_trailing_source_fences(
     ambiguity is left for the normal schema retry instead of guessing.
     """
     if task_type not in {
-        TaskType.GENERATE_SOLUTIONS, TaskType.REPLACE_REFERENCE,
+        TaskType.GENERATE_SOLUTIONS,
+        TaskType.REPLACE_REFERENCE,
     } or not isinstance(result, dict):
         return result, False
     rows = result.get("correct")
     if not isinstance(rows, list):
         return result, False
     missing = [
-        row for row in rows
-        if isinstance(row, dict)
-        and (not isinstance(row.get("code"), str) or not row["code"].strip())
+        row
+        for row in rows
+        if isinstance(row, dict) and (not isinstance(row.get("code"), str) or not row["code"].strip())
     ]
     if not missing:
         return result, False
 
     source_fences = []
     for match in re.finditer(
-        r"```\s*([A-Za-z0-9_+#.-]+)\s*\r?\n(.*?)```", raw, re.DOTALL,
+        r"```\s*([A-Za-z0-9_+#.-]+)\s*\r?\n(.*?)```",
+        raw,
+        re.DOTALL,
     ):
         language = _SOURCE_FENCE_LANGUAGES.get(match.group(1).casefold())
         source = match.group(2).strip()
@@ -242,9 +240,9 @@ def _attach_unambiguous_trailing_source_fences(
     repaired = dict(result)
     repaired_rows = [dict(row) if isinstance(row, dict) else row for row in rows]
     missing_indexes = [
-        index for index, row in enumerate(repaired_rows)
-        if isinstance(row, dict)
-        and (not isinstance(row.get("code"), str) or not row["code"].strip())
+        index
+        for index, row in enumerate(repaired_rows)
+        if isinstance(row, dict) and (not isinstance(row.get("code"), str) or not row["code"].strip())
     ]
     for index, (_, source) in zip(missing_indexes, source_fences, strict=False):
         repaired_rows[index]["code"] = source + "\n"
@@ -253,12 +251,19 @@ def _attach_unambiguous_trailing_source_fences(
 
 
 def _truncate_reference_metadata(
-    result: object, task_type: TaskType,
+    result: object,
+    task_type: TaskType,
 ) -> tuple[object, bool]:
     """Keep valid source when only optional descriptive metadata is overlong."""
-    if task_type not in {
-        TaskType.GENERATE_SOLUTIONS, TaskType.REPLACE_REFERENCE,
-    } or not isinstance(result, dict) or not isinstance(result.get("correct"), list):
+    if (
+        task_type
+        not in {
+            TaskType.GENERATE_SOLUTIONS,
+            TaskType.REPLACE_REFERENCE,
+        }
+        or not isinstance(result, dict)
+        or not isinstance(result.get("correct"), list)
+    ):
         return result, False
     limits = {
         "strategy_id": 500,
@@ -306,7 +311,7 @@ def _runaway_response_reason(raw: str) -> str | None:
         run_count = 0
         index = 0
         while index + width <= len(tokens):
-            chunk = tuple(tokens[index:index + width])
+            chunk = tuple(tokens[index : index + width])
             if chunk == previous:
                 run_count += 1
             else:
@@ -314,24 +319,17 @@ def _runaway_response_reason(raw: str) -> str | None:
                 run_count = 1
             if run_count >= minimum_runs:
                 return (
-                    f"detected {run_count} consecutive repetitions of a "
-                    f"{width}-token chunk; use one input_parts recipe"
+                    f"detected {run_count} consecutive repetitions of a {width}-token chunk; use one input_parts recipe"
                 )
             index += width
 
     # Source-code loops often repeat a multi-line reasoning block, so no short
     # token n-gram is consecutive. JSON strings encode line breaks as ``\n``;
     # count substantial identical logical lines across the whole response.
-    logical_lines = [
-        line.strip() for line in re.split(r"\\n|\r?\n", raw)
-        if len(line.strip()) >= 24
-    ]
+    logical_lines = [line.strip() for line in re.split(r"\\n|\r?\n", raw) if len(line.strip()) >= 24]
     for line, count in Counter(logical_lines).most_common(8):
         if count >= 16 and len(line) * count >= 1_500:
-            return (
-                f"detected one {len(line)}-character logical line repeated "
-                f"{count} times"
-            )
+            return f"detected one {len(line)}-character logical line repeated {count} times"
     return None
 
 
@@ -342,17 +340,13 @@ def _bounded_console_response(raw: str) -> tuple[str, bool]:
     half = MAX_CONSOLE_RESPONSE_CHARS // 2
     omitted = len(raw) - (2 * half)
     return (
-        raw[:half]
-        + f"\n... <{omitted} response characters omitted from console; "
-          "complete payload is in llm-raw> ...\n"
-        + raw[-half:],
+        raw[:half] + f"\n... <{omitted} response characters omitted from console; "
+        "complete payload is in llm-raw> ...\n" + raw[-half:],
         True,
     )
 
 
-def _empty_salvageable_response(
-    response_model: type[BaseModel] | None, task_type: TaskType
-) -> dict | None:
+def _empty_salvageable_response(response_model: type[BaseModel] | None, task_type: TaskType) -> dict | None:
     field_name = _SALVAGEABLE_ARRAY_FIELDS.get(task_type)
     if response_model is None or field_name is None:
         return None
@@ -418,9 +412,7 @@ def _find_root_array_start(raw: str, field_name: str) -> int | None:
     return None
 
 
-def _extract_complete_array_items(
-    raw: str, field_name: str
-) -> tuple[list[object], bool]:
+def _extract_complete_array_items(raw: str, field_name: str) -> tuple[list[object], bool]:
     """Return complete leading items and whether the array was closed."""
     cursor = _find_root_array_start(raw, field_name)
     if cursor is None:
@@ -446,9 +438,7 @@ def _extract_complete_array_items(
     return items, False
 
 
-def _array_item_model(
-    response_model: type[BaseModel], field_name: str
-) -> type[BaseModel] | None:
+def _array_item_model(response_model: type[BaseModel], field_name: str) -> type[BaseModel] | None:
     field = response_model.model_fields.get(field_name)
     if field is None or get_origin(field.annotation) is not list:
         return None
@@ -524,10 +514,7 @@ def pipeline_messages(prompt: str, task_type: TaskType) -> list[dict]:
         system += (
             " The root must be one JSON object containing these required "
             "keys with the stated types: "
-            + ", ".join(
-                f"{key} ({kind.__name__})"
-                for key, kind in expected_shape.items()
-            )
+            + ", ".join(f"{key} ({kind.__name__})" for key, kind in expected_shape.items())
             + "."
         )
     return [
@@ -537,22 +524,27 @@ def pipeline_messages(prompt: str, task_type: TaskType) -> list[dict]:
 
 
 class OllamaClient:
-    def __init__(self, url: str, model: str, json_attempts: int = 2,
-                 progress: ConsoleProgress | None = None,
-                 raw_output_dir: Path | None = None,
-                 timeout_seconds: int = 50,
-                 api_style: str = "ollama",
-                 api_key: str | None = None,
-                 max_output_tokens: int = 32768,
-                 soft_timeout_seconds: float = 50,
-                 soft_timeout_retry_delay_seconds: float = 2,
-                 soft_timeout_budget_seconds: float = 200,
-                 post_request_cooldown_seconds: float = 0,
-                 timeout_cooldown_seconds: float = 0,
-                 transport_attempts: int = 3,
-                 transport_retry_delay_seconds: float = 2,
-                 seed: int = 42,
-                 decoding=None):
+    def __init__(
+        self,
+        url: str,
+        model: str,
+        json_attempts: int = 2,
+        progress: ConsoleProgress | None = None,
+        raw_output_dir: Path | None = None,
+        timeout_seconds: int = 50,
+        api_style: str = "ollama",
+        api_key: str | None = None,
+        max_output_tokens: int = 32768,
+        soft_timeout_seconds: float = 50,
+        soft_timeout_retry_delay_seconds: float = 2,
+        soft_timeout_budget_seconds: float = 200,
+        post_request_cooldown_seconds: float = 0,
+        timeout_cooldown_seconds: float = 0,
+        transport_attempts: int = 3,
+        transport_retry_delay_seconds: float = 2,
+        seed: int = 42,
+        decoding=None,
+    ):
         if json_attempts < 1:
             raise ValueError("json_attempts must be >= 1")
         if timeout_seconds <= 0:
@@ -566,9 +558,7 @@ class OllamaClient:
         if soft_timeout_retry_delay_seconds < 0:
             raise ValueError("soft_timeout_retry_delay_seconds must be >= 0")
         if soft_timeout_budget_seconds < soft_timeout_seconds:
-            raise ValueError(
-                "soft_timeout_budget_seconds must be >= soft_timeout_seconds"
-            )
+            raise ValueError("soft_timeout_budget_seconds must be >= soft_timeout_seconds")
         if post_request_cooldown_seconds < 0:
             raise ValueError("post_request_cooldown_seconds must be >= 0")
         if timeout_cooldown_seconds < 0:
@@ -632,9 +622,7 @@ class OllamaClient:
             self._raw_output_counter += 1
             counter = self._raw_output_counter
             self.raw_output_dir.mkdir(parents=True, exist_ok=True)
-            path = self.raw_output_dir / (
-                f"{counter:04d}-{safe_label or 'ollama'}-attempt-{attempt}.txt"
-            )
+            path = self.raw_output_dir / (f"{counter:04d}-{safe_label or 'ollama'}-attempt-{attempt}.txt")
             path.write_text(raw, encoding="utf-8")
             sidecar = path.with_suffix(".request.json")
             sidecar.write_text(
@@ -650,9 +638,7 @@ class OllamaClient:
                         "original_prompt": prompt,
                         "messages": messages,
                         "raw_response_file": path.name,
-                        "raw_response_sha256": hashlib.sha256(
-                            raw.encode("utf-8")
-                        ).hexdigest(),
+                        "raw_response_sha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
                     },
                     ensure_ascii=False,
                     indent=2,
@@ -680,9 +666,7 @@ class OllamaClient:
 
         def load() -> None:
             try:
-                with urllib.request.urlopen(
-                    request, timeout=self.timeout_seconds
-                ) as response:
+                with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
                     response_holder["response"] = response
                     if cancelled.is_set():
                         return
@@ -691,10 +675,7 @@ class OllamaClient:
             except BaseException as error:
                 outcomes.put(("error", error))
             finally:
-                self._endpoint_gate.complete(
-                    endpoint_lease,
-                    self.post_request_cooldown_seconds
-                )
+                self._endpoint_gate.complete(endpoint_lease, self.post_request_cooldown_seconds)
 
         worker = threading.Thread(
             target=load,
@@ -707,9 +688,7 @@ class OllamaClient:
             status, value = outcomes.get(timeout=remaining)
         except queue.Empty as error:
             cancelled.set()
-            self._endpoint_gate.penalize(
-                endpoint_lease, self.timeout_cooldown_seconds
-            )
+            self._endpoint_gate.penalize(endpoint_lease, self.timeout_cooldown_seconds)
             response = response_holder.get("response")
             if response is not None:
                 # BufferedReader.close() can wait for the reader's lock while
@@ -726,10 +705,7 @@ class OllamaClient:
                     name="ollama-http-cleanup",
                     daemon=True,
                 ).start()
-            raise TimeoutError(
-                f"LLM request exceeded hard timeout of "
-                f"{self.timeout_seconds}s"
-            ) from error
+            raise TimeoutError(f"LLM request exceeded hard timeout of {self.timeout_seconds}s") from error
         if status == "error":
             raise value
         if not isinstance(value, dict):
@@ -745,9 +721,7 @@ class OllamaClient:
     ) -> dict:
         """Execute once with a hard deadline; never overlap a timed-out retry."""
         request_deadline = time.monotonic() + self.timeout_seconds
-        return self._load_envelope_with_deadline(
-            request, request_deadline, endpoint_lease
-        )
+        return self._load_envelope_with_deadline(request, request_deadline, endpoint_lease)
 
     @staticmethod
     def _is_retryable_transport_error(error: BaseException) -> bool:
@@ -766,8 +740,7 @@ class OllamaClient:
         return isinstance(error, ConnectionError)
 
     def ask(self, request: LLMRequest) -> dict:
-        return self.ask_json(request.prompt, request.label, request.response_model,
-                             task_type=request.task_type)
+        return self.ask_json(request.prompt, request.label, request.response_model, task_type=request.task_type)
 
     def _local(self) -> threading.local:
         # Tests sometimes build clients with __new__; create lazily.
@@ -803,8 +776,7 @@ class OllamaClient:
             prompt_tokens = envelope.get("prompt_eval_count")
             completion_tokens = envelope.get("eval_count")
             finish = envelope.get("done_reason")
-        for key, value in (("prompt_tokens", prompt_tokens),
-                           ("completion_tokens", completion_tokens)):
+        for key, value in (("prompt_tokens", prompt_tokens), ("completion_tokens", completion_tokens)):
             if isinstance(value, int):
                 stats[key] = stats.get(key, 0) + value
         if finish:
@@ -816,20 +788,17 @@ class OllamaClient:
         if d is None:
             values = {"temperature": 0.15 if source_generation else 0}
             if repetition_sensitive:
-                values.update({"top_p": 0.9, "repeat_penalty": 1.12,
-                               "repeat_last_n": 256})
+                values.update({"top_p": 0.9, "repeat_penalty": 1.12, "repeat_last_n": 256})
             return values
         if getattr(d, "per_task_defaults", False):
-            values = {"temperature": d.source_temperature if source_generation
-                      else d.temperature}
+            values = {"temperature": d.source_temperature if source_generation else d.temperature}
             if repetition_sensitive:
                 for key in ("top_p", "repeat_penalty", "repeat_last_n"):
                     value = getattr(d, key)
                     if value is not None:
                         values[key] = value
             return values
-        values = {"temperature": d.source_temperature if source_generation
-                  else d.temperature}
+        values = {"temperature": d.source_temperature if source_generation else d.temperature}
         # Experiment arms apply one sampler to every task of a side so that
         # no model gets a task-specific advantage.
         for key in ("top_p", "repeat_penalty", "repeat_last_n"):
@@ -838,15 +807,21 @@ class OllamaClient:
                 values[key] = value
         return values
 
-    def ask_json(self, prompt: str, label: str = "Ollama",
-                 response_model: type[BaseModel] | None = None, *,
-                 task_type: TaskType = TaskType.GENERIC) -> dict:
+    def ask_json(
+        self,
+        prompt: str,
+        label: str = "Ollama",
+        response_model: type[BaseModel] | None = None,
+        *,
+        task_type: TaskType = TaskType.GENERIC,
+    ) -> dict:
         messages = pipeline_messages(prompt, task_type)
         last_error = None
         expected_shape = SHAPES.get(task_type, {})
         original_messages = [dict(message) for message in messages]
         source_generation = task_type in {
-            TaskType.GENERATE_SOLUTIONS, TaskType.REPLACE_REFERENCE,
+            TaskType.GENERATE_SOLUTIONS,
+            TaskType.REPLACE_REFERENCE,
             TaskType.GENERATE_MUTANTS,
             TaskType.GENERATE_CHECKER,
         }
@@ -863,7 +838,9 @@ class OllamaClient:
             TaskType.REPAIR_WITNESSES,
         }
         circuit_breaker_task = (
-            compact_case_task or source_generation or compact_witness_task
+            compact_case_task
+            or source_generation
+            or compact_witness_task
             or task_type == TaskType.REPAIR_COVERAGE_EVIDENCE
         )
         repetition_sensitive_task = source_generation or compact_witness_task
@@ -871,9 +848,7 @@ class OllamaClient:
         sampling = self._sampling(source_generation, repetition_sensitive_task)
         for attempt in range(1, self.json_attempts + 1):
             self._stats()["json_attempts"] = attempt
-            request_chars = sum(
-                len(str(message.get("content", ""))) for message in messages
-            )
+            request_chars = sum(len(str(message.get("content", ""))) for message in messages)
             if self.api_style == "openai":
                 payload = {
                     "model": self.model,
@@ -918,8 +893,10 @@ class OllamaClient:
             if response_model is not None:
                 schema = response_model.model_json_schema()
                 if self.api_style == "openai":
-                    payload["response_format"] = {"type": "json_schema", "json_schema": {
-                        "name": response_model.__name__, "strict": True, "schema": schema}}
+                    payload["response_format"] = {
+                        "type": "json_schema",
+                        "json_schema": {"name": response_model.__name__, "strict": True, "schema": schema},
+                    }
                 else:
                     payload["format"] = schema
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -945,9 +922,7 @@ class OllamaClient:
                 endpoint_lease = self._endpoint_gate.acquire(self.url)
                 request_started = time.monotonic()
                 try:
-                    envelope = self._load_envelope_once(
-                        request, label, attempt, endpoint_lease
-                    )
+                    envelope = self._load_envelope_once(request, label, attempt, endpoint_lease)
                     raw = (
                         envelope["choices"][0]["message"]["content"]
                         if self.api_style == "openai"
@@ -959,18 +934,19 @@ class OllamaClient:
                     retryable = self._is_retryable_transport_error(error)
                     if self.progress:
                         self.progress.latency(
-                            "ollama.request", time.monotonic() - request_started,
+                            "ollama.request",
+                            time.monotonic() - request_started,
                             status="retry" if retryable else "error",
-                            label=label, model=self.model, attempt=attempt,
+                            label=label,
+                            model=self.model,
+                            attempt=attempt,
                             transport_attempt=transport_attempt,
                             request_chars=request_chars,
                             error=type(error).__name__,
                         )
                     if not retryable or transport_attempt == self.transport_attempts:
                         raise
-                    delay = self.transport_retry_delay_seconds * (
-                        2 ** (transport_attempt - 1)
-                    )
+                    delay = self.transport_retry_delay_seconds * (2 ** (transport_attempt - 1))
                     if self.progress:
                         self.progress.log(
                             f"LLM transport lỗi tạm thời "
@@ -990,14 +966,16 @@ class OllamaClient:
             )
             if self.progress:
                 self.progress.latency(
-                    "ollama.request", time.monotonic() - request_started,
-                    label=label, model=self.model, attempt=attempt,
-                    request_chars=request_chars, response_chars=len(raw),
+                    "ollama.request",
+                    time.monotonic() - request_started,
+                    label=label,
+                    model=self.model,
+                    attempt=attempt,
+                    request_chars=request_chars,
+                    response_chars=len(raw),
                 )
             output_started = time.monotonic()
-            runaway_reason = (
-                _runaway_response_reason(raw) if circuit_breaker_task else None
-            )
+            runaway_reason = _runaway_response_reason(raw) if circuit_breaker_task else None
             console_output, console_truncated = _bounded_console_response(raw)
             print(
                 f"\n===== LLM OUTPUT BEGIN | {label} | model={self.model} "
@@ -1013,8 +991,11 @@ class OllamaClient:
             )
             if self.progress:
                 self.progress.latency(
-                    "ollama.output_log", time.monotonic() - output_started,
-                    label=label, attempt=attempt, response_chars=len(raw),
+                    "ollama.output_log",
+                    time.monotonic() - output_started,
+                    label=label,
+                    attempt=attempt,
+                    response_chars=len(raw),
                     raw_output=raw_output_path,
                     console_truncated=console_truncated,
                 )
@@ -1026,35 +1007,26 @@ class OllamaClient:
                 result, repair_mode = _parse_json_locally(raw)
                 parsed_result = result
                 if isinstance(result, list):
-                    array_keys = [
-                        key for key, kind in expected_shape.items()
-                        if kind is list
-                    ]
+                    array_keys = [key for key, kind in expected_shape.items() if kind is list]
                     if len(expected_shape) == 1 and len(array_keys) == 1:
                         result = {array_keys[0]: result}
                         repair_mode += "+wrapped_root_array"
-                    elif (set(expected_shape) == {"input", "family"}
-                          and len(result) == 1 and isinstance(result[0], dict)):
+                    elif (
+                        set(expected_shape) == {"input", "family"} and len(result) == 1 and isinstance(result[0], dict)
+                    ):
                         result = result[0]
                         repair_mode += "+unwrapped_single_item"
                 if not isinstance(result, dict):
-                    raise _ResponseShapeError(
-                        "Ollama JSON response must be an object"
-                    )
-                result, attached_sources = _attach_unambiguous_trailing_source_fences(
-                    raw, result, task_type
-                )
+                    raise _ResponseShapeError("Ollama JSON response must be an object")
+                result, attached_sources = _attach_unambiguous_trailing_source_fences(raw, result, task_type)
                 if attached_sources:
                     repair_mode += "+attached_typed_source_fences"
-                result, truncated_metadata = _truncate_reference_metadata(
-                    result, task_type
-                )
+                result, truncated_metadata = _truncate_reference_metadata(result, task_type)
                 if truncated_metadata:
                     repair_mode += "+truncated_reference_metadata"
                 missing = [key for key in expected_shape if key not in result]
                 wrong_types = [
-                    key for key, kind in expected_shape.items()
-                    if key in result and not isinstance(result[key], kind)
+                    key for key, kind in expected_shape.items() if key in result and not isinstance(result[key], kind)
                 ]
                 if missing or wrong_types:
                     details = []
@@ -1062,22 +1034,18 @@ class OllamaClient:
                         details.append("missing keys: " + ", ".join(missing))
                     if wrong_types:
                         details.append("wrong types: " + ", ".join(wrong_types))
-                    raise _ResponseShapeError(
-                        "Ollama JSON has the wrong structure (" + "; ".join(details) + ")"
-                    )
-                if (
-                    task_type == TaskType.BUILD_TEST_MODEL
-                    and not result.get("coverage_obligations")
-                ):
-                    raise _ResponseShapeError(
-                        "Ollama test model must contain at least one coverage obligation"
-                    )
+                    raise _ResponseShapeError("Ollama JSON has the wrong structure (" + "; ".join(details) + ")")
+                if task_type == TaskType.BUILD_TEST_MODEL and not result.get("coverage_obligations"):
+                    raise _ResponseShapeError("Ollama test model must contain at least one coverage obligation")
                 if response_model is not None:
                     result = dump_validated_response(response_model, result)
                 if self.progress:
                     self.progress.latency(
-                        "ollama.parse", time.monotonic() - parse_started,
-                        label=label, attempt=attempt, valid=True,
+                        "ollama.parse",
+                        time.monotonic() - parse_started,
+                        label=label,
+                        attempt=attempt,
+                        valid=True,
                         locally_repaired=repair_mode != "exact",
                         repair_mode=repair_mode,
                     )
@@ -1085,39 +1053,42 @@ class OllamaClient:
                 return result
             except (json.JSONDecodeError, ValueError) as error:
                 error_kind, error_details = _response_error_details(error)
-                salvaged = _salvage_array_response(
-                    raw, parsed_result, response_model, task_type
-                )
+                salvaged = _salvage_array_response(raw, parsed_result, response_model, task_type)
                 if salvaged is not None:
                     result, kept_count, dropped_count, salvage_mode = salvaged
                     if self.progress:
                         self.progress.latency(
-                            "ollama.parse", time.monotonic() - parse_started,
-                            status="salvaged", label=label, attempt=attempt,
-                            valid=True, locally_repaired=True,
+                            "ollama.parse",
+                            time.monotonic() - parse_started,
+                            status="salvaged",
+                            label=label,
+                            attempt=attempt,
+                            valid=True,
+                            locally_repaired=True,
                             repair_mode=salvage_mode,
                             original_error_kind=error_kind,
                             original_error_details=error_details,
                             salvaged_items=kept_count,
                             dropped_items=dropped_count,
                         )
-                    self._stats().update({"outcome": "salvaged",
-                                          "dropped_items": dropped_count})
+                    self._stats().update({"outcome": "salvaged", "dropped_items": dropped_count})
                     return result
                 if self.progress:
                     self.progress.latency(
-                        "ollama.parse", time.monotonic() - parse_started,
-                        status=error_kind, label=label, attempt=attempt,
-                        valid=False, error=type(error).__name__,
+                        "ollama.parse",
+                        time.monotonic() - parse_started,
+                        status=error_kind,
+                        label=label,
+                        attempt=attempt,
+                        valid=False,
+                        error=type(error).__name__,
                         error_kind=error_kind,
                         error_details=error_details,
                         circuit_breaker=error_kind == "runaway_repetition",
                     )
                 last_error = error
                 if error_kind == "runaway_repetition":
-                    empty_result = _empty_salvageable_response(
-                        response_model, task_type
-                    )
+                    empty_result = _empty_salvageable_response(response_model, task_type)
                     if empty_result is not None:
                         if self.progress:
                             self.progress.log(
@@ -1182,10 +1153,7 @@ class OllamaClient:
                         *original_messages,
                         {
                             "role": "user",
-                            "content": (
-                                COMPACT_RETRY_INSTRUCTION
-                                + f" {error_kind}: {error_details}."
-                            ),
+                            "content": (COMPACT_RETRY_INSTRUCTION + f" {error_kind}: {error_details}."),
                         },
                     ]
                 elif compact_witness_task:
@@ -1198,11 +1166,7 @@ class OllamaClient:
                             "role": "user",
                             "content": (
                                 COMPACT_WITNESS_RETRY_INSTRUCTION
-                                + (
-                                    REPAIR_WITNESS_OUTPUT_CONTRACT
-                                    if task_type == TaskType.REPAIR_WITNESSES
-                                    else ""
-                                )
+                                + (REPAIR_WITNESS_OUTPUT_CONTRACT if task_type == TaskType.REPAIR_WITNESSES else "")
                                 + f" {error_kind}: {error_details}."
                             ),
                         },
@@ -1252,12 +1216,7 @@ class OllamaClient:
                         messages[0],
                         {
                             "role": "user",
-                            "content": (
-                                repair_instruction
-                                + f"\n<invalid_json>\n{raw}\n</invalid_json>"
-                            ),
+                            "content": (repair_instruction + f"\n<invalid_json>\n{raw}\n</invalid_json>"),
                         },
                     ]
         raise AssertionError(f"unreachable: {last_error}")
-
-

@@ -30,9 +30,7 @@ class StrictOutputModel(BaseModel):
 
 
 class StatementDraftResponse(StrictOutputModel):
-    problem_id: Annotated[
-        str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
-    ]
+    problem_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")]
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
     statement: Annotated[str, StringConstraints(strip_whitespace=True, min_length=80, max_length=120_000)]
     assistant_message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1_000)]
@@ -43,7 +41,8 @@ class RepeatedInputPart(StrictOutputModel):
         description="Exact text block to concatenate; include required spaces/newlines"
     )
     repeat: int = Field(
-        ge=0, le=2_000_000,
+        ge=0,
+        le=2_000_000,
         description="Number of exact repetitions of text; this adds no separator",
     )
 
@@ -87,7 +86,8 @@ class RecipeCase(StrictOutputModel):
     """
 
     input_parts: list[InputPart] = Field(
-        min_length=1, max_length=64,
+        min_length=1,
+        max_length=64,
         description=(
             "The complete stdin as concatenated safe parts. Even short inputs use a "
             "one-element string array. Repeated text must use {text,repeat}; "
@@ -229,9 +229,7 @@ class MutantsResponse(StrictOutputModel):
 class WitnessCandidate(StrictOutputModel):
     input: LiteralInput | None = None
     input_parts: list[InputPart] | None = Field(default=None, min_length=1, max_length=64)
-    reasoning: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)
-    ]
+    reasoning: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 
 
 class WitnessRow(StrictOutputModel):

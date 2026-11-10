@@ -1,4 +1,5 @@
 """Atomic file persistence and versioned committed-suite checkpoints."""
+
 import json
 import os
 import tempfile
@@ -56,20 +57,16 @@ class FileRunStore:
             raise ValueError("Malformed checkpoint cases")
         cases = []
         for row in rows:
-            if not isinstance(row, dict) or any(not isinstance(row.get(k), str)
-                    for k in ("id", "input", "family")):
+            if not isinstance(row, dict) or any(not isinstance(row.get(k), str) for k in ("id", "input", "family")):
                 raise ValueError("Malformed checkpoint case")
-            if row.get("expected") is not None and not isinstance(
-                row.get("expected"), str
-            ):
+            if row.get("expected") is not None and not isinstance(row.get("expected"), str):
                 raise ValueError("Malformed checkpoint expected output")
             if not isinstance(row.get("iteration"), int) or isinstance(row["iteration"], bool):
                 raise ValueError("Malformed checkpoint iteration")
             tags = row.get("coverage_tags", [])
             if not isinstance(tags, (list, tuple)) or any(not isinstance(t, str) for t in tags):
                 raise ValueError("Malformed checkpoint coverage tags")
-            cases.append(Case(row["id"], row["input"], row["expected"], row["family"],
-                              row["iteration"], tuple(tags)))
+            cases.append(Case(row["id"], row["input"], row["expected"], row["family"], row["iteration"], tuple(tags)))
         if len({c.id for c in cases}) != len(cases):
             raise ValueError("Duplicate checkpoint case IDs")
         report = value["report"]

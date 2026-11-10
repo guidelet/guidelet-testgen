@@ -1,4 +1,5 @@
 """Specification-only test model generation, independent of case and solution history."""
+
 import re
 
 from ..coverage import TestModelResponse, normalize_test_model
@@ -10,7 +11,8 @@ def _statement_sandbox_limits(statement: str) -> dict:
     result = {}
     time_match = re.search(
         r"time\s*limit(?:\s*per\s*test)?\s*[:：]\s*`?\s*([0-9]+(?:\.[0-9]+)?)\s*(ms|milliseconds?|s|sec(?:onds?)?)",
-        statement, re.IGNORECASE,
+        statement,
+        re.IGNORECASE,
     )
     if time_match:
         value = float(time_match.group(1))
@@ -19,7 +21,8 @@ def _statement_sandbox_limits(statement: str) -> dict:
         result["time_limit_seconds"] = min(60.0, max(0.1, value))
     memory_match = re.search(
         r"memory\s*limit(?:\s*per\s*test)?\s*[:：]\s*`?\s*([0-9]+(?:\.[0-9]+)?)\s*(kb|mb|gb|kib|mib|gib)",
-        statement, re.IGNORECASE,
+        statement,
+        re.IGNORECASE,
     )
     if memory_match:
         value = float(memory_match.group(1))
@@ -85,4 +88,3 @@ def build_test_model(client: LLMClient, statement: str) -> dict:
         normalized["sandbox"].update(explicit_limits)
         normalized["sandbox"]["reasoning"] = "Parsed from explicit statement metadata"
     return normalized
-

@@ -15,15 +15,12 @@ def main() -> int:
     script, function = sys.argv[1:]
     request = json.loads(sys.stdin.read())
     # Generated checker prints must never corrupt the protocol response.
-    with contextlib.redirect_stdout(io.StringIO()), \
-            contextlib.redirect_stderr(io.StringIO()):
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         namespace = runpy.run_path(script, run_name="generated_checker")
         callback = namespace.get(function)
         if not callable(callback):
             raise TypeError(f"missing callable {function!r}")
-        accepted = callback(
-            request["input"], request["actual"], request["expected"]
-        )
+        accepted = callback(request["input"], request["actual"], request["expected"])
     sys.stdout.write(json.dumps({"accepted": accepted is True}))
     return 0
 

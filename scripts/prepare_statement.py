@@ -25,8 +25,11 @@ def split_statement(text: str) -> tuple[str, str, dict[str, str]]:
     title = lines[0].removeprefix("#").strip() if lines and lines[0].startswith("#") else "Untitled problem"
     metadata: dict[str, str] = {}
     aliases = {
-        "codenet id": "problem_id", "problem id": "problem_id", "dataset": "dataset",
-        "time limit": "time_limit_ms", "memory limit": "memory_limit_kb",
+        "codenet id": "problem_id",
+        "problem id": "problem_id",
+        "dataset": "dataset",
+        "time limit": "time_limit_ms",
+        "memory limit": "memory_limit_kb",
     }
     end = 1
     for index, line in enumerate(lines[1:], 1):
@@ -73,8 +76,10 @@ def _metadata_header(title: str, metadata: dict) -> str:
     if memory_kb is None and metadata.get("memory_limit_mb") is not None:
         memory_kb = int(metadata["memory_limit_mb"]) * 1024
     memory_kb = memory_kb or 262144
-    return (f"# {title}\n\n- CodeNet ID: `{problem_id}`\n- Dataset: `{dataset}`\n"
-            f"- Time limit: `{time_limit} ms`\n- Memory limit: `{memory_kb} KB`\n\n")
+    return (
+        f"# {title}\n\n- CodeNet ID: `{problem_id}`\n- Dataset: `{dataset}`\n"
+        f"- Time limit: `{time_limit} ms`\n- Memory limit: `{memory_kb} KB`\n\n"
+    )
 
 
 def prepare_problem(
@@ -131,7 +136,9 @@ def prepare_problem(
         "source_language": source_language,
         "target_language": target_language,
     }
-    (output_dir / "metadata.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (output_dir / "metadata.json").write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     return {"problem_id": metadata["problem_id"], "translated": should_translate, "output": str(output_dir)}
 
 
@@ -151,9 +158,14 @@ def main() -> int:
     if args.statement:
         if not args.output:
             parser.error("--output is required with --statement")
-        result = prepare_problem(args.statement, args.output, metadata_path=args.metadata,
-                                 translate_mode=mode, target_language=args.target_language,
-                                 force=args.force)
+        result = prepare_problem(
+            args.statement,
+            args.output,
+            metadata_path=args.metadata,
+            translate_mode=mode,
+            target_language=args.target_language,
+            force=args.force,
+        )
         print(json.dumps(result, ensure_ascii=False))
         return 0
     if not args.output_root:
@@ -161,10 +173,16 @@ def main() -> int:
     results = []
     for statement in sorted(args.input_root.glob("*/statement.md")):
         metadata = statement.with_name("metadata.json")
-        results.append(prepare_problem(statement, args.output_root / statement.parent.name,
-                                       metadata_path=metadata if metadata.exists() else None,
-                                       translate_mode=mode, target_language=args.target_language,
-                                       force=args.force))
+        results.append(
+            prepare_problem(
+                statement,
+                args.output_root / statement.parent.name,
+                metadata_path=metadata if metadata.exists() else None,
+                translate_mode=mode,
+                target_language=args.target_language,
+                force=args.force,
+            )
+        )
     print(json.dumps(results, ensure_ascii=False, indent=2))
     return 0
 

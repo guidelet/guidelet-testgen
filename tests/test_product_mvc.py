@@ -61,10 +61,8 @@ class SequencedStatementClient:
             }
         return {
             **base,
-            "statement": STATEMENT + (
-                "\n## Sample Input 1\n\n```text\n1 2\n```\n\n"
-                "## Sample Output 1\n\n```text\n3\n```\n"
-            ),
+            "statement": STATEMENT
+            + ("\n## Sample Input 1\n\n```text\n1 2\n```\n\n## Sample Output 1\n\n```text\n3\n```\n"),
         }
 
 
@@ -108,13 +106,16 @@ class ChatModelTests(unittest.TestCase):
             )
             try:
                 start_route = next(
-                    route for route in app.state.chat_router.routes
+                    route
+                    for route in app.state.chat_router.routes
                     if getattr(route, "path", None) == "/v1/chats/from-message"
                 )
-                created = start_route.endpoint(StartChatRequest(
-                    message="Tạo bài cộng hai số nguyên.",
-                    generate_testcases=False,
-                ))
+                created = start_route.endpoint(
+                    StartChatRequest(
+                        message="Tạo bài cộng hai số nguyên.",
+                        generate_testcases=False,
+                    )
+                )
                 self.assertEqual(created.problem_version.statement, STATEMENT)
                 self.assertEqual(created.problem_version.problem_id, "sum-chat")
                 self.assertEqual(
@@ -122,14 +123,18 @@ class ChatModelTests(unittest.TestCase):
                     ["user", "assistant"],
                 )
                 self.assertEqual(
-                    created.messages[0].content, "Tạo bài cộng hai số nguyên.",
+                    created.messages[0].content,
+                    "Tạo bài cộng hai số nguyên.",
                 )
 
                 restored = app.state.conversations.messages(created.id)
-                self.assertEqual([message.content for message in restored], [
-                    "Tạo bài cộng hai số nguyên.",
-                    "Mình đã dựng statement và bắt đầu sinh testcase.",
-                ])
+                self.assertEqual(
+                    [message.content for message in restored],
+                    [
+                        "Tạo bài cộng hai số nguyên.",
+                        "Mình đã dựng statement và bắt đầu sinh testcase.",
+                    ],
+                )
                 schema = app.openapi()
                 self.assertIn("/v1/chats/from-message", schema["paths"])
                 self.assertIn("/v1/chats/{chat_id}/messages", schema["paths"])
@@ -142,9 +147,7 @@ class ChatModelTests(unittest.TestCase):
         with TemporaryDirectory(dir=workspace / ".test-tmp") as temp:
             service = ChatService(SqliteChatRepository(Path(temp) / "product.db"))
             first = service.create(problem_id="sum-001", statement=STATEMENT)
-            second = service.create(
-                problem_id="sum-002", statement=STATEMENT, title="Second chat"
-            )
+            second = service.create(problem_id="sum-002", statement=STATEMENT, title="Second chat")
 
             restored = service.get(first.id)
             self.assertEqual(restored.problem_version.statement, STATEMENT)
@@ -165,23 +168,27 @@ class ChatModelTests(unittest.TestCase):
             )
             try:
                 create_route = next(
-                    route for route in app.state.chat_router.routes
-                    if getattr(route, "path", None) == "/v1/chats"
-                    and "POST" in getattr(route, "methods", set())
+                    route
+                    for route in app.state.chat_router.routes
+                    if getattr(route, "path", None) == "/v1/chats" and "POST" in getattr(route, "methods", set())
                 )
                 list_route = next(
-                    route for route in app.state.chat_router.routes
-                    if getattr(route, "path", None) == "/v1/chats"
-                    and "GET" in getattr(route, "methods", set())
+                    route
+                    for route in app.state.chat_router.routes
+                    if getattr(route, "path", None) == "/v1/chats" and "GET" in getattr(route, "methods", set())
                 )
                 get_route = next(
-                    route for route in app.state.chat_router.routes
+                    route
+                    for route in app.state.chat_router.routes
                     if getattr(route, "path", None) == "/v1/chats/{chat_id}"
                 )
-                created = create_route.endpoint(CreateChatRequest(
-                    problem_id="sum-001", statement=STATEMENT,
-                    generate_testcases=False,
-                ))
+                created = create_route.endpoint(
+                    CreateChatRequest(
+                        problem_id="sum-001",
+                        statement=STATEMENT,
+                        generate_testcases=False,
+                    )
+                )
                 payload = created.model_dump(mode="json")
                 self.assertEqual(payload["title"], "Sum two integers")
                 self.assertEqual(payload["problem_version"]["statement"], STATEMENT)
@@ -212,8 +219,10 @@ class ChatModelTests(unittest.TestCase):
             chat = chats.create(problem_id="sum-001", statement=STATEMENT)
             job_id = "20261023-120000-0123456789"
             progress.queued(
-                job_id, chat_id=chat.id,
-                problem_version_id=chat.problem_version.id, total_units=1,
+                job_id,
+                chat_id=chat.id,
+                problem_version_id=chat.problem_version.id,
+                total_units=1,
             )
             suites.publish(
                 chat_id=chat.id,
@@ -248,8 +257,10 @@ class ChatModelTests(unittest.TestCase):
             chat = chats.create(problem_id="sum-001", statement=STATEMENT)
             job_id = "20261023-120000-0123456789"
             progress.queued(
-                job_id, chat_id=chat.id,
-                problem_version_id=chat.problem_version.id, total_units=1,
+                job_id,
+                chat_id=chat.id,
+                problem_version_id=chat.problem_version.id,
+                total_units=1,
             )
             with self.assertRaisesRegex(SuiteNotReadyError, "requires at least 2"):
                 suites.publish(
@@ -323,13 +334,16 @@ out=pathlib.Path(value('--output')); out.mkdir(parents=True, exist_ok=True)
             )
             try:
                 create_route = next(
-                    route for route in app.state.chat_router.routes
-                    if getattr(route, "path", None) == "/v1/chats"
-                    and "POST" in getattr(route, "methods", set())
+                    route
+                    for route in app.state.chat_router.routes
+                    if getattr(route, "path", None) == "/v1/chats" and "POST" in getattr(route, "methods", set())
                 )
-                created = create_route.endpoint(CreateChatRequest(
-                    problem_id="sum-001", statement=STATEMENT,
-                ))
+                created = create_route.endpoint(
+                    CreateChatRequest(
+                        problem_id="sum-001",
+                        statement=STATEMENT,
+                    )
+                )
                 self.assertEqual(created.problem_version.statement, STATEMENT)
                 self.assertIsNotNone(created.generation_job_id)
                 self.assertFalse(created.submission_enabled)
@@ -348,7 +362,8 @@ out=pathlib.Path(value('--output')); out.mkdir(parents=True, exist_ok=True)
                     sorted(event.percent for event in events),
                 )
                 resumed = app.state.generation_progress.events(
-                    job.id, after_sequence=events[1].sequence,
+                    job.id,
+                    after_sequence=events[1].sequence,
                 )
                 self.assertTrue(resumed)
                 self.assertGreater(resumed[0].sequence, events[1].sequence)
@@ -381,19 +396,22 @@ report={'quality_status':'qualified','cases':[case],'test_suite_lock':{'sha256':
             )
             try:
                 create_route = next(
-                    route for route in app.state.chat_router.routes
-                    if getattr(route, "path", None) == "/v1/chats"
-                    and "POST" in getattr(route, "methods", set())
+                    route
+                    for route in app.state.chat_router.routes
+                    if getattr(route, "path", None) == "/v1/chats" and "POST" in getattr(route, "methods", set())
                 )
                 suite_route = next(
-                    route for route in app.state.suite_router.routes
+                    route
+                    for route in app.state.suite_router.routes
                     if getattr(route, "path", None) == "/v1/chats/{chat_id}/suite"
                 )
-                created = create_route.endpoint(CreateChatRequest(
-                    problem_id="sum-001",
-                    statement=STATEMENT,
-                    options=ProductGenerationOptions(min_total_cases=1),
-                ))
+                created = create_route.endpoint(
+                    CreateChatRequest(
+                        problem_id="sum-001",
+                        statement=STATEMENT,
+                        options=ProductGenerationOptions(min_total_cases=1),
+                    )
+                )
                 deadline = time.time() + 10
                 while time.time() < deadline:
                     current = app.state.chats.get(created.id)

@@ -18,11 +18,21 @@ from .submission import (
 from .suite import TestSuite, TestSuiteStatus
 
 __all__ = [
-    "Chat", "ChatStatus", "ProblemVersion",
-    "ChatMessage", "ChatRole", "StatementDraft",
-    "GenerationJob", "GenerationJobStatus", "ProgressEvent",
-    "ProgressEventType", "TERMINAL_JOB_STATUSES",
-    "TestSuite", "TestSuiteStatus",
-    "Submission", "SubmissionCaseResult", "SubmissionStatus",
+    "Chat",
+    "ChatStatus",
+    "ProblemVersion",
+    "ChatMessage",
+    "ChatRole",
+    "StatementDraft",
+    "GenerationJob",
+    "GenerationJobStatus",
+    "ProgressEvent",
+    "ProgressEventType",
+    "TERMINAL_JOB_STATUSES",
+    "TestSuite",
+    "TestSuiteStatus",
+    "Submission",
+    "SubmissionCaseResult",
+    "SubmissionStatus",
     "SubmissionVerdict",
 ]

@@ -68,16 +68,12 @@ class OllamaStatementComposer:
         validated = StatementDraftResponse.model_validate(result)
         if not samples(validated.statement):
             repaired = self.client.ask_json(
-                SAMPLE_REPAIR_PROMPT.format(
-                    draft=json.dumps(validated.model_dump(), ensure_ascii=False)
-                ),
+                SAMPLE_REPAIR_PROMPT.format(draft=json.dumps(validated.model_dump(), ensure_ascii=False)),
                 label="Statement sample repair",
                 response_model=StatementDraftResponse,
                 task_type=TaskType.GENERATE_STATEMENT,
             )
             validated = StatementDraftResponse.model_validate(repaired)
         if not samples(validated.statement):
-            raise ValueError(
-                "AI statement must contain at least one canonical Sample Input/Output pair"
-            )
+            raise ValueError("AI statement must contain at least one canonical Sample Input/Output pair")
         return StatementDraft(**validated.model_dump())

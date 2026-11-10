@@ -17,9 +17,13 @@ def main() -> None:
     parser.add_argument("--reload", action="store_true")
     args = parser.parse_args()
     import uvicorn
+
     uvicorn.run(
-        "testgen.api.app:app", host=args.host, port=args.port,
-        reload=args.reload, app_dir=str(ROOT),
+        "testgen.api.app:app",
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+        app_dir=str(ROOT),
     )
 
 

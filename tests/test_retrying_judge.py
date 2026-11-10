@@ -69,10 +69,7 @@ class RetryTests(TestCase):
         def compile_with_missing_runtime(solution):
             backend.compiles += 1
             return Result(
-                solution.id, "INFRA", stderr=(
-                    "No runtime for language/dialect "
-                    "('C++', 'Unknown external dialect')"
-                )
+                solution.id, "INFRA", stderr=("No runtime for language/dialect ('C++', 'Unknown external dialect')")
             )
 
         backend.compile = compile_with_missing_runtime
@@ -92,8 +89,7 @@ class RetryTests(TestCase):
                 raise RuntimeError("Docker not ready")
             return "ready"
 
-        self.assertEqual(retry_setup(probe, label="KHOI", max_attempts=3,
-                                     delay_seconds=2), "ready")
+        self.assertEqual(retry_setup(probe, label="KHOI", max_attempts=3, delay_seconds=2), "ready")
         self.assertEqual(len(calls), 3)
         self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 4])
 
@@ -110,7 +106,8 @@ class RetryTests(TestCase):
 
             with patch("testgen.docker_judge.subprocess.run", side_effect=fake_run):
                 code, _out, err, timed_out, oom_killed, memory_kb = judge._run(
-                    "test:local", Path(directory), Path(directory), "true", timeout=5)
+                    "test:local", Path(directory), Path(directory), "true", timeout=5
+                )
             self.assertEqual(code, 125)
             self.assertFalse(timed_out)
             self.assertFalse(oom_killed)
@@ -130,8 +127,12 @@ class RetryTests(TestCase):
 
             with patch("testgen.docker_judge.subprocess.run", side_effect=fake_run):
                 code, out, err, timed_out, oom_killed, memory_kb = judge._run(
-                    "test:local", Path(directory), Path(directory), "cat",
-                    input_text="k\n", timeout=5,
+                    "test:local",
+                    Path(directory),
+                    Path(directory),
+                    "cat",
+                    input_text="k\n",
+                    timeout=5,
                 )
 
             self.assertEqual(captured["input"], b"k\n")

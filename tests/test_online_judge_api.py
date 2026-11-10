@@ -42,8 +42,12 @@ def client(tmp_path):
 
 
 def payload():
-    return {"mode": "ONLINE_JUDGE", "language": "cpp20", "source": "int main(){}",
-            "tests": [{"id": "t1", "input_text": "", "expected_output": ""}]}
+    return {
+        "mode": "ONLINE_JUDGE",
+        "language": "cpp20",
+        "source": "int main(){}",
+        "tests": [{"id": "t1", "input_text": "", "expected_output": ""}],
+    }
 
 
 def test_judge_contract(tmp_path):
@@ -68,6 +72,7 @@ def test_judge_contract(tmp_path):
 def test_authentication_applies_to_both_endpoints(tmp_path):
     def deny():
         raise HTTPException(401, "invalid key")
+
     app = FastAPI()
     judge = FakeJudge()
     operations = JudgeOperationManager(tmp_path / "operations.db", judge)

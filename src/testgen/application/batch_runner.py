@@ -1,4 +1,5 @@
 """Sequential batch execution with an independent report per problem."""
+
 from __future__ import annotations
 
 import argparse
@@ -15,6 +16,7 @@ from ..infrastructure.file_run_store import FileRunStore
 
 SAFE_PROBLEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 RANGE_PROBLEM_ID = re.compile(r"p(\d{5})")
+
 
 def discover_problem_range(problems_root: Path, start: str, end: str) -> list[str]:
     """Return existing pNNNNN problem directories in the inclusive numeric range."""
@@ -74,9 +76,7 @@ def write_batch_report(path: Path, report: dict) -> None:
 def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.ArgumentParser, *, root: Path) -> None:
     ROOT = root
     if args.statement or args.resume_oracle or args.oracle_cache:
-        parser.error(
-            "--statement, --resume-oracle and --oracle-cache only apply to a single problem"
-        )
+        parser.error("--statement, --resume-oracle and --oracle-cache only apply to a single problem")
     if getattr(args, "evaluation_holdout", False):
         manifest_path = ROOT / "config" / "evaluation_holdout_50.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -85,9 +85,11 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
             parser.error("evaluation holdout manifest must contain 50 distinct problems")
         for row in manifest["problems"]:
             statement_path = ROOT / "data" / "problems" / row["problem_id"] / "statement.md"
-            if (not statement_path.is_file() or
-                    hashlib.sha256(statement_path.read_text(encoding="utf-8").encode()).hexdigest()
-                    != row["statement_sha256"]):
+            if (
+                not statement_path.is_file()
+                or hashlib.sha256(statement_path.read_text(encoding="utf-8").encode()).hexdigest()
+                != row["statement_sha256"]
+            ):
                 parser.error(f"evaluation holdout statement changed: {row['problem_id']}")
         selection = {
             "kind": "evaluation_holdout",
@@ -96,9 +98,7 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
         }
     elif args.problem_range:
         try:
-            problems = discover_problem_range(
-                ROOT / "data" / "problems", *args.problem_range
-            )
+            problems = discover_problem_range(ROOT / "data" / "problems", *args.problem_range)
         except ValueError as error:
             parser.error(str(error))
         selection = {
@@ -113,8 +113,7 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
         if invalid:
             parser.error(f"unsafe problem ID(s): {', '.join(invalid)}")
         missing = [
-            problem for problem in problems
-            if not (ROOT / "data" / "problems" / problem / "statement.md").is_file()
+            problem for problem in problems if not (ROOT / "data" / "problems" / problem / "statement.md").is_file()
         ]
         if missing:
             parser.error(f"missing statement for: {', '.join(missing)}")
@@ -148,8 +147,7 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
         flush=True,
     )
     for position, problem in enumerate(problems, start=1):
-        oracle_eligible = not (selection["kind"] == "evaluation_holdout"
-                               and not RANGE_PROBLEM_ID.fullmatch(problem))
+        oracle_eligible = not (selection["kind"] == "evaluation_holdout" and not RANGE_PROBLEM_ID.fullmatch(problem))
         problem_output = batch_output / "problems" / problem
         problem_output.parent.mkdir(parents=True, exist_ok=True)
         log_path = logs_dir / f"{problem}.log"
@@ -187,24 +185,26 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
             result["oracle_eligible"] = oracle_eligible
         if problem_report_path.is_file():
             problem_report = json.loads(problem_report_path.read_text(encoding="utf-8"))
-            if (completed.returncode == 0
-                    and problem_report.get("quality_status") == "degraded"):
+            if completed.returncode == 0 and problem_report.get("quality_status") == "degraded":
                 result["status"] = "degraded"
-            result.update({
-                "cases": len(problem_report.get("cases", [])),
-                "minimum_cases": minimum_cases,
-                "below_case_floor": (minimum_cases is not None and
-                                     len(problem_report.get("cases", [])) < minimum_cases),
-                "stop_reason": problem_report.get("stop_reason"),
-                "llm_metrics": problem_report.get("llm_metrics"),
-                "llm_holdout_metrics": problem_report.get("llm_holdout_metrics"),
-                "coverage": problem_report.get("coverage"),
-                "oracle_metrics": problem_report.get("oracle_metrics"),
-                "generation_latency": problem_report.get("generation_latency"),
-                "quality_status": problem_report.get("quality_status"),
-                "degradation_reasons": problem_report.get("degradation_reasons", []),
-                "oracle_status": problem_report.get("oracle_status"),
-            })
+            result.update(
+                {
+                    "cases": len(problem_report.get("cases", [])),
+                    "minimum_cases": minimum_cases,
+                    "below_case_floor": (
+                        minimum_cases is not None and len(problem_report.get("cases", [])) < minimum_cases
+                    ),
+                    "stop_reason": problem_report.get("stop_reason"),
+                    "llm_metrics": problem_report.get("llm_metrics"),
+                    "llm_holdout_metrics": problem_report.get("llm_holdout_metrics"),
+                    "coverage": problem_report.get("coverage"),
+                    "oracle_metrics": problem_report.get("oracle_metrics"),
+                    "generation_latency": problem_report.get("generation_latency"),
+                    "quality_status": problem_report.get("quality_status"),
+                    "degradation_reasons": problem_report.get("degradation_reasons", []),
+                    "oracle_status": problem_report.get("oracle_status"),
+                }
+            )
             if result["below_case_floor"]:
                 result["status"] = "failed"
                 result["reason"] = "suite below fixed batch testcase floor"
@@ -213,8 +213,7 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
         batch_report[result["status"]] += 1
         write_batch_report(report_path, batch_report)
         print(
-            f"[{position}/{len(problems)}] {problem}: {result['status']} "
-            f"({duration:.1f}s); log={log_path}",
+            f"[{position}/{len(problems)}] {problem}: {result['status']} ({duration:.1f}s); log={log_path}",
             flush=True,
         )
         print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
@@ -223,15 +222,19 @@ def run_batch(args: argparse.Namespace, raw_args: list[str], parser: argparse.Ar
 
     batch_report["finished_at"] = datetime.now().astimezone().isoformat()
     write_batch_report(report_path, batch_report)
-    print(json.dumps({
-        "batch_report": str(report_path),
-        "total": batch_report["total"],
-        "completed": batch_report["completed"],
-        "succeeded": batch_report["succeeded"],
-        "degraded": batch_report["degraded"],
-        "failed": batch_report["failed"],
-    }, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            {
+                "batch_report": str(report_path),
+                "total": batch_report["total"],
+                "completed": batch_report["completed"],
+                "succeeded": batch_report["succeeded"],
+                "degraded": batch_report["degraded"],
+                "failed": batch_report["failed"],
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
     if batch_report["failed"]:
         raise SystemExit(1)
-
-

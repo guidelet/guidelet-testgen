@@ -35,9 +35,7 @@ class CodeNetValidationTests(unittest.TestCase):
             bundle = root / "cf2275d" / "oracle"
             bundle.mkdir(parents=True)
             (bundle / "manifest.json").write_text("[]", encoding="utf-8")
-            self.assertEqual(
-                find_local_oracle_bundle(root, "cf2275d"), bundle
-            )
+            self.assertEqual(find_local_oracle_bundle(root, "cf2275d"), bundle)
             self.assertIsNone(find_local_oracle_bundle(root, "missing"))
 
     def test_finds_and_loads_raw_problem_oracle_sources(self) -> None:
@@ -85,9 +83,7 @@ class CodeNetValidationTests(unittest.TestCase):
             rows[1]["label"] = "Non-Accepted"
             manifest_path.write_text(json.dumps(rows), encoding="utf-8")
 
-            solutions = LocalCodeNetSource(bundle).fetch(
-                "cf1352c", root / "output", 1
-            )
+            solutions = LocalCodeNetSource(bundle).fetch("cf1352c", root / "output", 1)
             self.assertEqual(
                 [solution.label for solution in solutions],
                 ["CodeNet Accepted", "CodeNet Wrong Answer"],

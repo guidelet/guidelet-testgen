@@ -19,9 +19,7 @@ if str(SCRIPT_ROOT / "src") not in sys.path:
 from experiment_existing_baselines import ROOT, git_provenance, read_json, selected_reports
 
 # Focused ten-problem Codeforces replication cohort.
-DEFAULT_PROBLEMS = [
-    "cf113a", "cf114a", "cf11a", "cf11b", "cf115a", "cf119a", "cf120a", "cf12a", "cf12b", "cf12c"
-]
+DEFAULT_PROBLEMS = ["cf113a", "cf114a", "cf11a", "cf11b", "cf115a", "cf119a", "cf120a", "cf12a", "cf12b", "cf12c"]
 
 
 def write_json(path: Path, value: object) -> None:
@@ -38,28 +36,32 @@ def summarize(output: Path, problems: list[str], replicates: int) -> dict:
                 continue
             report = read_json(report_path)
             metric = report.get("oracle_metrics") or {}
-            rows.append({
-                "replicate": replicate,
-                "problem_id": problem,
-                "tpr": metric.get("tpr_label_based"),
-                "tnr": metric.get("tnr_label_based"),
-                "cases": len(report.get("cases", [])),
-                "report": str(report_path.resolve().relative_to(ROOT.resolve())),
-            })
+            rows.append(
+                {
+                    "replicate": replicate,
+                    "problem_id": problem,
+                    "tpr": metric.get("tpr_label_based"),
+                    "tnr": metric.get("tnr_label_based"),
+                    "cases": len(report.get("cases", [])),
+                    "report": str(report_path.resolve().relative_to(ROOT.resolve())),
+                }
+            )
     by_problem = []
     for problem in problems:
         values = [row for row in rows if row["problem_id"] == problem]
         tpr = [row["tpr"] for row in values if row["tpr"] is not None]
         tnr = [row["tnr"] for row in values if row["tnr"] is not None]
-        by_problem.append({
-            "problem_id": problem,
-            "completed": len(values),
-            "tpr_mean": statistics.mean(tpr) if tpr else None,
-            "tpr_sample_sd": statistics.stdev(tpr) if len(tpr) > 1 else None,
-            "tnr_mean": statistics.mean(tnr) if tnr else None,
-            "tnr_sample_sd": statistics.stdev(tnr) if len(tnr) > 1 else None,
-            "case_mean": statistics.mean(row["cases"] for row in values) if values else None,
-        })
+        by_problem.append(
+            {
+                "problem_id": problem,
+                "completed": len(values),
+                "tpr_mean": statistics.mean(tpr) if tpr else None,
+                "tpr_sample_sd": statistics.stdev(tpr) if len(tpr) > 1 else None,
+                "tnr_mean": statistics.mean(tnr) if tnr else None,
+                "tnr_sample_sd": statistics.stdev(tnr) if len(tnr) > 1 else None,
+                "case_mean": statistics.mean(row["cases"] for row in values) if values else None,
+            }
+        )
     summary = {
         "updated_at": datetime.now().astimezone().isoformat(),
         "planned_runs": len(problems) * replicates,
@@ -80,21 +82,24 @@ def run(args: argparse.Namespace) -> None:
     config_snapshot = args.output / "protocol-pipeline.json"
     if not config_snapshot.is_file():
         shutil.copy2(args.config, config_snapshot)
-    write_json(args.output / "protocol.json", {
-        "created_at": datetime.now().astimezone().isoformat(),
-        "provenance": git_provenance(),
-        "selection": "pre-registered stratified subset: 6 Codeforces/open-r1 + 6 CodeNet; varied original TPR/TNR and instability",
-        "problems": args.problems,
-        "replicates": args.replicates,
-        "judge": "local Docker",
-        "pipeline": "full pipeline using an immutable experiment config snapshot",
-        "pipeline_config_source": str(args.config.resolve()),
-        "pipeline_config_snapshot": str(config_snapshot.resolve()),
-        "oracle_per_label": args.oracle_limit,
-        "attempts_per_run": args.attempts_per_run,
-        "retry_delay_seconds": args.retry_delay,
-        "execution_order": "replicate-major",
-    })
+    write_json(
+        args.output / "protocol.json",
+        {
+            "created_at": datetime.now().astimezone().isoformat(),
+            "provenance": git_provenance(),
+            "selection": "pre-registered stratified subset: 6 Codeforces/open-r1 + 6 CodeNet; varied original TPR/TNR and instability",
+            "problems": args.problems,
+            "replicates": args.replicates,
+            "judge": "local Docker",
+            "pipeline": "full pipeline using an immutable experiment config snapshot",
+            "pipeline_config_source": str(args.config.resolve()),
+            "pipeline_config_snapshot": str(config_snapshot.resolve()),
+            "oracle_per_label": args.oracle_limit,
+            "attempts_per_run": args.attempts_per_run,
+            "retry_delay_seconds": args.retry_delay,
+            "execution_order": "replicate-major",
+        },
+    )
     status_path = args.output / "status.json"
     status = read_json(status_path) if status_path.is_file() else {"attempts": []}
     for replicate in range(1, args.replicates + 1):
@@ -106,17 +111,23 @@ def run(args: argparse.Namespace) -> None:
                 continue
             run_output.mkdir(parents=True, exist_ok=True)
             command = [
-                sys.executable, str(ROOT / "main.py"),
-                "--config", str(config_snapshot),
-                "--problem", problem,
-                "--oracle", "--oracle-limit", str(args.oracle_limit),
-                "--iterations", "2",
-                "--output", str(run_output),
+                sys.executable,
+                str(ROOT / "main.py"),
+                "--config",
+                str(config_snapshot),
+                "--problem",
+                problem,
+                "--oracle",
+                "--oracle-limit",
+                str(args.oracle_limit),
+                "--iterations",
+                "2",
+                "--output",
+                str(run_output),
             ]
             for run_attempt in range(1, args.attempts_per_run + 1):
                 attempt_index = 1 + sum(
-                    row.get("replicate") == replicate and row.get("problem_id") == problem
-                    for row in status["attempts"]
+                    row.get("replicate") == replicate and row.get("problem_id") == problem for row in status["attempts"]
                 )
                 log_path = run_output / f"run-attempt-{attempt_index}.log"
                 print(
@@ -127,8 +138,12 @@ def run(args: argparse.Namespace) -> None:
                 started = time.monotonic()
                 with log_path.open("w", encoding="utf-8") as log:
                     completed = subprocess.run(
-                        command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
-                        text=True, check=False,
+                        command,
+                        cwd=ROOT,
+                        stdout=log,
+                        stderr=subprocess.STDOUT,
+                        text=True,
+                        check=False,
                     )
                 root_resolved = ROOT.resolve()
                 attempt = {
@@ -147,7 +162,8 @@ def run(args: argparse.Namespace) -> None:
                 print(
                     f"[replicate {replicate}/{args.replicates}] {problem}: "
                     f"{'complete' if report_path.is_file() else 'failed'} "
-                    f"({attempt['duration_seconds']:.1f}s)", flush=True,
+                    f"({attempt['duration_seconds']:.1f}s)",
+                    flush=True,
                 )
                 if report_path.is_file():
                     break

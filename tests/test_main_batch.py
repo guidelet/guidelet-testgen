@@ -30,17 +30,28 @@ class MainBatchTests(unittest.TestCase):
             make_problem(problems, "p02548")
             output = root / "output"
             args = argparse.Namespace(
-                statement=None, resume_oracle=None, oracle_cache=None,
-                problem_range=None, problems=["p02548"], output=output,
-                batch_fail_fast=False, min_total_cases=18,
+                statement=None,
+                resume_oracle=None,
+                oracle_cache=None,
+                problem_range=None,
+                problems=["p02548"],
+                output=output,
+                batch_fail_fast=False,
+                min_total_cases=18,
             )
+
             def fake_run(command, **kwargs):
                 dest = Path(command[command.index("--output") + 1])
                 dest.mkdir(parents=True)
                 (dest / "report.json").write_text(json.dumps({"cases": [{}] * 4}), encoding="utf-8")
                 return subprocess.CompletedProcess(command, 0)
-            with patch("main.ROOT", root), patch("main.subprocess.run", side_effect=fake_run), \
-                    redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+
+            with (
+                patch("main.ROOT", root),
+                patch("main.subprocess.run", side_effect=fake_run),
+                redirect_stdout(io.StringIO()),
+                self.assertRaises(SystemExit),
+            ):
                 run_batch(args, [], argparse.ArgumentParser())
             saved = json.loads((output / "batch-report.json").read_text(encoding="utf-8"))
             self.assertTrue(saved["results"][0]["below_case_floor"])
@@ -56,8 +67,15 @@ class MainBatchTests(unittest.TestCase):
                 make_problem(problems, name)
             output = root / "output"
             console = io.StringIO()
-            args = argparse.Namespace(statement=None, resume_oracle=None, oracle_cache=None,
-                problem_range=["p02548", "p03862"], output=output, batch_fail_fast=False)
+            args = argparse.Namespace(
+                statement=None,
+                resume_oracle=None,
+                oracle_cache=None,
+                problem_range=["p02548", "p03862"],
+                output=output,
+                batch_fail_fast=False,
+            )
+
             def fake_run(command, **kwargs):
                 problem = command[command.index("--problem") + 1]
                 if problem == "p03862":
@@ -67,9 +85,14 @@ class MainBatchTests(unittest.TestCase):
                     self.assertEqual(saved["completed"], 1)
                 dest = Path(command[command.index("--output") + 1])
                 dest.mkdir(parents=True)
-                (dest / "report.json").write_text(json.dumps({"cases": [{}, {}],
-                    "oracle_metrics": {"tpr": 1}, "generation_latency": {"seconds": 120}}), encoding="utf-8")
+                (dest / "report.json").write_text(
+                    json.dumps(
+                        {"cases": [{}, {}], "oracle_metrics": {"tpr": 1}, "generation_latency": {"seconds": 120}}
+                    ),
+                    encoding="utf-8",
+                )
                 return subprocess.CompletedProcess(command, 0)
+
             with patch("main.ROOT", root), patch("main.subprocess.run", side_effect=fake_run), redirect_stdout(console):
                 run_batch(args, [], argparse.ArgumentParser())
             self.assertIn('"generation_latency"', console.getvalue())
@@ -101,20 +124,37 @@ class MainBatchTests(unittest.TestCase):
                 discover_problem_range(root, "p03862", "p02580")
 
     def test_child_cli_args_removes_batch_only_arguments(self) -> None:
-        self.assertEqual(child_cli_args([
-            "--problem-range", "p02580", "p03862",
-            "--oracle",
-            "--output", "custom",
-            "--llm-timeout", "300",
-            "--batch-fail-fast",
-        ]), ["--oracle", "--llm-timeout", "300"])
+        self.assertEqual(
+            child_cli_args(
+                [
+                    "--problem-range",
+                    "p02580",
+                    "p03862",
+                    "--oracle",
+                    "--output",
+                    "custom",
+                    "--llm-timeout",
+                    "300",
+                    "--batch-fail-fast",
+                ]
+            ),
+            ["--oracle", "--llm-timeout", "300"],
+        )
 
     def test_child_cli_args_removes_explicit_problem_list(self) -> None:
-        self.assertEqual(child_cli_args([
-            "--problems", "p02580", "p02661", "p03862",
-            "--judge=remote",
-            "--output=custom",
-        ]), ["--judge=remote"])
+        self.assertEqual(
+            child_cli_args(
+                [
+                    "--problems",
+                    "p02580",
+                    "p02661",
+                    "p03862",
+                    "--judge=remote",
+                    "--output=custom",
+                ]
+            ),
+            ["--judge=remote"],
+        )
 
     def test_degraded_report_counts_as_completed_not_failed(self) -> None:
         TEST_TMP.mkdir(exist_ok=True)
@@ -125,30 +165,39 @@ class MainBatchTests(unittest.TestCase):
             make_problem(problems, "p02548")
             output = root / "output"
             args = argparse.Namespace(
-                statement=None, resume_oracle=None, oracle_cache=None,
-                problem_range=None, problems=["p02548"], output=output,
+                statement=None,
+                resume_oracle=None,
+                oracle_cache=None,
+                problem_range=None,
+                problems=["p02548"],
+                output=output,
                 batch_fail_fast=False,
             )
 
             def fake_run(command, **kwargs):
                 dest = Path(command[command.index("--output") + 1])
                 dest.mkdir(parents=True)
-                (dest / "report.json").write_text(json.dumps({
-                    "quality_status": "degraded",
-                    "degradation_reasons": [{"stage": "generation"}],
-                    "oracle_status": "completed",
-                    "cases": [{}],
-                }), encoding="utf-8")
+                (dest / "report.json").write_text(
+                    json.dumps(
+                        {
+                            "quality_status": "degraded",
+                            "degradation_reasons": [{"stage": "generation"}],
+                            "oracle_status": "completed",
+                            "cases": [{}],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
                 return subprocess.CompletedProcess(command, 0)
 
-            with patch("main.ROOT", root), \
-                    patch("main.subprocess.run", side_effect=fake_run), \
-                    redirect_stdout(io.StringIO()):
+            with (
+                patch("main.ROOT", root),
+                patch("main.subprocess.run", side_effect=fake_run),
+                redirect_stdout(io.StringIO()),
+            ):
                 run_batch(args, [], argparse.ArgumentParser())
 
-            saved = json.loads(
-                (output / "batch-report.json").read_text(encoding="utf-8")
-            )
+            saved = json.loads((output / "batch-report.json").read_text(encoding="utf-8"))
             self.assertEqual(saved["degraded"], 1)
             self.assertEqual(saved["failed"], 0)
             self.assertEqual(saved["results"][0]["status"], "degraded")

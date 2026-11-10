@@ -1,4 +1,5 @@
 """Adaptive refinement use case; holdout and external pools are not inputs."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -34,6 +35,7 @@ class RefinementPolicy:
     fixed_case_quota: bool = False
     early_stop: bool = True
 
+
 @dataclass
 class RefinementState:
     previous_tnr: float | None = None
@@ -42,6 +44,7 @@ class RefinementState:
     previous_killed: int = 0
     previous_rejected_count: int = 0
     stalled_rounds: int = 0
+
 
 @dataclass(frozen=True)
 class RefinementResult:
@@ -54,6 +57,7 @@ class RefinementResult:
     candidate_contexts: dict[str, dict]
     iteration: int
 
+
 def write_candidate_contexts(store, context_dir: Path, contexts: dict[str, dict]) -> None:
     candidates_dir = context_dir / "candidates"
     candidates_dir.mkdir(parents=True, exist_ok=True)
@@ -62,14 +66,30 @@ def write_candidate_contexts(store, context_dir: Path, contexts: dict[str, dict]
 
 
 class RefinementRunner:
-    def __init__(self, case_generator, execution, references, checker, policy: RefinementPolicy, store: RunStore | None = None):
+    def __init__(
+        self, case_generator, execution, references, checker, policy: RefinementPolicy, store: RunStore | None = None
+    ):
         self.store = store or default_run_store()
         self.case_generator, self.execution, self.references = case_generator, execution, references
         self.checker, self.policy = checker, policy
 
-    def run(self, problem_id, statement, output, iterations, test_model, validator,
-            correct, candidates, candidate_ac, development_wrong, all_compiles,
-            official_samples, certification_records, pool_summary) -> RefinementResult:
+    def run(
+        self,
+        problem_id,
+        statement,
+        output,
+        iterations,
+        test_model,
+        validator,
+        correct,
+        candidates,
+        candidate_ac,
+        development_wrong,
+        all_compiles,
+        official_samples,
+        certification_records,
+        pool_summary,
+    ) -> RefinementResult:
         requested_wrong = pool_summary["requested_wrong_candidates"]
         active_wrong_count = pool_summary["validated_wrong_candidates"]
         strict_verified_count = pool_summary["strict_sample_preserving_verified"]
@@ -82,21 +102,26 @@ class RefinementRunner:
         context_dir = output / "context"
         audits_dir = context_dir / "audits"
         audits_dir.mkdir(parents=True, exist_ok=True)
-        certification_by_id = {
-            row["solution_id"]: row for row in certification_records if row["verified"]
-        }
+        certification_by_id = {row["solution_id"]: row for row in certification_records if row["verified"]}
         candidate_contexts = {
             solution.id: build_candidate_context(
-                solution, certification_by_id[solution.id],
-                self.store.read_text(solution.source, errors="replace")
+                solution, certification_by_id[solution.id], self.store.read_text(solution.source, errors="replace")
             )
             for solution in development_wrong
         }
         write_candidate_contexts(self.store, context_dir, candidate_contexts)
         feedback = build_feedback(
-            None, development_wrong, [], candidate_contexts,
-            cases, quarantined, [], [], test_model,
-            coverage_summary(test_model, cases), {},
+            None,
+            development_wrong,
+            [],
+            candidate_contexts,
+            cases,
+            quarantined,
+            [],
+            [],
+            test_model,
+            coverage_summary(test_model, cases),
+            {},
         )
         latest = {}
         state = RefinementState()
@@ -134,18 +159,15 @@ class RefinementRunner:
             feedback["quota_basis"] = quota_basis
             self.store.write_json(refinement_dir / f"feedback-{iteration}.json", feedback)
             with self.execution._waiting(
-                "LLM sinh baseline theo coverage" if iteration == 0
+                "LLM sinh baseline theo coverage"
+                if iteration == 0
                 else f"LLM sinh testcase thích nghi vòng {iteration + 1}",
                 component="generation.testcases",
             ):
                 plan = (
-                    self.case_generator.generate_baseline(
-                        statement, test_model, iteration, min_cases, max_cases
-                    )
-                    if iteration == 0 else
-                    self.case_generator.generate(
-                        statement, feedback, iteration, min_cases, max_cases
-                    )
+                    self.case_generator.generate_baseline(statement, test_model, iteration, min_cases, max_cases)
+                    if iteration == 0
+                    else self.case_generator.generate(statement, feedback, iteration, min_cases, max_cases)
                 )
             if not isinstance(plan, dict):
                 raise ValueError("Case generator must return a plan object")
@@ -165,24 +187,41 @@ class RefinementRunner:
             round_rejected: list[dict] = []
 
             certification_state = CaseCertificationState(
-                cases, hashes, case_intents, quarantined, round_certified, round_rejected)
+                cases, hashes, case_intents, quarantined, round_certified, round_rejected
+            )
             case_certifier = CaseCertification(
-                self.execution, self.references, self.checker, validator, correct,
-                test_model, problem_id, iteration, certification_state)
+                self.execution,
+                self.references,
+                self.checker,
+                validator,
+                correct,
+                test_model,
+                problem_id,
+                iteration,
+                certification_state,
+            )
             proposal_runner = CaseProposalRunner(
-                case_certifier, self.case_generator, self.execution, statement,
-                feedback, self.policy.input_repair_attempts)
+                case_certifier,
+                self.case_generator,
+                self.execution,
+                statement,
+                feedback,
+                self.policy.input_repair_attempts,
+            )
 
             if iteration == 0:
-                proposal_runner.certify([
-                    {
-                        "input": input_text,
-                        "family": "official-sample",
-                        "official_expected": expected,
-                        "coverage_tags": [],
-                    }
-                    for input_text, expected in official_samples
-                ], "official-sample")
+                proposal_runner.certify(
+                    [
+                        {
+                            "input": input_text,
+                            "family": "official-sample",
+                            "official_expected": expected,
+                            "coverage_tags": [],
+                        }
+                        for input_text, expected in official_samples
+                    ],
+                    "official-sample",
+                )
             proposal_runner.certify(generated_cases[:requested_count], "initial-plan")
 
             for top_up_round in range(1, self.policy.top_up_rounds + 1):
@@ -191,8 +230,11 @@ class RefinementRunner:
                     break
                 top_up_feedback = build_feedback(
                     None,
-                    development_wrong if iteration == 0 else [
-                        solution for solution in development_wrong
+                    development_wrong
+                    if iteration == 0
+                    else [
+                        solution
+                        for solution in development_wrong
                         if candidate_contexts[solution.id]["status"] in {"active", "survived"}
                     ],
                     [],
@@ -214,8 +256,7 @@ class RefinementRunner:
                     ),
                 }
                 with self.execution._waiting(
-                    f"LLM top-up {missing} testcase vòng {iteration + 1}, "
-                    f"lần {top_up_round}",
+                    f"LLM top-up {missing} testcase vòng {iteration + 1}, lần {top_up_round}",
                     component="generation.testcases",
                 ):
                     top_up_plan = self.case_generator.top_up(
@@ -239,19 +280,12 @@ class RefinementRunner:
             self.execution._log(f"Chấm {len(candidates)} code LLM trên {len(cases)} testcase")
             latest = self.execution._judge_pool(candidates, cases, all_compiles, "LLM")
             metrics_llm = metrics(candidates, latest, "candidate_ac", "candidate_wa")
-            survivors = [
-                solution for solution in development_wrong
-                if latest[solution.id].verdict == "PASS"
-            ]
-            failed_correct_solutions = [
-                solution for solution in candidate_ac
-                if latest[solution.id].verdict != "PASS"
-            ]
+            survivors = [solution for solution in development_wrong if latest[solution.id].verdict == "PASS"]
+            failed_correct_solutions = [solution for solution in candidate_ac if latest[solution.id].verdict != "PASS"]
             coverage_state = coverage_summary(test_model, cases)
             killed_count = len(development_wrong) - len(survivors)
             if iteration > 0:
-                if (coverage_state["covered"] <= state.previous_covered
-                        and killed_count <= state.previous_killed):
+                if coverage_state["covered"] <= state.previous_covered and killed_count <= state.previous_killed:
                     state.stalled_rounds += 1
                 else:
                     state.stalled_rounds = 0
@@ -265,24 +299,37 @@ class RefinementRunner:
                 f"cách ly {len(quarantined)} test"
             )
 
-            record_round_feedback(development_wrong, candidate_contexts, round_certified,
-                                  case_intents, latest, iteration, self.execution._checked_result)
+            record_round_feedback(
+                development_wrong,
+                candidate_contexts,
+                round_certified,
+                case_intents,
+                latest,
+                iteration,
+                self.execution._checked_result,
+            )
 
             stop_status = evaluate_stop(
-                metrics_llm, coverage_state, iteration=iteration, iterations=iterations,
-                case_count=len(cases), survivor_count=len(survivors), stalled_rounds=state.stalled_rounds,
-                min_iterations=self.policy.min_iterations, min_total_cases=self.policy.min_total_cases,
+                metrics_llm,
+                coverage_state,
+                iteration=iteration,
+                iterations=iterations,
+                case_count=len(cases),
+                survivor_count=len(survivors),
+                stalled_rounds=state.stalled_rounds,
+                min_iterations=self.policy.min_iterations,
+                min_total_cases=self.policy.min_total_cases,
                 critical_coverage_target=self.policy.critical_coverage_target,
                 normal_coverage_target=self.policy.normal_coverage_target,
-                stall_rounds_to_stop=self.policy.stall_rounds_to_stop)
+                stall_rounds_to_stop=self.policy.stall_rounds_to_stop,
+            )
             meets_stop_criteria = stop_status["met"]
 
             keep_refining = not meets_stop_criteria or not self.policy.early_stop
             if keep_refining and iteration < iterations - 1:
                 if survivors:
                     with self.execution._waiting(
-                        f"LLM audit batch {len(survivors)} survivor sau vòng "
-                        f"{iteration + 1}",
+                        f"LLM audit batch {len(survivors)} survivor sau vòng {iteration + 1}",
                         component="certification.survivor_audit",
                     ):
                         batch_audits = self.case_generator.audit_batch(
@@ -290,20 +337,20 @@ class RefinementRunner:
                             [candidate_contexts[item.id] for item in survivors],
                             iteration,
                         )
-                    audits_by_id = {
-                        row.get("solution_id"): row
-                        for row in batch_audits if isinstance(row, dict)
-                    }
+                    audits_by_id = {row.get("solution_id"): row for row in batch_audits if isinstance(row, dict)}
                     audit_results = []
                     for survivor in survivors:
-                        audit = audits_by_id.get(survivor.id, {
-                            "classification": "insufficient_evidence",
-                            "revised_bug_hypothesis": "",
-                            "reasoning": "batch audit returned no item",
-                            "confidence": 0.0,
-                            "failed_hypotheses": [],
-                            "counterexample": None,
-                        })
+                        audit = audits_by_id.get(
+                            survivor.id,
+                            {
+                                "classification": "insufficient_evidence",
+                                "revised_bug_hypothesis": "",
+                                "reasoning": "batch audit returned no item",
+                                "confidence": 0.0,
+                                "failed_hypotheses": [],
+                                "counterexample": None,
+                            },
+                        )
                         audit_results.append((survivor, audit))
                 else:
                     audit_results = []
@@ -314,13 +361,11 @@ class RefinementRunner:
                     candidate_context["audits"].append(audit_record)
                     candidate_context["latest_audit"] = audit_record
                     for hypothesis in audit.get("failed_hypotheses", []):
-                        if (isinstance(hypothesis, str)
-                                and hypothesis not in candidate_context["failed_hypotheses"]):
+                        if isinstance(hypothesis, str) and hypothesis not in candidate_context["failed_hypotheses"]:
                             candidate_context["failed_hypotheses"].append(hypothesis)
                     self.store.write_json(audits_dir / f"{survivor.id}-round-{iteration}.json", audit_record)
                     self.execution._log(
-                        f"Audit {survivor.id}: {audit['classification']} "
-                        f"(confidence={audit['confidence']})"
+                        f"Audit {survivor.id}: {audit['classification']} (confidence={audit['confidence']})"
                     )
             write_candidate_contexts(self.store, context_dir, candidate_contexts)
             snapshot = {
@@ -346,9 +391,7 @@ class RefinementRunner:
                     "requested": requested_wrong,
                     "verified": active_wrong_count,
                     "witness_verified": strict_verified_count,
-                    "official_sample_fallback": len(
-                        fallback_sample_mutants_used
-                    ),
+                    "official_sample_fallback": len(fallback_sample_mutants_used),
                     "development": len(development_wrong),
                     "holdout": holdout_count,
                     "survivors": len(survivors),
@@ -365,9 +408,12 @@ class RefinementRunner:
             feedback = build_feedback(
                 metrics_llm,
                 survivors,
-                [build_source_feedback(solution, latest[solution.id],
-                     self.store.read_text(solution.source, errors="replace"))
-                 for solution in failed_correct_solutions],
+                [
+                    build_source_feedback(
+                        solution, latest[solution.id], self.store.read_text(solution.source, errors="replace")
+                    )
+                    for solution in failed_correct_solutions
+                ],
                 candidate_contexts,
                 cases,
                 quarantined,
@@ -378,5 +424,6 @@ class RefinementRunner:
                 quota_basis,
             )
 
-        return RefinementResult(cases, quarantined, latest, coverage_state, stop_reason,
-                                snapshot, candidate_contexts, iteration)
+        return RefinementResult(
+            cases, quarantined, latest, coverage_state, stop_reason, snapshot, candidate_contexts, iteration
+        )

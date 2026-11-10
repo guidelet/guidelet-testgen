@@ -21,9 +21,7 @@ class Checker(ABC):
     @abstractmethod
     def accepts(self, actual: str, expected: str | None) -> bool: ...
 
-    def accepts_case(
-        self, actual: str, expected: str | None, input_text: str
-    ) -> bool:
+    def accepts_case(self, actual: str, expected: str | None, input_text: str) -> bool:
         """Check one output with access to stdin when a special judge needs it."""
         return self.accepts(actual, expected)
 

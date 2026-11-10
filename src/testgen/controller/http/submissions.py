@@ -33,14 +33,17 @@ def create_submission_router(
         status_code=status.HTTP_202_ACCEPTED,
     )
     def create_submission(
-        chat_id: str, body: CreateSubmissionRequest,
+        chat_id: str,
+        body: CreateSubmissionRequest,
     ) -> SubmissionResponse:
         chat = service.chats.get(chat_id)
         if chat is None or (request_owner.get() != "legacy" and chat.owner_id != request_owner.get()):
             raise HTTPException(status_code=404, detail="chat not found")
         try:
             submission = submit(
-                chat_id=chat_id, language=body.language, source=body.source,
+                chat_id=chat_id,
+                language=body.language,
+                source=body.source,
             )
         except SuiteNotReadyForSubmissionError:
             raise HTTPException(status_code=409, detail="SUITE_NOT_READY") from None
@@ -49,7 +52,8 @@ def create_submission_router(
         return SubmissionResponse.from_entity(submission)
 
     @router.get(
-        "/submissions/{submission_id}", response_model=SubmissionResponse,
+        "/submissions/{submission_id}",
+        response_model=SubmissionResponse,
     )
     def get_submission(submission_id: str) -> SubmissionResponse:
         try:

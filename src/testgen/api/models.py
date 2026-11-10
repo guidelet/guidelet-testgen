@@ -80,13 +80,10 @@ class CreateBatchRequest(StrictModel):
             raise ValueError("problem_id must be unique within a job")
         if self.options.oracle:
             invalid = [
-                value for value in ids
-                if len(value) != 6 or not value.startswith("p") or not value[1:].isdigit()
+                value for value in ids if len(value) != 6 or not value.startswith("p") or not value[1:].isdigit()
             ]
             if invalid:
-                raise ValueError(
-                    "oracle=true requires CodeNet-style pNNNNN IDs"
-                )
+                raise ValueError("oracle=true requires CodeNet-style pNNNNN IDs")
         return self
 
 

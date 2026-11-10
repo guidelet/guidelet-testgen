@@ -14,9 +14,7 @@ import pyarrow.parquet as pq
 
 
 def rank(problem_id: str, row: dict) -> str:
-    return hashlib.sha256(
-        f"{problem_id}:{row['submission_id']}".encode()
-    ).hexdigest()
+    return hashlib.sha256(f"{problem_id}:{row['submission_id']}".encode()).hexdigest()
 
 
 def add_bytes(archive: tarfile.TarFile, name: str, body: bytes) -> None:
@@ -36,21 +34,14 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     problems = [args.problem] if args.problem else list(args.problems)
-    if any(
-        not problem.startswith("p")
-        or len(problem) != 6
-        or not problem[1:].isdigit()
-        for problem in problems
-    ):
+    if any(not problem.startswith("p") or len(problem) != 6 or not problem[1:].isdigit() for problem in problems):
         raise ValueError("Invalid problem id")
     if len(set(problems)) != len(problems):
         raise ValueError("Duplicate problem id")
     if not 1 <= args.limit <= 100:
         raise ValueError("limit must be 1..100")
 
-    runtime_data = json.loads(
-        args.runtime_config.read_text(encoding="utf-8")
-    )
+    runtime_data = json.loads(args.runtime_config.read_text(encoding="utf-8"))
     extensions = {}
     for row in runtime_data["runtimes"]:
         language, extension = row["language"], row["extension"]
@@ -58,9 +49,7 @@ def main() -> None:
             raise ValueError(f"Inconsistent extension for {language}")
         extensions[language] = extension
 
-    submissions = ds.dataset(
-        str(args.root / "submissions"), format="parquet"
-    )
+    submissions = ds.dataset(str(args.root / "submissions"), format="parquet")
     rows = submissions.to_table(
         filter=ds.field("problem_id").isin(problems)
         & ds.field("status").isin(["Accepted", "Wrong Answer"])
@@ -71,24 +60,15 @@ def main() -> None:
         selected = []
         for label in ("Accepted", "Wrong Answer"):
             candidates = sorted(
-                (
-                    row for row in rows
-                    if row["problem_id"] == problem and row["status"] == label
-                ),
+                (row for row in rows if row["problem_id"] == problem and row["status"] == label),
                 key=lambda row: rank(problem, row),
             )
             selected.extend(candidates[: args.limit])
         selected_by_problem[problem] = selected
 
-    ids = {
-        row["submission_id"]
-        for selected in selected_by_problem.values()
-        for row in selected
-    }
+    ids = {row["submission_id"] for selected in selected_by_problem.values() for row in selected}
     code = ds.dataset(str(args.root / "code"), format="parquet")
-    code_rows = code.to_table(
-        filter=ds.field("submission_id").isin(sorted(ids))
-    ).to_pylist()
+    code_rows = code.to_table(filter=ds.field("submission_id").isin(sorted(ids))).to_pylist()
     by_id = {row["submission_id"]: row for row in code_rows}
     if len(by_id) < len(ids):
         raise RuntimeError(f"Missing {len(ids) - len(by_id)} source rows")
@@ -102,9 +82,7 @@ def main() -> None:
                 filters=[("problem_id", "==", problem)],
             ).to_pylist()
             if len(descriptions) != 1:
-                raise RuntimeError(
-                    f"Problem statement missing or duplicated: {problem}"
-                )
+                raise RuntimeError(f"Problem statement missing or duplicated: {problem}")
             add_bytes(
                 archive,
                 prefix + "statement.html",
@@ -114,16 +92,9 @@ def main() -> None:
             for row in selected_by_problem[problem]:
                 submission_id = row["submission_id"]
                 raw = by_id[submission_id].get("code_raw")
-                raw = (
-                    bytes(raw)
-                    if raw is not None
-                    else (by_id[submission_id].get("code") or "").encode("utf-8")
-                )
+                raw = bytes(raw) if raw is not None else (by_id[submission_id].get("code") or "").encode("utf-8")
                 label = "AC" if row["status"] == "Accepted" else "WA"
-                relative_name = (
-                    f"sources/{label}/{row['language']}/"
-                    f"{submission_id}{extensions[row['language']]}"
-                )
+                relative_name = f"sources/{label}/{row['language']}/{submission_id}{extensions[row['language']]}"
                 add_bytes(archive, prefix + relative_name, raw)
                 manifest.append(
                     {
@@ -145,12 +116,8 @@ def main() -> None:
                 {
                     "problem": problem,
                     "count": len(manifest),
-                    "Accepted": sum(
-                        row["label"] == "Accepted" for row in manifest
-                    ),
-                    "Wrong Answer": sum(
-                        row["label"] == "Wrong Answer" for row in manifest
-                    ),
+                    "Accepted": sum(row["label"] == "Accepted" for row in manifest),
+                    "Wrong Answer": sum(row["label"] == "Wrong Answer" for row in manifest),
                 }
             )
 

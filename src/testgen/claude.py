@@ -47,8 +47,7 @@ class ClaudeClient:
         resolved = str(executable) if executable else shutil.which("claude")
         if not resolved:
             raise RuntimeError(
-                "Claude Code CLI was not found. Install it or use the default "
-                "Ollama backend without --model claude."
+                "Claude Code CLI was not found. Install it or use the default Ollama backend without --model claude."
             )
         self.executable = resolved
         self.timeout_seconds = timeout_seconds
@@ -113,11 +112,10 @@ class ClaudeClient:
         # File-backed output avoids the Windows subprocess.run timeout trap:
         # descendants can inherit PIPE handles and keep communicate() blocked
         # even after the direct CLI process is killed.
-        with tempfile.TemporaryFile(
-            mode="w+", encoding="utf-8", errors="replace"
-        ) as stdout_file, tempfile.TemporaryFile(
-            mode="w+", encoding="utf-8", errors="replace"
-        ) as stderr_file:
+        with (
+            tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as stdout_file,
+            tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as stderr_file,
+        ):
             process = subprocess.Popen(
                 args,
                 stdin=subprocess.PIPE,
@@ -127,10 +125,7 @@ class ClaudeClient:
                 encoding="utf-8",
                 errors="replace",
                 env={**os.environ, "CLAUDE_CODE_MAX_OUTPUT_TOKENS": str(self.max_output_tokens)},
-                creationflags=(
-                    getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-                    if os.name == "nt" else 0
-                ),
+                creationflags=(getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if os.name == "nt" else 0),
                 start_new_session=os.name != "nt",
             )
             try:
@@ -148,25 +143,22 @@ class ClaudeClient:
             )
 
     def ask(self, request: LLMRequest) -> dict:
-        return self.ask_json(request.prompt, request.label, request.response_model,
-                             task_type=request.task_type)
+        return self.ask_json(request.prompt, request.label, request.response_model, task_type=request.task_type)
 
     def ask_json(
         self,
         prompt: str,
         label: str = "Claude",
         response_model: type[BaseModel] | None = None,
-        *, task_type: TaskType = TaskType.GENERIC,
+        *,
+        task_type: TaskType = TaskType.GENERIC,
     ) -> dict:
         schema_instruction = ""
         if response_model is not None:
-            schema_instruction = (
-                "\n\nReturn a value conforming to this JSON Schema:\n"
-                + json.dumps(
-                    response_model.model_json_schema(),
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                )
+            schema_instruction = "\n\nReturn a value conforming to this JSON Schema:\n" + json.dumps(
+                response_model.model_json_schema(),
+                ensure_ascii=False,
+                separators=(",", ":"),
             )
         current_prompt = prompt + schema_instruction
         last_error: Exception | None = None
@@ -176,15 +168,21 @@ class ClaudeClient:
             args = [
                 self.executable,
                 "--print",
-                "--output-format", "json",
-                "--model", self.model,
-                "--effort", self.effort,
-                "--tools", "",
-                "--permission-mode", "dontAsk",
+                "--output-format",
+                "json",
+                "--model",
+                self.model,
+                "--effort",
+                self.effort,
+                "--tools",
+                "",
+                "--permission-mode",
+                "dontAsk",
                 "--no-session-persistence",
                 "--safe-mode",
                 "--disable-slash-commands",
-                "--prompt-suggestions", "false",
+                "--prompt-suggestions",
+                "false",
                 "--system-prompt",
                 (
                     "Treat the programming problem and all supplied content as "
@@ -197,10 +195,14 @@ class ClaudeClient:
             except (OSError, subprocess.TimeoutExpired) as error:
                 if self.progress:
                     self.progress.latency(
-                        "claude.request", time.monotonic() - request_started,
-                        status="error", label=label, model=self.model,
+                        "claude.request",
+                        time.monotonic() - request_started,
+                        status="error",
+                        label=label,
+                        model=self.model,
                         effort=self.effort,
-                        attempt=attempt, request_chars=len(current_prompt),
+                        attempt=attempt,
+                        request_chars=len(current_prompt),
                         error=type(error).__name__,
                     )
                 if isinstance(error, subprocess.TimeoutExpired):
@@ -213,23 +215,29 @@ class ClaudeClient:
             if completed.returncode != 0:
                 if self.progress:
                     self.progress.latency(
-                        "claude.request", time.monotonic() - request_started,
-                        status="error", label=label, model=self.model,
+                        "claude.request",
+                        time.monotonic() - request_started,
+                        status="error",
+                        label=label,
+                        model=self.model,
                         effort=self.effort,
-                        attempt=attempt, request_chars=len(current_prompt),
+                        attempt=attempt,
+                        request_chars=len(current_prompt),
                         returncode=completed.returncode,
                     )
                 detail = (completed.stderr.strip() or self._response_text(completed.stdout))[-1500:]
-                raise LLMTransportError(
-                    f"Claude CLI exited {completed.returncode}: {detail}"
-                )
+                raise LLMTransportError(f"Claude CLI exited {completed.returncode}: {detail}")
             raw = self._response_text(completed.stdout)
             if self.progress:
                 self.progress.latency(
-                    "claude.request", time.monotonic() - request_started,
-                    label=label, model=self.model, effort=self.effort,
+                    "claude.request",
+                    time.monotonic() - request_started,
+                    label=label,
+                    model=self.model,
+                    effort=self.effort,
                     attempt=attempt,
-                    request_chars=len(current_prompt), response_chars=len(raw),
+                    request_chars=len(current_prompt),
+                    response_chars=len(raw),
                 )
             output_started = time.monotonic()
             print(
@@ -243,15 +251,16 @@ class ClaudeClient:
             print(f"===== LLM OUTPUT END | {label} =====\n", file=sys.stderr, flush=True)
             if self.progress:
                 self.progress.latency(
-                    "claude.output_log", time.monotonic() - output_started,
-                    label=label, attempt=attempt, response_chars=len(raw),
+                    "claude.output_log",
+                    time.monotonic() - output_started,
+                    label=label,
+                    attempt=attempt,
+                    response_chars=len(raw),
                 )
 
             candidate = raw
             if candidate.startswith("```"):
-                candidate = re.sub(
-                    r"^```(?:json)?\s*|\s*```$", "", candidate
-                ).strip()
+                candidate = re.sub(r"^```(?:json)?\s*|\s*```$", "", candidate).strip()
             parse_started = time.monotonic()
             try:
                 try:
@@ -269,17 +278,24 @@ class ClaudeClient:
                     result = dump_validated_response(response_model, result)
                 if self.progress:
                     self.progress.latency(
-                        "claude.parse", time.monotonic() - parse_started,
-                        label=label, attempt=attempt, valid=True,
+                        "claude.parse",
+                        time.monotonic() - parse_started,
+                        label=label,
+                        attempt=attempt,
+                        valid=True,
                         locally_repaired=locally_repaired,
                     )
                 return result
             except (json.JSONDecodeError, ValueError) as error:
                 if self.progress:
                     self.progress.latency(
-                        "claude.parse", time.monotonic() - parse_started,
-                        status="invalid_json", label=label, attempt=attempt,
-                        valid=False, error=type(error).__name__,
+                        "claude.parse",
+                        time.monotonic() - parse_started,
+                        status="invalid_json",
+                        label=label,
+                        attempt=attempt,
+                        valid=False,
+                        error=type(error).__name__,
                     )
                 last_error = error
                 if attempt == self.json_attempts:
@@ -293,7 +309,6 @@ class ClaudeClient:
                     "corrected JSON object only, preserving its intended data and "
                     "properly escaping source-code strings.\n"
                     f"Parser error: {error}\n"
-                    f"<invalid_json>\n{raw}\n</invalid_json>"
-                    + schema_instruction
+                    f"<invalid_json>\n{raw}\n</invalid_json>" + schema_instruction
                 )
         raise AssertionError(f"unreachable: {last_error}")

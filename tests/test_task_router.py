@@ -46,10 +46,7 @@ class TaskRoutingLLMClientTests(unittest.TestCase):
             self.ollama,
             {task: self.finetuned for task in FINETUNED_TESTGEN_TASKS},
             default_name="Ollama/general",
-            task_names={
-                task: "llama-server/gemma4-testgen"
-                for task in FINETUNED_TESTGEN_TASKS
-            },
+            task_names={task: "llama-server/gemma4-testgen" for task in FINETUNED_TESTGEN_TASKS},
             progress=self.progress,
         )
 
@@ -57,11 +54,7 @@ class TaskRoutingLLMClientTests(unittest.TestCase):
         for task in TaskType:
             with self.subTest(task=task):
                 result = self.router.ask(LLMRequest(task, "prompt"))
-                expected = (
-                    "gemma4-testgen"
-                    if task in FINETUNED_TESTGEN_TASKS
-                    else "ollama"
-                )
+                expected = "gemma4-testgen" if task in FINETUNED_TESTGEN_TASKS else "ollama"
                 self.assertEqual(result["provider"], expected)
 
         self.assertEqual(
@@ -104,20 +97,21 @@ class TaskRoutingLLMClientTests(unittest.TestCase):
         self.assertEqual(result["provider"], "ollama")
         self.assertEqual(len(failing.requests), 1)
         self.assertEqual(len(self.ollama.requests), 1)
-        self.assertTrue(any("fallback=Ollama/general" in row
-                            for row in self.progress.messages))
+        self.assertTrue(any("fallback=Ollama/general" in row for row in self.progress.messages))
 
     def test_optional_task_returns_neutral_when_both_routes_fail(self) -> None:
         router = TaskRoutingLLMClient(
             FailingClient(LLMTransportError("ollama down")),
-            {TaskType.GENERATE_CASES:
-             FailingClient(LLMTransportError("llama down"))},
+            {TaskType.GENERATE_CASES: FailingClient(LLMTransportError("llama down"))},
         )
 
-        result = router.ask(LLMRequest(
-            TaskType.GENERATE_CASES, "prompt",
-            failure_policy=FailurePolicy.OPTIONAL,
-        ))
+        result = router.ask(
+            LLMRequest(
+                TaskType.GENERATE_CASES,
+                "prompt",
+                failure_policy=FailurePolicy.OPTIONAL,
+            )
+        )
 
         self.assertEqual(result["cases"], [])
         self.assertEqual(result["requested_count"], 0)
@@ -125,8 +119,7 @@ class TaskRoutingLLMClientTests(unittest.TestCase):
     def test_required_task_raises_when_both_routes_fail(self) -> None:
         router = TaskRoutingLLMClient(
             FailingClient(LLMTransportError("ollama down")),
-            {TaskType.GENERATE_CASES:
-             FailingClient(LLMTransportError("llama down"))},
+            {TaskType.GENERATE_CASES: FailingClient(LLMTransportError("llama down"))},
         )
 
         with self.assertRaisesRegex(LLMTransportError, "All routed"):

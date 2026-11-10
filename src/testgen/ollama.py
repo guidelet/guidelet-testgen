@@ -1,4 +1,5 @@
 """Compatibility imports for the original public API."""
+
 import urllib.request
 
 from .generation.cases import CaseGenerationService as OllamaCaseGenerator

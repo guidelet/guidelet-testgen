@@ -35,19 +35,30 @@ def test_admin_sees_other_users_statement_tests_and_messages(tmp_path, monkeypat
     now = datetime.now(UTC).isoformat()
     artifact = tmp_path / "suite"
     artifact.mkdir()
-    (artifact / "report.json").write_text(json.dumps({"cases": [
-        {"input": "1 2\n", "expected": "3\n", "family": "sample"},
-    ]}), encoding="utf-8")
+    (artifact / "report.json").write_text(
+        json.dumps(
+            {
+                "cases": [
+                    {"input": "1 2\n", "expected": "3\n", "family": "sample"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
     with sqlite3.connect(db_path) as db:
-        db.execute("INSERT INTO chat_messages VALUES (?, ?, ?, ?, ?)",
-                   ("msg_1", chat.id, "user", "Help me solve this", now))
-        db.execute("""INSERT INTO generation_jobs
+        db.execute(
+            "INSERT INTO chat_messages VALUES (?, ?, ?, ?, ?)", ("msg_1", chat.id, "user", "Help me solve this", now)
+        )
+        db.execute(
+            """INSERT INTO generation_jobs
             (id, chat_id, problem_version_id, status, stage, completed_units,
              total_units, percent, created_at) VALUES (?, ?, ?, ?, ?, 1, 1, 100, ?)""",
-            ("job_1", chat.id, chat.problem_version.id, "succeeded", "done", now))
-        db.execute("""INSERT INTO test_suites VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            ("suite_1", chat.problem_version.id, "job_1", "ready", 1, "ready",
-             "hash", str(artifact), now))
+            ("job_1", chat.id, chat.problem_version.id, "succeeded", "done", now),
+        )
+        db.execute(
+            """INSERT INTO test_suites VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            ("suite_1", chat.problem_version.id, "job_1", "ready", 1, "ready", "hash", str(artifact), now),
+        )
         db.execute("UPDATE chats SET active_suite_id = ? WHERE id = ?", ("suite_1", chat.id))
 
     with TestClient(app) as client:

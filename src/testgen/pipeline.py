@@ -1,4 +1,5 @@
 """Compatibility API for existing pipeline callers."""
+
 from .application.run_pipeline import RunPipeline as Pipeline
 from .evaluation.metrics import metrics
 from .policies import dynamic_case_bounds

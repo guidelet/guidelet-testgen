@@ -11,10 +11,16 @@ from .submissions import CreateSubmissionRequest, SubmissionResponse
 from .suites import TestSuiteResponse
 
 __all__ = [
-    "ChatResponse", "ChatDetailResponse", "ChatMessageResponse",
-    "CreateChatRequest", "StartChatRequest",
-    "CreateGenerationJobRequest", "GenerationJobResponse",
-    "ProductGenerationOptions", "ProgressEventResponse",
+    "ChatResponse",
+    "ChatDetailResponse",
+    "ChatMessageResponse",
+    "CreateChatRequest",
+    "StartChatRequest",
+    "CreateGenerationJobRequest",
+    "GenerationJobResponse",
+    "ProductGenerationOptions",
+    "ProgressEventResponse",
     "TestSuiteResponse",
-    "CreateSubmissionRequest", "SubmissionResponse",
+    "CreateSubmissionRequest",
+    "SubmissionResponse",
 ]

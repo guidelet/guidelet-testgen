@@ -49,8 +49,7 @@ class FakeResponder:
 def test_chat_lifecycle_is_account_scoped_and_generation_is_explicit():
     root = Path(__file__).resolve().parents[1]
     with TemporaryDirectory(dir=root / ".test-tmp") as temp:
-        app = create_app(project_root=root, jobs_root=Path(temp) / "jobs",
-                         chat_db_path=Path(temp) / "product.db")
+        app = create_app(project_root=root, jobs_root=Path(temp) / "jobs", chat_db_path=Path(temp) / "product.db")
         app.state.conversations.responder = FakeResponder()
         owner_token = request_owner.set("usr_alice")
         try:
@@ -70,12 +69,21 @@ def test_chat_lifecycle_is_account_scoped_and_generation_is_explicit():
                 time.sleep(0.01)
             assert run["status"] == "succeeded"
             assert [event["status"] for event in conversations.run_events(chat.id, run_id)] == [
-                "queued", "running", "delta", "delta", "succeeded",
+                "queued",
+                "running",
+                "delta",
+                "delta",
+                "succeeded",
             ]
-            assert "".join(event["delta"] for event in conversations.run_events(chat.id, run_id)
-                           if event["status"] == "delta") == "## Cách làm\n\nCộng hai số rồi in kết quả."
+            assert (
+                "".join(
+                    event["delta"] for event in conversations.run_events(chat.id, run_id) if event["status"] == "delta"
+                )
+                == "## Cách làm\n\nCộng hai số rồi in kết quả."
+            )
             assert [item.content for item in conversations.messages(chat.id)] == [
-                "Giải thích cách cộng", "## Cách làm\n\nCộng hai số rồi in kết quả.",
+                "Giải thích cách cộng",
+                "## Cách làm\n\nCộng hai số rồi in kết quả.",
             ]
             assert chats.get(chat.id).generation_job_id is None
 
@@ -109,17 +117,25 @@ def test_chat_lifecycle_is_account_scoped_and_generation_is_explicit():
 
 def test_ollama_reply_stream_emits_markdown_chunks():
     client = SimpleNamespace(
-        url="http://127.0.0.1:11434", api_style="ollama", model="local",
-        max_output_tokens=4096, timeout_seconds=5,
+        url="http://127.0.0.1:11434",
+        api_style="ollama",
+        model="local",
+        max_output_tokens=4096,
+        timeout_seconds=5,
     )
-    chat = SimpleNamespace(problem_version=SimpleNamespace(statement=STATEMENT),
-                           title="Sum")
+    chat = SimpleNamespace(problem_version=SimpleNamespace(statement=STATEMENT), title="Sum")
     user = SimpleNamespace(role=SimpleNamespace(value="user"), content="Help")
-    frames = b"\n".join(json.dumps(item).encode() for item in [
-        {"message": {"content": "## Steps\n"}, "done": False},
-        {"message": {"content": "Add two values."}, "done": False},
-        {"message": {"content": ""}, "done": True},
-    ]) + b"\n"
+    frames = (
+        b"\n".join(
+            json.dumps(item).encode()
+            for item in [
+                {"message": {"content": "## Steps\n"}, "done": False},
+                {"message": {"content": "Add two values."}, "done": False},
+                {"message": {"content": ""}, "done": True},
+            ]
+        )
+        + b"\n"
+    )
     opener = SimpleNamespace(open=MagicMock(return_value=io.BytesIO(frames)))
     with patch("urllib.request.build_opener", return_value=opener):
         chunks = list(OllamaConversationResponder(client).stream_reply(chat, [user], [], []))

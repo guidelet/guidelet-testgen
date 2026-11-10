@@ -52,7 +52,9 @@ def capture_provenance(root: Path, run_config: dict, *, judge_host: str | None =
     if image_tag:
         prefix = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", judge_host] if judge_host else []
         image_id = _command(*prefix, "docker", "image", "inspect", "--format", "{{.Id}}", image_tag)
-        repo_digest = _command(*prefix, "docker", "image", "inspect", "--format", "{{join .RepoDigests \",\"}}", image_tag)
+        repo_digest = _command(
+            *prefix, "docker", "image", "inspect", "--format", '{{join .RepoDigests ","}}', image_tag
+        )
         if repo_digest in {"<no value>", "[]", ""}:
             repo_digest = None
     deterministic_backend = run_config.get("model") in {"ollama", "task-router", "llama-server"}
@@ -64,8 +66,10 @@ def capture_provenance(root: Path, run_config: dict, *, judge_host: str | None =
         "config_sha256": {name: _hash_file(path) for name, path in paths.items()},
         "model": {
             "backend": run_config.get("model"),
-            "name": run_config.get("ollama_model") or run_config.get("llama_server_model")
-            or run_config.get("claude_model") or run_config.get("chatgpt_model"),
+            "name": run_config.get("ollama_model")
+            or run_config.get("llama_server_model")
+            or run_config.get("claude_model")
+            or run_config.get("chatgpt_model"),
             "code_model": run_config.get("code_model"),
             "task_routing": run_config.get("task_routing"),
             "temperature": 0 if deterministic_backend else None,
@@ -74,14 +78,26 @@ def capture_provenance(root: Path, run_config: dict, *, judge_host: str | None =
             "source_generation_repeat_penalty": 1.12 if deterministic_backend else None,
             "seed": run_config.get("llm_seed"),
             "max_output_tokens": run_config.get("ollama_max_tokens")
-            if run_config.get("model") == "ollama" else run_config.get("llama_server_max_tokens")
-            or run_config.get("claude_max_tokens"),
+            if run_config.get("model") == "ollama"
+            else run_config.get("llama_server_max_tokens") or run_config.get("claude_max_tokens"),
         },
-        "options": {key: run_config.get(key) for key in (
-            "iterations", "cases_per_round", "min_iterations", "min_total_cases",
-            "top_up_rounds", "correct_candidates", "wrong_candidates", "oracle",
-            "oracle_limit", "judge", "batch_size", "judge_workers",
-        )},
+        "options": {
+            key: run_config.get(key)
+            for key in (
+                "iterations",
+                "cases_per_round",
+                "min_iterations",
+                "min_total_cases",
+                "top_up_rounds",
+                "correct_candidates",
+                "wrong_candidates",
+                "oracle",
+                "oracle_limit",
+                "judge",
+                "batch_size",
+                "judge_workers",
+            )
+        },
         "judge_image": {"tag": image_tag, "image_id_sha256": image_id, "repo_digest": repo_digest},
     }
     if experiment:

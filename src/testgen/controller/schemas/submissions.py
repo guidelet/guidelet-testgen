@@ -53,7 +53,6 @@ class SubmissionResponse(BaseModel):
             started_at=submission.started_at,
             finished_at=submission.finished_at,
             results=[
-                SubmissionCaseResponse(ordinal=item.ordinal, verdict=item.verdict.value)
-                for item in submission.results
+                SubmissionCaseResponse(ordinal=item.ordinal, verdict=item.verdict.value) for item in submission.results
             ],
         )

@@ -35,23 +35,33 @@ class FallbackLLMClientTests(unittest.TestCase):
         gemma = FakeClient(error=TimeoutError("50 seconds"))
         nemotron = FakeClient(result={"cases": []})
         claude = FakeClient(result={"cases": [{"input": "unused"}]})
-        client = FallbackLLMClient([
-            ("gemma", gemma), ("nemotron", nemotron), ("claude", claude)
-        ])
+        client = FallbackLLMClient([("gemma", gemma), ("nemotron", nemotron), ("claude", claude)])
         self.assertEqual(
-            client.ask_json("prompt", label="sinh baseline theo coverage", task_type=TaskType.GENERATE_CASES, failure_policy=FailurePolicy.OPTIONAL),
+            client.ask_json(
+                "prompt",
+                label="sinh baseline theo coverage",
+                task_type=TaskType.GENERATE_CASES,
+                failure_policy=FailurePolicy.OPTIONAL,
+            ),
             {"cases": []},
         )
         self.assertEqual((gemma.calls, nemotron.calls, claude.calls), (1, 1, 0))
 
     def test_skips_optional_task_when_every_backend_fails(self):
-        client = FallbackLLMClient([
-            ("gemma", FakeClient(error=TimeoutError())),
-            ("nemotron", FakeClient(error=LLMTransportError())),
-            ("claude", FakeClient(error=LLMResponseError())),
-        ])
+        client = FallbackLLMClient(
+            [
+                ("gemma", FakeClient(error=TimeoutError())),
+                ("nemotron", FakeClient(error=LLMTransportError())),
+                ("claude", FakeClient(error=LLMResponseError())),
+            ]
+        )
         self.assertEqual(
-            client.ask_json("prompt", label="sửa batch testcase lần 1", task_type=TaskType.REPAIR_CASES, failure_policy=FailurePolicy.OPTIONAL),
+            client.ask_json(
+                "prompt",
+                label="sửa batch testcase lần 1",
+                task_type=TaskType.REPAIR_CASES,
+                failure_policy=FailurePolicy.OPTIONAL,
+            ),
             {"repairs": []},
         )
 
@@ -59,23 +69,33 @@ class FallbackLLMClientTests(unittest.TestCase):
         gemma = FakeClient(error=TimeoutError("50 seconds"))
         nemotron = FakeClient(result={"witnesses": [{"unused": True}]})
         claude = FakeClient(result={"witnesses": [{"unused": True}]})
-        client = FallbackLLMClient([
-            ("gemma", gemma), ("nemotron", nemotron), ("claude", claude)
-        ])
+        client = FallbackLLMClient([("gemma", gemma), ("nemotron", nemotron), ("claude", claude)])
         self.assertEqual(
-            client.ask_json("prompt", label="sửa witness mutant lần 1 batch 1", task_type=TaskType.REPAIR_WITNESSES, failure_policy=FailurePolicy.OPTIONAL),
+            client.ask_json(
+                "prompt",
+                label="sửa witness mutant lần 1 batch 1",
+                task_type=TaskType.REPAIR_WITNESSES,
+                failure_policy=FailurePolicy.OPTIONAL,
+            ),
             {"witnesses": []},
         )
         self.assertEqual((gemma.calls, nemotron.calls, claude.calls), (1, 0, 0))
 
     def test_required_generation_fails_after_every_backend(self):
-        client = FallbackLLMClient([
-            ("gemma", FakeClient(error=TimeoutError())),
-            ("nemotron", FakeClient(error=LLMTransportError())),
-            ("claude", FakeClient(error=LLMResponseError())),
-        ])
+        client = FallbackLLMClient(
+            [
+                ("gemma", FakeClient(error=TimeoutError())),
+                ("nemotron", FakeClient(error=LLMTransportError())),
+                ("claude", FakeClient(error=LLMResponseError())),
+            ]
+        )
         with self.assertRaisesRegex(RuntimeError, "required task"):
-            client.ask_json("prompt", label="sinh code AC/WA vòng 1", task_type=TaskType.GENERATE_SOLUTIONS, failure_policy=FailurePolicy.REQUIRED)
+            client.ask_json(
+                "prompt",
+                label="sinh code AC/WA vòng 1",
+                task_type=TaskType.GENERATE_SOLUTIONS,
+                failure_policy=FailurePolicy.REQUIRED,
+            )
 
 
 if __name__ == "__main__":

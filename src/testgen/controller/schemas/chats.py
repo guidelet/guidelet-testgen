@@ -38,8 +38,11 @@ class ChatMessageResponse(BaseModel):
     @classmethod
     def from_entity(cls, message: ChatMessage) -> ChatMessageResponse:
         return cls(
-            id=message.id, chat_id=message.chat_id, role=message.role.value,
-            content=message.content, created_at=message.created_at,
+            id=message.id,
+            chat_id=message.chat_id,
+            role=message.role.value,
+            content=message.content,
+            created_at=message.created_at,
         )
 
 
@@ -106,7 +109,9 @@ class ChatDetailResponse(ChatResponse):
 
     @classmethod
     def from_conversation(
-        cls, chat: Chat, messages: list[ChatMessage],
+        cls,
+        chat: Chat,
+        messages: list[ChatMessage],
     ) -> ChatDetailResponse:
         base = ChatResponse.from_entity(chat).model_dump()
         return cls(

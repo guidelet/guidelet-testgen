@@ -60,16 +60,19 @@ class ApiModelTests(unittest.TestCase):
 
     def test_rejects_unknown_options_and_unsafe_id(self) -> None:
         with self.assertRaises(ValidationError):
-            CreateJobRequest.model_validate({
-                "problem_id": "../escape",
-                "statement": STATEMENT,
-                "options": {"shell_command": "whoami"},
-            })
+            CreateJobRequest.model_validate(
+                {
+                    "problem_id": "../escape",
+                    "statement": STATEMENT,
+                    "options": {"shell_command": "whoami"},
+                }
+            )
 
     def test_oracle_requires_codenet_id(self) -> None:
         with self.assertRaises(ValidationError):
             CreateJobRequest(
-                problem_id="custom", statement=STATEMENT,
+                problem_id="custom",
+                statement=STATEMENT,
                 options=GenerationOptions(oracle=True),
             ).as_batch()
 
@@ -138,9 +141,7 @@ class ApiModelTests(unittest.TestCase):
             self.assertEqual(app.redoc_url, "/redoc")
             self.assertEqual(app.openapi_url, "/openapi.json")
             request_schema = schema["components"]["schemas"]["CreateJobRequest"]
-            self.assertEqual(
-                set(request_schema["required"]), {"problem_id", "statement"}
-            )
+            self.assertEqual(set(request_schema["required"]), {"problem_id", "statement"})
             app.state.jobs.shutdown()
 
 
@@ -167,10 +168,12 @@ statement=pathlib.Path(value('--statement')).read_text(encoding='utf-8')
             )
             manager = JobManager(root, root / "jobs", max_workers=1)
             try:
-                request = CreateBatchRequest.model_validate({
-                    "problems": [{"problem_id": "sum-001", "statement": STATEMENT}],
-                    "options": {"judge": "local"},
-                })
+                request = CreateBatchRequest.model_validate(
+                    {
+                        "problems": [{"problem_id": "sum-001", "statement": STATEMENT}],
+                        "options": {"judge": "local"},
+                    }
+                )
                 record = manager.submit(request)
                 deadline = time.time() + 10
                 while time.time() < deadline:
@@ -279,17 +282,17 @@ class SubmissionManagerTests(unittest.TestCase):
             chat = chats.create(problem_id="sum-001", statement=STATEMENT)
             job_id = "20261023-120000-0123456789"
             progress.queued(
-                job_id, chat_id=chat.id,
-                problem_version_id=chat.problem_version.id, total_units=1,
+                job_id,
+                chat_id=chat.id,
+                problem_version_id=chat.problem_version.id,
+                total_units=1,
             )
             run = root / "run"
             run.mkdir()
             report = {
                 "quality_status": "qualified",
                 "cases": [{"id": "hidden-1", "input": "1 2\n", "expected": "3\n"}],
-                "test_suite_lock": suite_lock([
-                    Case("hidden-1", "1 2\n", "3\n", "test", 0)
-                ]),
+                "test_suite_lock": suite_lock([Case("hidden-1", "1 2\n", "3\n", "test", 0)]),
             }
             (run / "report.json").write_text(json.dumps(report), encoding="utf-8")
             suites.publish(
@@ -308,7 +311,9 @@ class SubmissionManagerTests(unittest.TestCase):
             )
             try:
                 created = manager.submit(
-                    chat_id=chat.id, language="python3", source="print(3)\n",
+                    chat_id=chat.id,
+                    language="python3",
+                    source="print(3)\n",
                 )
                 deadline = time.time() + 10
                 while time.time() < deadline:
@@ -336,21 +341,28 @@ class SubmissionManagerTests(unittest.TestCase):
             submissions = SubmissionService(repository, repository, repository)
             chat = chats.create(problem_id="sum-live", statement=STATEMENT)
             job_id = "20261026-120000-0123456789"
-            progress.queued(job_id, chat_id=chat.id,
-                            problem_version_id=chat.problem_version.id, total_units=1)
+            progress.queued(job_id, chat_id=chat.id, problem_version_id=chat.problem_version.id, total_units=1)
             run = root / "run"
             run.mkdir()
-            cases = [Case(f"hidden-{number}", "1 2\n", "3\n", "test", 0)
-                     for number in (1, 2)]
-            (run / "report.json").write_text(json.dumps({
-                "quality_status": "qualified",
-                "cases": [{"id": case.id, "input": case.input, "expected": case.expected}
-                          for case in cases],
-                "test_suite_lock": suite_lock(cases),
-            }), encoding="utf-8")
-            suites.publish(chat_id=chat.id, problem_version_id=chat.problem_version.id,
-                           generation_job_id=job_id, report=json.loads((run / "report.json").read_text()),
-                           artifact_path=str(run), minimum_cases=1)
+            cases = [Case(f"hidden-{number}", "1 2\n", "3\n", "test", 0) for number in (1, 2)]
+            (run / "report.json").write_text(
+                json.dumps(
+                    {
+                        "quality_status": "qualified",
+                        "cases": [{"id": case.id, "input": case.input, "expected": case.expected} for case in cases],
+                        "test_suite_lock": suite_lock(cases),
+                    }
+                ),
+                encoding="utf-8",
+            )
+            suites.publish(
+                chat_id=chat.id,
+                problem_version_id=chat.problem_version.id,
+                generation_job_id=job_id,
+                report=json.loads((run / "report.json").read_text()),
+                artifact_path=str(run),
+                minimum_cases=1,
+            )
             release_second = Event()
 
             class BlockingJudge(FakeSubmissionJudge):
@@ -360,8 +372,7 @@ class SubmissionManagerTests(unittest.TestCase):
                             raise TimeoutError("second testcase was not released")
                     return super().execute_many(solution, batch)
 
-            manager = SubmissionManager(root / "submissions", submissions, repository,
-                                        judge_factory=BlockingJudge)
+            manager = SubmissionManager(root / "submissions", submissions, repository, judge_factory=BlockingJudge)
             try:
                 created = manager.submit(chat_id=chat.id, language="python3", source="print(3)\n")
                 deadline = time.time() + 5
@@ -411,7 +422,8 @@ out=pathlib.Path(value('--output')); out.mkdir(parents=True, exist_ok=True)
             manager = JobManager(root, root / "jobs", max_workers=1, progress=progress)
             try:
                 request = CreateJobRequest(
-                    problem_id="sum-001", statement=STATEMENT,
+                    problem_id="sum-001",
+                    statement=STATEMENT,
                 ).as_batch()
                 record = manager.submit(
                     request,
@@ -465,26 +477,36 @@ out=pathlib.Path(value('--output')); out.mkdir(parents=True, exist_ok=True)
             )
             job_dir = jobs / job_id
             job_dir.mkdir(parents=True)
-            (job_dir / "status.json").write_text(json.dumps({
-                "job_id": job_id,
-                "status": "running",
-                "created_at": "2026-10-23T12:00:00+07:00",
-                "started_at": "2026-10-23T12:00:01+07:00",
-                "finished_at": None,
-                "total": 1,
-                "completed": 0,
-                "succeeded": 0,
-                "failed": 0,
-                "canceled": 0,
-                "current_problem": "sum-001",
-                "tasks": [{
-                    "problem_id": "sum-001", "status": "running",
-                    "exit_code": None, "started_at": None,
-                    "finished_at": None, "report_available": False,
-                    "error": None,
-                }],
-                "error": None,
-            }), encoding="utf-8")
+            (job_dir / "status.json").write_text(
+                json.dumps(
+                    {
+                        "job_id": job_id,
+                        "status": "running",
+                        "created_at": "2026-10-23T12:00:00+07:00",
+                        "started_at": "2026-10-23T12:00:01+07:00",
+                        "finished_at": None,
+                        "total": 1,
+                        "completed": 0,
+                        "succeeded": 0,
+                        "failed": 0,
+                        "canceled": 0,
+                        "current_problem": "sum-001",
+                        "tasks": [
+                            {
+                                "problem_id": "sum-001",
+                                "status": "running",
+                                "exit_code": None,
+                                "started_at": None,
+                                "finished_at": None,
+                                "report_available": False,
+                                "error": None,
+                            }
+                        ],
+                        "error": None,
+                    }
+                ),
+                encoding="utf-8",
+            )
 
             manager = JobManager(root, jobs, max_workers=1, progress=progress)
             try:

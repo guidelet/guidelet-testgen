@@ -30,11 +30,7 @@ class ValidatorStub:
                 "warnings": ["Benchmark-only validator stub."],
             }
         if request.task_type is TaskType.GENERATE_WITNESSES:
-            return {
-                "witnesses": [
-                    {"index": index, "input": "1\n"} for index in range(16)
-                ]
-            }
+            return {"witnesses": [{"index": index, "input": "1\n"} for index in range(16)]}
         raise AssertionError(f"Unexpected benchmark request: {request.task_type}")
 
 
@@ -127,8 +123,11 @@ def main() -> None:
     wa_references = references
     if not wa_references and args.reference:
         language_by_suffix = {
-            ".py": "Python", ".cpp": "C++", ".cc": "C++",
-            ".c": "C", ".java": "Java",
+            ".py": "Python",
+            ".cpp": "C++",
+            ".cc": "C++",
+            ".c": "C",
+            ".java": "Java",
         }
         language = language_by_suffix.get(args.reference.suffix.lower())
         if language is None:
@@ -136,12 +135,18 @@ def main() -> None:
         copied_reference = generated / f"benchmark-reference{args.reference.suffix.lower()}"
         copied_reference.parent.mkdir(parents=True, exist_ok=True)
         copied_reference.write_text(
-            args.reference.read_text(encoding="utf-8"), encoding="utf-8",
+            args.reference.read_text(encoding="utf-8"),
+            encoding="utf-8",
         )
-        wa_references = [Solution(
-            "benchmark-reference", "candidate_ac", language, copied_reference,
-            strategy_id="verified-codenet-reference",
-        )]
+        wa_references = [
+            Solution(
+                "benchmark-reference",
+                "candidate_ac",
+                language,
+                copied_reference,
+                strategy_id="verified-codenet-reference",
+            )
+        ]
         report["wa_reference"] = str(args.reference)
 
     if wa_references:
@@ -155,7 +160,8 @@ def main() -> None:
                 max_rounds=1,
                 retry_delay_seconds=0,
             )._request_wrong_batch(
-                statement, generated,
+                statement,
+                generated,
                 request_count=args.wa,
                 needed_count=args.wa,
                 rejected=[],

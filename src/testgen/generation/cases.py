@@ -69,10 +69,7 @@ class CaseGenerationService(CaseGenerator):
         official_samples: list[tuple[str, str]],
         rejection_feedback: list[dict] | None = None,
     ) -> dict:
-        samples_payload = [
-            {"input": input_text, "output": output_text}
-            for input_text, output_text in official_samples
-        ]
+        samples_payload = [{"input": input_text, "output": output_text} for input_text, output_text in official_samples]
         feedback_payload = rejection_feedback or []
         prompt = (
             "Write an input-aware output checker for this programming-contest "
@@ -114,19 +111,14 @@ class CaseGenerationService(CaseGenerator):
 
     @staticmethod
     def _input_contract(statement: str) -> str:
-        headings = list(re.finditer(
-            r"(?m)^[ \t]*#{1,6}[ \t]+([^\r\n]+)", statement
-        ))
+        headings = list(re.finditer(r"(?m)^[ \t]*#{1,6}[ \t]+([^\r\n]+)", statement))
         sections = []
         for index, match in enumerate(headings):
             label = " ".join(match.group(1).strip().casefold().split())
             if label not in {"input", "đầu vào", "dữ liệu vào", "constraints", "ràng buộc", "giới hạn"}:
                 continue
-            end = (
-                headings[index + 1].start()
-                if index + 1 < len(headings) else len(statement)
-            )
-            sections.append(statement[match.start():end].strip())
+            end = headings[index + 1].start() if index + 1 < len(headings) else len(statement)
+            sections.append(statement[match.start() : end].strip())
         return "\n\n".join(sections)[:6000] if sections else statement[:4000]
 
     @staticmethod
@@ -136,21 +128,26 @@ class CaseGenerationService(CaseGenerator):
             r"(?im)^[ \t]*#{1,6}[ \t]+(?:ví dụ|examples?|samples?)\b",
             statement,
         )
-        core = statement[:sample_heading.start()] if sample_heading else statement
+        core = statement[: sample_heading.start()] if sample_heading else statement
         return core.strip()[:6000]
 
     @staticmethod
-    def _compact_test_model(
-        test_model: object, obligation_ids: list[str] | None = None
-    ) -> dict:
+    def _compact_test_model(test_model: object, obligation_ids: list[str] | None = None) -> dict:
         if not isinstance(test_model, dict):
             return {}
         compact = {
             key: test_model.get(key)
             for key in (
-                "checker", "sandbox", "input_grammar", "constraints",
-                "variables", "relations", "output_partitions", "sequences",
-                "fault_model", "warnings",
+                "checker",
+                "sandbox",
+                "input_grammar",
+                "constraints",
+                "variables",
+                "relations",
+                "output_partitions",
+                "sequences",
+                "fault_model",
+                "warnings",
             )
             if key in test_model
         }
@@ -161,13 +158,16 @@ class CaseGenerationService(CaseGenerator):
                 {
                     key: obligation.get(key)
                     for key in (
-                        "id", "category", "description", "priority", "required",
+                        "id",
+                        "category",
+                        "description",
+                        "priority",
+                        "required",
                     )
                     if key in obligation
                 }
                 for obligation in obligations
-                if isinstance(obligation, dict)
-                and (allowed is None or obligation.get("id") in allowed)
+                if isinstance(obligation, dict) and (allowed is None or obligation.get("id") in allowed)
             ]
         return compact
 
@@ -188,10 +188,7 @@ class CaseGenerationService(CaseGenerator):
                 continue
             excerpt = item.get("input_excerpt")
             valid_excerpt = (
-                isinstance(excerpt, str)
-                and excerpt.strip()
-                and len(excerpt) <= 240
-                and excerpt in input_text
+                isinstance(excerpt, str) and excerpt.strip() and len(excerpt) <= 240 and excerpt in input_text
             )
             fact = verified_input_fact(item.get("input_fact"), input_text)
             if not valid_excerpt and fact is None:
@@ -224,14 +221,11 @@ class CaseGenerationService(CaseGenerator):
         if count == 1:
             indices = [0]
         else:
-            indices = [
-                round(position * (len(lines) - 1) / (count - 1))
-                for position in range(count)
-            ]
+            indices = [round(position * (len(lines) - 1) / (count - 1)) for position in range(count)]
         excerpts: list[str] = []
         seen: set[str] = set()
         for index in indices:
-            excerpt = lines[index][:cls.MAX_EVIDENCE_EXCERPT_CHARS]
+            excerpt = lines[index][: cls.MAX_EVIDENCE_EXCERPT_CHARS]
             if excerpt and excerpt not in seen:
                 seen.add(excerpt)
                 excerpts.append(excerpt)
@@ -254,17 +248,13 @@ class CaseGenerationService(CaseGenerator):
                 except ValueError:
                     continue
                 row.pop("input_parts", None)
-            elif (
-                not isinstance(row.get("input"), str)
-                or len(row["input"]) > MAX_LITERAL_INPUT_CHARS
-            ):
+            elif not isinstance(row.get("input"), str) or len(row["input"]) > MAX_LITERAL_INPUT_CHARS:
                 # Large literal stdin is rejected even if otherwise valid. The
                 # next top-up must use the bounded declarative input_parts form.
                 continue
             for field in ("predicted_expected", "predicted_candidate_output"):
                 prediction = row.get(field, "")
-                if (not isinstance(prediction, str)
-                        or len(prediction) > MAX_PREDICTED_OUTPUT_CHARS):
+                if not isinstance(prediction, str) or len(prediction) > MAX_PREDICTED_OUTPUT_CHARS:
                     # These are refinement hints, never authoritative judge
                     # answers. A partial long output would be misleading.
                     row[field] = ""
@@ -272,18 +262,15 @@ class CaseGenerationService(CaseGenerator):
             if not isinstance(explanation, str):
                 row["reason_for_difference"] = ""
             elif len(explanation) > MAX_CASE_EXPLANATION_CHARS:
-                row["reason_for_difference"] = (
-                    explanation[:MAX_CASE_EXPLANATION_CHARS]
-                )
+                row["reason_for_difference"] = explanation[:MAX_CASE_EXPLANATION_CHARS]
             has_evidence_field = "coverage_evidence" in row
-            normalized_evidence = cls._normalize_coverage_evidence(
-                row.get("coverage_evidence", []), row["input"]
-            )
+            normalized_evidence = cls._normalize_coverage_evidence(row.get("coverage_evidence", []), row["input"])
             if has_evidence_field or normalized_evidence:
                 row["coverage_evidence"] = normalized_evidence
             normalized.append(row)
         return [
-            row for row in normalized
+            row
+            for row in normalized
             if isinstance(row, dict)
             and isinstance(row.get("input"), str)
             and row["input"].strip()
@@ -303,29 +290,32 @@ class CaseGenerationService(CaseGenerator):
         input-anchored evidence to an existing claim. Certification remains the
         authority that decides whether the repaired claim counts as coverage.
         """
-        obligations = {
-            item.get("id"): item
-            for item in test_model.get("coverage_obligations", [])
-            if isinstance(item, dict) and isinstance(item.get("id"), str)
-        } if isinstance(test_model, dict) else {}
+        obligations = (
+            {
+                item.get("id"): item
+                for item in test_model.get("coverage_obligations", [])
+                if isinstance(item, dict) and isinstance(item.get("id"), str)
+            }
+            if isinstance(test_model, dict)
+            else {}
+        )
         requested = []
         for case_index, row in enumerate(rows):
             _accepted, rejected = evidenced_coverage_tags(
-                row.get("coverage_tags", []), row.get("coverage_evidence", []),
-                row["input"], test_model
+                row.get("coverage_tags", []), row.get("coverage_evidence", []), row["input"], test_model
             )
             if not rejected:
                 continue
-            requested.append({
-                "case_index": case_index,
-                "input_character_count": len(row["input"]),
-                "available_input_facts": input_fact_summary(row["input"]),
-                "available_input_excerpts": self._evidence_input_excerpts(
-                    row["input"]
-                ),
-                "missing_tags": list(rejected),
-                "obligations": [obligations[tag] for tag in rejected],
-            })
+            requested.append(
+                {
+                    "case_index": case_index,
+                    "input_character_count": len(row["input"]),
+                    "available_input_facts": input_fact_summary(row["input"]),
+                    "available_input_excerpts": self._evidence_input_excerpts(row["input"]),
+                    "missing_tags": list(rejected),
+                    "obligations": [obligations[tag] for tag in rejected],
+                }
+            )
         if not requested:
             return rows
 
@@ -364,9 +354,7 @@ class CaseGenerationService(CaseGenerator):
             if not isinstance(repair, dict):
                 continue
             case_index = repair.get("case_index")
-            if (not isinstance(case_index, int)
-                    or isinstance(case_index, bool)
-                    or case_index not in requested_indices):
+            if not isinstance(case_index, int) or isinstance(case_index, bool) or case_index not in requested_indices:
                 continue
             row = rows[case_index]
             repair_evidence = repair.get("coverage_evidence", [])
@@ -374,9 +362,7 @@ class CaseGenerationService(CaseGenerator):
                 *row.get("coverage_evidence", []),
                 *(repair_evidence if isinstance(repair_evidence, list) else []),
             ]
-            row["coverage_evidence"] = self._normalize_coverage_evidence(
-                combined, row["input"]
-            )
+            row["coverage_evidence"] = self._normalize_coverage_evidence(combined, row["input"])
         return rows
 
     @staticmethod
@@ -406,8 +392,10 @@ class CaseGenerationService(CaseGenerator):
         for index, (prompt, label, quota) in enumerate(jobs):
             try:
                 result = ask_json(
-                    self.client, task_type,
-                    prompt + INPUT_RECIPE_INSTRUCTION, label,
+                    self.client,
+                    task_type,
+                    prompt + INPUT_RECIPE_INSTRUCTION,
+                    label,
                 )
             except (LLMTransportError, LLMResponseError, TimeoutError) as error:
                 # Keep earlier successful tests; a later top-up can replace this
@@ -417,9 +405,7 @@ class CaseGenerationService(CaseGenerator):
             if isinstance(result, dict):
                 valid_rows = self._valid_rows(result.get("cases", []), quota)
                 if test_model:
-                    valid_rows = self._repair_missing_coverage_evidence(
-                        valid_rows, test_model, label
-                    )
+                    valid_rows = self._repair_missing_coverage_evidence(valid_rows, test_model, label)
                 result = {**result, "cases": valid_rows}
                 results.append((index, result, quota))
 
@@ -454,29 +440,40 @@ class CaseGenerationService(CaseGenerator):
         }
 
     @classmethod
-    def _compact_candidate_context(
-        cls, context: dict, *, include_source: bool = True
-    ) -> dict:
+    def _compact_candidate_context(cls, context: dict, *, include_source: bool = True) -> dict:
         keys = (
-            "id", "label", "language", "bug_class", "strategy_id",
-            "bug_origin", "failure_condition", "witness_input", "parent_ac_id",
-            "mutation_operator", "target_behavior", "status",
+            "id",
+            "label",
+            "language",
+            "bug_class",
+            "strategy_id",
+            "bug_origin",
+            "failure_condition",
+            "witness_input",
+            "parent_ac_id",
+            "mutation_operator",
+            "target_behavior",
+            "status",
             "first_failing_case",
         )
         compact = {key: context.get(key) for key in keys if key in context}
         if include_source and isinstance(context.get("source_code"), str):
             source = context["source_code"]
             compact["source_code"] = (
-                source[:cls.MAX_SOURCE_TEXT_CHARS]
-                if len(source) > cls.MAX_SOURCE_TEXT_CHARS else source
+                source[: cls.MAX_SOURCE_TEXT_CHARS] if len(source) > cls.MAX_SOURCE_TEXT_CHARS else source
             )
         certification = context.get("certification", {})
         if isinstance(certification, dict):
             compact["certification"] = {
                 key: cls._bounded_value(certification.get(key))
                 for key in (
-                    "verified", "reason", "witness_input", "validator_verdict",
-                    "reference_expected", "candidate_verdict", "candidate_actual",
+                    "verified",
+                    "reason",
+                    "witness_input",
+                    "validator_verdict",
+                    "reference_expected",
+                    "candidate_verdict",
+                    "candidate_actual",
                     "official_samples_passed",
                 )
                 if key in certification
@@ -484,15 +481,11 @@ class CaseGenerationService(CaseGenerator):
         attempts = context.get("attempts", [])
         if isinstance(attempts, list):
             compact["recent_attempts"] = [
-                cls._compact_attempt(item)
-                for item in attempts[-cls.MAX_ATTEMPTS_IN_PROMPT:]
-                if isinstance(item, dict)
+                cls._compact_attempt(item) for item in attempts[-cls.MAX_ATTEMPTS_IN_PROMPT :] if isinstance(item, dict)
             ]
         failed = context.get("failed_hypotheses", [])
         if isinstance(failed, list):
-            compact["failed_hypotheses"] = [
-                cls._bounded_value(item) for item in failed[-5:]
-            ]
+            compact["failed_hypotheses"] = [cls._bounded_value(item) for item in failed[-5:]]
         audits = context.get("audits", [])
         if isinstance(audits, list) and audits:
             audit = audits[-1]
@@ -500,8 +493,10 @@ class CaseGenerationService(CaseGenerator):
                 compact["latest_audit"] = {
                     key: cls._bounded_value(audit.get(key))
                     for key in (
-                        "classification", "revised_bug_hypothesis",
-                        "confidence", "counterexample",
+                        "classification",
+                        "revised_bug_hypothesis",
+                        "confidence",
+                        "counterexample",
                     )
                     if key in audit
                 }
@@ -511,38 +506,50 @@ class CaseGenerationService(CaseGenerator):
     def _bounded_value(cls, value):
         if isinstance(value, str) and len(value) > cls.MAX_EVIDENCE_TEXT_CHARS:
             return (
-                value[:cls.MAX_EVIDENCE_TEXT_CHARS]
-                + f"\n<truncated {len(value) - cls.MAX_EVIDENCE_TEXT_CHARS} chars>"
+                value[: cls.MAX_EVIDENCE_TEXT_CHARS] + f"\n<truncated {len(value) - cls.MAX_EVIDENCE_TEXT_CHARS} chars>"
             )
         return value
 
     @classmethod
     def _compact_attempt(cls, item: dict) -> dict:
         keys = (
-            "round", "case_id", "family", "coverage_tags", "targeted",
-            "target_solution_ids", "hypothesis_id", "input",
+            "round",
+            "case_id",
+            "family",
+            "coverage_tags",
+            "targeted",
+            "target_solution_ids",
+            "hypothesis_id",
+            "input",
             "observed_expected",
-            "observed_candidate_output", "observed_verdict", "killed", "lesson",
+            "observed_candidate_output",
+            "observed_verdict",
+            "killed",
+            "lesson",
         )
-        return {
-            key: cls._bounded_value(item.get(key))
-            for key in keys if key in item
-        }
+        return {key: cls._bounded_value(item.get(key)) for key in keys if key in item}
 
     @classmethod
     def _compact_case(cls, item: dict) -> dict:
         if not isinstance(item, dict):
             return {}
         keys = (
-            "id", "case_id", "proposal_index", "iteration", "repair_attempt",
-            "source", "reason", "family", "coverage_tags", "input",
-            "validator_verdict", "validator_stderr", "target_solution_ids",
+            "id",
+            "case_id",
+            "proposal_index",
+            "iteration",
+            "repair_attempt",
+            "source",
+            "reason",
+            "family",
+            "coverage_tags",
+            "input",
+            "validator_verdict",
+            "validator_stderr",
+            "target_solution_ids",
             "hypothesis_id",
         )
-        return {
-            key: cls._bounded_value(item.get(key))
-            for key in keys if key in item
-        }
+        return {key: cls._bounded_value(item.get(key)) for key in keys if key in item}
 
     @classmethod
     def _compact_repair_case(cls, item: dict) -> dict:
@@ -550,16 +557,24 @@ class CaseGenerationService(CaseGenerator):
         if not isinstance(item, dict):
             return {}
         keys = (
-            "id", "case_id", "proposal_index", "iteration", "repair_attempt",
-            "source", "reason", "family", "coverage_tags",
-            "validator_verdict", "validator_stderr", "target_solution_ids",
-            "hypothesis_id", "predicted_expected",
-            "predicted_candidate_output", "reason_for_difference",
+            "id",
+            "case_id",
+            "proposal_index",
+            "iteration",
+            "repair_attempt",
+            "source",
+            "reason",
+            "family",
+            "coverage_tags",
+            "validator_verdict",
+            "validator_stderr",
+            "target_solution_ids",
+            "hypothesis_id",
+            "predicted_expected",
+            "predicted_candidate_output",
+            "reason_for_difference",
         )
-        compact = {
-            key: cls._bounded_value(item.get(key))
-            for key in keys if key in item
-        }
+        compact = {key: cls._bounded_value(item.get(key)) for key in keys if key in item}
         input_text = item.get("input")
         if isinstance(input_text, str):
             if len(input_text) <= MAX_LITERAL_INPUT_CHARS:
@@ -568,16 +583,12 @@ class CaseGenerationService(CaseGenerator):
                 compact["omitted_input_context"] = {
                     "reason": "expanded stdin omitted; generate a fresh compact recipe",
                     "available_input_facts": input_fact_summary(input_text),
-                    "available_input_excerpts": cls._evidence_input_excerpts(
-                        input_text
-                    ),
+                    "available_input_excerpts": cls._evidence_input_excerpts(input_text),
                 }
         return compact
 
     @classmethod
-    def _compact_feedback(
-        cls, feedback: dict, *, include_sources: bool
-    ) -> dict:
+    def _compact_feedback(cls, feedback: dict, *, include_sources: bool) -> dict:
         def rows(container: dict, key: str) -> list[dict]:
             value = container.get(key, [])
             return value if isinstance(value, list) else []
@@ -599,16 +610,15 @@ class CaseGenerationService(CaseGenerator):
             if not isinstance(item, dict):
                 continue
             compact_item = {
-                key: item.get(key)
-                for key in ("id", "language", "verdict", "first_failing_case")
-                if key in item
+                key: item.get(key) for key in ("id", "language", "verdict", "first_failing_case") if key in item
             }
             compact_failed_correct.append(compact_item)
         coverage = feedback.get("coverage", {})
         if not isinstance(coverage, dict):
             coverage = {}
         obligation_ids = [
-            value for key in ("uncovered_critical", "uncovered_normal")
+            value
+            for key in ("uncovered_critical", "uncovered_normal")
             for value in coverage.get(key, [])
             if isinstance(value, str)
         ][:6]
@@ -618,10 +628,7 @@ class CaseGenerationService(CaseGenerator):
                 continue
             candidate = cls._compact_candidate_context(
                 item,
-                include_source=(
-                    include_sources
-                    and index < cls.MAX_SOURCE_CANDIDATES_IN_PROMPT
-                ),
+                include_source=(include_sources and index < cls.MAX_SOURCE_CANDIDATES_IN_PROMPT),
             )
             if index >= cls.MAX_DETAILED_CANDIDATES_IN_PROMPT:
                 candidate.pop("certification", None)
@@ -632,9 +639,7 @@ class CaseGenerationService(CaseGenerator):
             "context_version": feedback.get("context_version"),
             "generation_mode": feedback.get("generation_mode"),
             "instruction": feedback.get("instruction"),
-            "test_model": cls._compact_test_model(
-                feedback.get("test_model", {}), obligation_ids or None
-            ),
+            "test_model": cls._compact_test_model(feedback.get("test_model", {}), obligation_ids or None),
             "coverage": coverage,
             "quota_basis": feedback.get("quota_basis", {}),
             "metrics": feedback.get("metrics"),
@@ -647,16 +652,12 @@ class CaseGenerationService(CaseGenerator):
             "experiment_history": {
                 "recent_certified_tests": [
                     cls._compact_case(item)
-                    for item in rows(history, "certified_tests")[
-                        -cls.MAX_HISTORY_CASES_IN_PROMPT:
-                    ]
+                    for item in rows(history, "certified_tests")[-cls.MAX_HISTORY_CASES_IN_PROMPT :]
                     if isinstance(item, dict)
                 ],
                 "recent_rejected_tests": [
                     cls._compact_case(item)
-                    for item in rows(history, "rejected_tests")[
-                        -cls.MAX_HISTORY_CASES_IN_PROMPT:
-                    ]
+                    for item in rows(history, "rejected_tests")[-cls.MAX_HISTORY_CASES_IN_PROMPT :]
                     if isinstance(item, dict)
                 ],
             },
@@ -665,14 +666,10 @@ class CaseGenerationService(CaseGenerator):
         if isinstance(current, dict):
             compact["current_round"] = {
                 "certified_tests": [
-                    cls._compact_case(item)
-                    for item in rows(current, "certified_tests")[-10:]
-                    if isinstance(item, dict)
+                    cls._compact_case(item) for item in rows(current, "certified_tests")[-10:] if isinstance(item, dict)
                 ],
                 "rejected_tests": [
-                    cls._compact_case(item)
-                    for item in rows(current, "rejected_tests")[-10:]
-                    if isinstance(item, dict)
+                    cls._compact_case(item) for item in rows(current, "rejected_tests")[-10:] if isinstance(item, dict)
                 ],
             }
         if "top_up" in feedback:
@@ -719,11 +716,17 @@ class CaseGenerationService(CaseGenerator):
             f"<input_contract>\n{self._input_contract(statement)}\n"
             "</input_contract>"
         )
-        jobs: list[tuple[str, str, int]] = [(
-            prompt, f"sinh baseline theo coverage ({request_max} test)", request_max,
-        )]
+        jobs: list[tuple[str, str, int]] = [
+            (
+                prompt,
+                f"sinh baseline theo coverage ({request_max} test)",
+                request_max,
+            )
+        ]
         merged = self._run_case_jobs(
-            jobs, request_max, test_model,
+            jobs,
+            request_max,
+            test_model,
             task_type=TaskType.GENERATE_BASELINE_CASES,
         )
         return {"mode": "coverage_baseline_batch", **merged}
@@ -739,19 +742,16 @@ class CaseGenerationService(CaseGenerator):
         if not 1 <= min_cases <= max_cases:
             raise ValueError("case bounds must satisfy 1 <= min_cases <= max_cases")
         request_max = min(max_cases, self.MAX_CASES_PER_REQUEST)
-        prompt_feedback = self._compact_feedback(
-            feedback, include_sources=True
-        )
+        prompt_feedback = self._compact_feedback(feedback, include_sources=True)
         survivors = prompt_feedback.get("surviving_wrong_candidates", [])
         if not isinstance(survivors, list):
             survivors = []
-        obligations = prompt_feedback.get("test_model", {}).get(
-            "coverage_obligations", []
+        obligations = prompt_feedback.get("test_model", {}).get("coverage_obligations", [])
+        obligation_ids = (
+            [row.get("id") for row in obligations if isinstance(row, dict) and isinstance(row.get("id"), str)]
+            if isinstance(obligations, list)
+            else []
         )
-        obligation_ids = [
-            row.get("id") for row in obligations
-            if isinstance(row, dict) and isinstance(row.get("id"), str)
-        ] if isinstance(obligations, list) else []
         focuses = (
             "derive a concrete counterexample for an assigned surviving wrong candidate",
             "cover a critical boundary, decision, or relation not yet covered",
@@ -764,18 +764,15 @@ class CaseGenerationService(CaseGenerator):
         for item_index in range(request_max):
             assignment = {"assignment_index": item_index + 1}
             if survivors:
-                assignment["surviving_wrong_candidate"] = (
-                    survivors[item_index % len(survivors)]
-                )
+                assignment["surviving_wrong_candidate"] = survivors[item_index % len(survivors)]
             assigned_ids = obligation_ids[item_index::request_max]
             if assigned_ids:
-                assignment["test_model"] = self._compact_test_model(
-                    prompt_feedback.get("test_model", {}), assigned_ids
-                )
+                assignment["test_model"] = self._compact_test_model(prompt_feedback.get("test_model", {}), assigned_ids)
             assignment["focus"] = focuses[item_index % len(focuses)]
             assignments.append(assignment)
         shared_feedback = {
-            key: value for key, value in prompt_feedback.items()
+            key: value
+            for key, value in prompt_feedback.items()
             if key not in ("surviving_wrong_candidates", "test_model")
         }
         prompt = (
@@ -804,13 +801,17 @@ class CaseGenerationService(CaseGenerator):
             "</shared_llm_experiment_feedback>\n"
             f"<problem>\n{self._problem_core(statement)}\n</problem>"
         )
-        jobs: list[tuple[str, str, int]] = [(
-            prompt,
-            f"sinh testcase vòng {iteration + 1} ({request_max} test)",
-            request_max,
-        )]
+        jobs: list[tuple[str, str, int]] = [
+            (
+                prompt,
+                f"sinh testcase vòng {iteration + 1} ({request_max} test)",
+                request_max,
+            )
+        ]
         return self._run_case_jobs(
-            jobs, request_max, prompt_feedback.get("test_model", {}),
+            jobs,
+            request_max,
+            prompt_feedback.get("test_model", {}),
             task_type=TaskType.GENERATE_ADAPTIVE_CASES,
         )
 
@@ -846,8 +847,8 @@ class CaseGenerationService(CaseGenerator):
             f"<input_contract>\n{self._input_contract(statement)}\n"
             "</input_contract>"
         )
-        result = ask_json(self.client, TaskType.REPAIR_CASE,
-            prompt, label=f"sửa testcase bị validator từ chối lần {attempt}"
+        result = ask_json(
+            self.client, TaskType.REPAIR_CASE, prompt, label=f"sửa testcase bị validator từ chối lần {attempt}"
         )
         rows = self._valid_rows([result], 1)
         return rows[0] if rows else None
@@ -867,7 +868,7 @@ class CaseGenerationService(CaseGenerator):
                 batch = self.repair_batch(
                     statement,
                     feedback,
-                    rejected[offset:offset + self.MAX_REPAIRS_PER_REQUEST],
+                    rejected[offset : offset + self.MAX_REPAIRS_PER_REQUEST],
                     attempt,
                 )
                 repaired.extend(batch)
@@ -898,16 +899,17 @@ class CaseGenerationService(CaseGenerator):
             f"<input_contract>\n{self._input_contract(statement)}\n"
             "</input_contract>"
         )
-        result = ask_json(self.client, TaskType.REPAIR_CASES,
+        result = ask_json(
+            self.client,
+            TaskType.REPAIR_CASES,
             prompt + INPUT_RECIPE_INSTRUCTION,
-            label=f"sửa batch testcase ({len(rejected)} item) lần {attempt}"
+            label=f"sửa batch testcase ({len(rejected)} item) lần {attempt}",
         )
         rows = result.get("repairs", []) if isinstance(result, dict) else []
         if not isinstance(rows, list):
             return []
         rejected_indices = {
-            item.get("proposal_index") for item in rejected
-            if isinstance(item.get("proposal_index"), int)
+            item.get("proposal_index") for item in rejected if isinstance(item.get("proposal_index"), int)
         }
         accepted = []
         seen = set()
@@ -915,9 +917,7 @@ class CaseGenerationService(CaseGenerator):
             if not isinstance(row, dict):
                 continue
             proposal_index = row.get("proposal_index")
-            if (proposal_index not in rejected_indices
-                    or proposal_index in seen
-                    or not self._valid_rows([row], 1)):
+            if proposal_index not in rejected_indices or proposal_index in seen or not self._valid_rows([row], 1):
                 continue
             seen.add(proposal_index)
             accepted.append(self._valid_rows([row], 1)[0])
@@ -935,9 +935,7 @@ class CaseGenerationService(CaseGenerator):
             return {"requested_count": 0, "rationale": "quota already met", "cases": []}
         request_count = min(missing_cases, self.MAX_CASES_PER_REQUEST)
         if baseline:
-            compact_feedback = self._compact_feedback(
-                feedback, include_sources=False
-            )
+            compact_feedback = self._compact_feedback(feedback, include_sources=False)
             context = {
                 "generation_mode": "coverage_baseline_top_up",
                 "test_model": compact_feedback.get("test_model", {}),
@@ -949,15 +947,12 @@ class CaseGenerationService(CaseGenerator):
             }
         else:
             context = self._compact_feedback(feedback, include_sources=True)
-        specification = (
-            self._input_contract(statement)
-            if baseline else self._problem_core(statement)
-        )
+        specification = self._input_contract(statement) if baseline else self._problem_core(statement)
         specification_tag = "input_contract" if baseline else "problem"
         case_fields = (
             "input_parts, family, coverage_tags"
-            if baseline else
-            "input_parts, family, coverage_tags, target_solution_ids, "
+            if baseline
+            else "input_parts, family, coverage_tags, target_solution_ids, "
             "hypothesis_id, predicted_expected, predicted_candidate_output, "
             "reason_for_difference"
         )
@@ -970,8 +965,11 @@ class CaseGenerationService(CaseGenerator):
             "against expanded stdin. "
             "Do not repeat certified or rejected inputs. Prioritize uncovered "
             "critical obligations. Use only supplied coverage IDs. "
-            + ("Use specification only; ignore candidate/mutant information. "
-               if baseline else "Use survivor evidence and failed hypotheses. ")
+            + (
+                "Use specification only; ignore candidate/mutant information. "
+                if baseline
+                else "Use survivor evidence and failed hypotheses. "
+            )
             + "The external oracle is unavailable. Return JSON only.\n"
             f"<context>\n{self._prompt_json(context)}\n</context>\n"
             f"<{specification_tag}>\n{specification}\n</{specification_tag}>"
@@ -979,11 +977,10 @@ class CaseGenerationService(CaseGenerator):
         kind = "baseline" if baseline else "thích nghi"
         jobs = [(prompt, f"top-up {request_count} testcase {kind}", request_count)]
         merged = self._run_case_jobs(
-            jobs, request_count, context.get("test_model", {}),
-            task_type=(
-                TaskType.GENERATE_BASELINE_CASES
-                if baseline else TaskType.GENERATE_ADAPTIVE_CASES
-            ),
+            jobs,
+            request_count,
+            context.get("test_model", {}),
+            task_type=(TaskType.GENERATE_BASELINE_CASES if baseline else TaskType.GENERATE_ADAPTIVE_CASES),
         )
         return {
             "mode": "coverage_baseline_top_up" if baseline else "adaptive_top_up",
@@ -996,9 +993,7 @@ class CaseGenerationService(CaseGenerator):
         candidate_context: dict,
         iteration: int,
     ) -> dict:
-        prompt_context = self._compact_candidate_context(
-            candidate_context, include_source=True
-        )
+        prompt_context = self._compact_candidate_context(candidate_context, include_source=True)
         prompt = (
             "Audit one surviving wrong-solution candidate before more tests are "
             "generated. The candidate may actually be correct, equivalent, or "
@@ -1020,14 +1015,17 @@ class CaseGenerationService(CaseGenerator):
             "</candidate_context>\n"
             f"<problem>\n{self._problem_core(statement)}\n</problem>"
         )
-        result = ask_json(self.client, TaskType.AUDIT,
+        result = ask_json(
+            self.client,
+            TaskType.AUDIT,
             prompt,
-            label=("audit survivor " + str(candidate_context.get("id", "unknown"))
-                   + f" sau vòng {iteration + 1}"),
+            label=("audit survivor " + str(candidate_context.get("id", "unknown")) + f" sau vòng {iteration + 1}"),
         )
         allowed = {
-            "counterexample_found", "likely_equivalent",
-            "nondeterministic_ub", "insufficient_evidence",
+            "counterexample_found",
+            "likely_equivalent",
+            "nondeterministic_ub",
+            "insufficient_evidence",
         }
         classification = result.get("classification")
         if classification not in allowed:
@@ -1038,14 +1036,14 @@ class CaseGenerationService(CaseGenerator):
         return {
             "classification": classification,
             "revised_bug_hypothesis": result.get("revised_bug_hypothesis", "")
-            if isinstance(result.get("revised_bug_hypothesis"), str) else "",
-            "reasoning": result.get("reasoning", "")
-            if isinstance(result.get("reasoning"), str) else "",
+            if isinstance(result.get("revised_bug_hypothesis"), str)
+            else "",
+            "reasoning": result.get("reasoning", "") if isinstance(result.get("reasoning"), str) else "",
             "confidence": max(0.0, min(1.0, float(confidence))),
             "failed_hypotheses": result.get("failed_hypotheses", [])
-            if isinstance(result.get("failed_hypotheses"), list) else [],
-            "counterexample": result.get("counterexample")
-            if isinstance(result.get("counterexample"), dict) else None,
+            if isinstance(result.get("failed_hypotheses"), list)
+            else [],
+            "counterexample": result.get("counterexample") if isinstance(result.get("counterexample"), dict) else None,
         }
 
     def audit_batch(
@@ -1061,14 +1059,13 @@ class CaseGenerationService(CaseGenerator):
             for offset in range(0, len(candidate_contexts), self.MAX_AUDITS_PER_REQUEST):
                 batch = self.audit_batch(
                     statement,
-                    candidate_contexts[offset:offset + self.MAX_AUDITS_PER_REQUEST],
+                    candidate_contexts[offset : offset + self.MAX_AUDITS_PER_REQUEST],
                     iteration,
                 )
                 audits.extend(batch)
             return audits
         prompt_contexts = [
-            self._compact_candidate_context(context, include_source=True)
-            for context in candidate_contexts
+            self._compact_candidate_context(context, include_source=True) for context in candidate_contexts
         ]
         prompt = (
             f"Audit {len(candidate_contexts)} surviving wrong-solution candidates before the "
@@ -1087,18 +1084,21 @@ class CaseGenerationService(CaseGenerator):
             "</candidate_contexts>\n"
             f"<problem>\n{self._problem_core(statement)}\n</problem>"
         )
-        result = ask_json(self.client, TaskType.AUDIT_BATCH,
-            prompt, label=f"audit batch survivor ({len(candidate_contexts)} item) sau vòng {iteration + 1}"
+        result = ask_json(
+            self.client,
+            TaskType.AUDIT_BATCH,
+            prompt,
+            label=f"audit batch survivor ({len(candidate_contexts)} item) sau vòng {iteration + 1}",
         )
         rows = result.get("audits", []) if isinstance(result, dict) else []
         if not isinstance(rows, list):
             return []
-        allowed_ids = {
-            str(context.get("id", "")) for context in candidate_contexts
-        }
+        allowed_ids = {str(context.get("id", "")) for context in candidate_contexts}
         allowed_classifications = {
-            "counterexample_found", "likely_equivalent",
-            "nondeterministic_ub", "insufficient_evidence",
+            "counterexample_found",
+            "likely_equivalent",
+            "nondeterministic_ub",
+            "insufficient_evidence",
         }
         audits = []
         seen = set()
@@ -1115,17 +1115,21 @@ class CaseGenerationService(CaseGenerator):
             confidence = row.get("confidence", 0.0)
             if not isinstance(confidence, (int, float)) or isinstance(confidence, bool):
                 confidence = 0.0
-            audits.append({
-                "solution_id": solution_id,
-                "classification": classification,
-                "revised_bug_hypothesis": row.get("revised_bug_hypothesis", "")
-                if isinstance(row.get("revised_bug_hypothesis"), str) else "",
-                "reasoning": row.get("reasoning", "")
-                if isinstance(row.get("reasoning"), str) else "",
-                "confidence": max(0.0, min(1.0, float(confidence))),
-                "failed_hypotheses": row.get("failed_hypotheses", [])
-                if isinstance(row.get("failed_hypotheses"), list) else [],
-                "counterexample": row.get("counterexample")
-                if isinstance(row.get("counterexample"), dict) else None,
-            })
+            audits.append(
+                {
+                    "solution_id": solution_id,
+                    "classification": classification,
+                    "revised_bug_hypothesis": row.get("revised_bug_hypothesis", "")
+                    if isinstance(row.get("revised_bug_hypothesis"), str)
+                    else "",
+                    "reasoning": row.get("reasoning", "") if isinstance(row.get("reasoning"), str) else "",
+                    "confidence": max(0.0, min(1.0, float(confidence))),
+                    "failed_hypotheses": row.get("failed_hypotheses", [])
+                    if isinstance(row.get("failed_hypotheses"), list)
+                    else [],
+                    "counterexample": row.get("counterexample")
+                    if isinstance(row.get("counterexample"), dict)
+                    else None,
+                }
+            )
         return audits

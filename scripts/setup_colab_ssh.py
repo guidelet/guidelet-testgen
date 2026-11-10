@@ -20,8 +20,7 @@ KTOXZ_PORT = 53572
 KTOXZ_USER = "khoi"
 REMOTE_LISTEN_PORT = 22022
 LOCAL_AUTHORIZED_KEY = (
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM0vs9e4PApfpyrpEcDfGFSwC9f6meoNF+ukXq2S4rZK "
-    "thanhkhoi448@gmail.com"
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM0vs9e4PApfpyrpEcDfGFSwC9f6meoNF+ukXq2S4rZK thanhkhoi448@gmail.com"
 )
 
 
@@ -36,11 +35,10 @@ def colab_secret(name: str) -> str:
         return value
     try:
         from google.colab import userdata  # type: ignore
+
         value = userdata.get(name)
     except Exception as exc:
-        raise RuntimeError(
-            f"Missing {name}. Add it in Colab's Secrets panel and enable notebook access."
-        ) from exc
+        raise RuntimeError(f"Missing {name}. Add it in Colab's Secrets panel and enable notebook access.") from exc
     if not value:
         raise RuntimeError(f"Colab secret {name} is empty")
     return value
@@ -78,7 +76,10 @@ def write_credentials() -> tuple[Path, Path]:
     known_hosts = ssh / "known_hosts"
     scan = subprocess.run(
         ["ssh-keyscan", "-p", str(KTOXZ_PORT), KTOXZ_HOST],
-        capture_output=True, text=True, timeout=20, check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
     if scan.returncode or not scan.stdout.strip():
         raise RuntimeError(f"Could not read ktoxz host key: {scan.stderr.strip()}")
@@ -112,7 +113,9 @@ ClientAliveCountMax 3
     run(["/usr/sbin/sshd"])
     fingerprint = subprocess.run(
         ["ssh-keygen", "-lf", "/etc/ssh/ssh_host_ed25519_key.pub"],
-        capture_output=True, text=True, check=True,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     return fingerprint
 
@@ -129,20 +132,36 @@ def start_reverse_tunnel(tunnel_key: Path, known_hosts: Path) -> int:
     log_path = Path("/tmp/testgen-colab-autossh.log")
     log = log_path.open("w", encoding="utf-8")
     command = [
-        "autossh", "-M", "0", "-N", "-T",
-        "-o", "BatchMode=yes",
-        "-o", "ExitOnForwardFailure=yes",
-        "-o", "ServerAliveInterval=20",
-        "-o", "ServerAliveCountMax=3",
-        "-o", f"UserKnownHostsFile={known_hosts}",
-        "-i", str(tunnel_key),
-        "-p", str(KTOXZ_PORT),
-        "-R", f"127.0.0.1:{REMOTE_LISTEN_PORT}:127.0.0.1:22",
+        "autossh",
+        "-M",
+        "0",
+        "-N",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ExitOnForwardFailure=yes",
+        "-o",
+        "ServerAliveInterval=20",
+        "-o",
+        "ServerAliveCountMax=3",
+        "-o",
+        f"UserKnownHostsFile={known_hosts}",
+        "-i",
+        str(tunnel_key),
+        "-p",
+        str(KTOXZ_PORT),
+        "-R",
+        f"127.0.0.1:{REMOTE_LISTEN_PORT}:127.0.0.1:22",
         f"{KTOXZ_USER}@{KTOXZ_HOST}",
     ]
     process = subprocess.Popen(
-        command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-        start_new_session=True, env={**os.environ, "AUTOSSH_GATETIME": "0"},
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+        env={**os.environ, "AUTOSSH_GATETIME": "0"},
     )
     pid_path.write_text(str(process.pid), encoding="utf-8")
     time.sleep(3)

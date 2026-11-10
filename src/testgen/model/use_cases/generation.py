@@ -99,10 +99,8 @@ class GenerationProgressService:
             job,
             event_type=(
                 ProgressEventType.STAGE_FAILED
-                if failed else (
-                    ProgressEventType.STAGE_COMPLETED
-                    if completed else ProgressEventType.STAGE_STARTED
-                )
+                if failed
+                else (ProgressEventType.STAGE_COMPLETED if completed else ProgressEventType.STAGE_STARTED)
             ),
             status=GenerationJobStatus.RUNNING,
             stage=stage,

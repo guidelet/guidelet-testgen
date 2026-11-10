@@ -1,4 +1,5 @@
 """Experiment mode: arm validation, no-fallback routing, frozen code side, fixed budget."""
+
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -32,8 +33,10 @@ def provider(name, model="m"):
 
 def arm_dict(**overrides):
     raw = {
-        "arm_id": "t", "code_provider": provider("code", "gemma4:31b-cloud"),
-        "test_provider": provider("test", "small"), "frozen_mode": "off",
+        "arm_id": "t",
+        "code_provider": provider("code", "gemma4:31b-cloud"),
+        "test_provider": provider("test", "small"),
+        "frozen_mode": "off",
         "locked_code_model": "gemma4:31b-cloud",
     }
     raw.update(overrides)
@@ -60,9 +63,9 @@ def read_log(path):
 
 # ---- arm validation ---------------------------------------------------------
 
+
 def test_shipped_arms_are_valid_and_keep_gemma_as_code_model():
-    arms = [load_arm(path, root=ROOT)
-            for path in sorted((ROOT / "config" / "experiment").glob("*.json"))]
+    arms = [load_arm(path, root=ROOT) for path in sorted((ROOT / "config" / "experiment").glob("*.json"))]
     assert arms
     for arm in arms:
         assert arm.code_provider.model == "gemma4:31b-cloud"
@@ -70,15 +73,18 @@ def test_shipped_arms_are_valid_and_keep_gemma_as_code_model():
         assert arm.budget.early_stop is False and arm.budget.fixed_case_quota
 
 
-@pytest.mark.parametrize("overrides, message", [
-    ({"fallback": True}, "fallback"),
-    ({"code_provider": provider("code", "other")}, "must stay"),
-    ({"test_tasks": ["generate_cases"]}, "no side"),
-    ({"code_tasks": ["generate_cases"], "test_tasks": ["generate_cases"]}, "both sides"),
-    ({"frozen_mode": "replay"}, "frozen_code_dir"),
-    ({"budget": {"iterations": 7}}, "iterations"),
-    ({"surprise": 1}, "unknown arm keys"),
-])
+@pytest.mark.parametrize(
+    "overrides, message",
+    [
+        ({"fallback": True}, "fallback"),
+        ({"code_provider": provider("code", "other")}, "must stay"),
+        ({"test_tasks": ["generate_cases"]}, "no side"),
+        ({"code_tasks": ["generate_cases"], "test_tasks": ["generate_cases"]}, "both sides"),
+        ({"frozen_mode": "replay"}, "frozen_code_dir"),
+        ({"budget": {"iterations": 7}}, "iterations"),
+        ({"surprise": 1}, "unknown arm keys"),
+    ],
+)
 def test_invalid_arms_are_rejected(overrides, message):
     with pytest.raises(ExperimentConfigError, match=message):
         arm_from_dict(arm_dict(**overrides))
@@ -93,16 +99,17 @@ def test_build_test_model_is_fixed_by_default():
 
 # ---- router -----------------------------------------------------------------
 
+
 def test_failed_optional_test_call_is_not_answered_by_code_model(tmp_path):
     code = Client("code")
     test = Client("test", error=LLMTransportError("down"))
-    router = ExperimentRouter(arm_from_dict(arm_dict()), code, test,
-                              call_log=tmp_path / "calls.jsonl")
-    result = router.ask(LLMRequest(TaskType.GENERATE_ADAPTIVE_CASES, "p",
-                                   failure_policy=FailurePolicy.OPTIONAL, label="cases"))
+    router = ExperimentRouter(arm_from_dict(arm_dict()), code, test, call_log=tmp_path / "calls.jsonl")
+    result = router.ask(
+        LLMRequest(TaskType.GENERATE_ADAPTIVE_CASES, "p", failure_policy=FailurePolicy.OPTIONAL, label="cases")
+    )
     assert result["cases"] == []
     assert code.calls == []
-    row, = read_log(tmp_path / "calls.jsonl")
+    (row,) = read_log(tmp_path / "calls.jsonl")
     assert (row["side"], row["outcome"], row["provider"]) == ("test", "neutral_after_error", "test")
     summary = router.summary()
     assert summary["by_side"]["test"]["failed"] == 1
@@ -110,8 +117,7 @@ def test_failed_optional_test_call_is_not_answered_by_code_model(tmp_path):
 
 def test_failed_required_call_raises_without_fallback(tmp_path):
     code = Client("code", error=LLMTransportError("down"))
-    router = ExperimentRouter(arm_from_dict(arm_dict()), code, Client("test"),
-                              call_log=tmp_path / "calls.jsonl")
+    router = ExperimentRouter(arm_from_dict(arm_dict()), code, Client("test"), call_log=tmp_path / "calls.jsonl")
     with pytest.raises(LLMTransportError, match="code model"):
         router.ask(LLMRequest(TaskType.GENERATE_SOLUTIONS, "p", label="ac"))
     assert read_log(tmp_path / "calls.jsonl")[0]["outcome"] == "error"
@@ -119,8 +125,7 @@ def test_failed_required_call_raises_without_fallback(tmp_path):
 
 def test_calls_are_routed_by_side_and_logged(tmp_path):
     code, test = Client("code"), Client("test")
-    router = ExperimentRouter(arm_from_dict(arm_dict()), code, test,
-                              call_log=tmp_path / "calls.jsonl")
+    router = ExperimentRouter(arm_from_dict(arm_dict()), code, test, call_log=tmp_path / "calls.jsonl")
     assert router.ask(LLMRequest(TaskType.GENERATE_MUTANTS, "p"))["from"] == "code"
     assert router.ask(LLMRequest(TaskType.REPAIR_CASES, "p"))["from"] == "test"
     rows = read_log(tmp_path / "calls.jsonl")
@@ -130,6 +135,7 @@ def test_calls_are_routed_by_side_and_logged(tmp_path):
 
 # ---- frozen code side -------------------------------------------------------
 
+
 def test_frozen_store_replays_by_ordinal_even_when_prompt_changes(tmp_path):
     live = Client("gemma", result={"wrong": ["first"]})
     store = FrozenResponseStore(tmp_path, "p1", "replay_or_record", "gemma4:31b-cloud")
@@ -138,8 +144,7 @@ def test_frozen_store_replays_by_ordinal_even_when_prompt_changes(tmp_path):
 
     other = Client("gemma", result={"wrong": ["different"]})
     replay = FrozenResponseStore(tmp_path, "p1", "replay", "gemma4:31b-cloud")
-    result, source, details = replay.ask(
-        LLMRequest(TaskType.GENERATE_MUTANTS, "prompt B"), other)
+    result, source, details = replay.ask(LLMRequest(TaskType.GENERATE_MUTANTS, "prompt B"), other)
     assert (result, source) == ({"wrong": ["first"]}, "frozen_replay")
     assert details["prompt_changed"] is True
     assert other.calls == []
@@ -180,6 +185,7 @@ def test_live_miss_is_counted_only_against_an_existing_set(tmp_path):
 
 # ---- fixed budget -----------------------------------------------------------
 
+
 class QuotaCases(FakeCases):
     cases_per_round = 4
 
@@ -188,16 +194,21 @@ class QuotaCases(FakeCases):
 
     def generate(self, statement, feedback, iteration, min_cases, max_cases):
         self.bounds.append((min_cases, max_cases))
-        return {"requested_count": 1, "rationale": "fake",
-                "cases": [{"input": f"1 {iteration + 2}\n", "family": "f"}]}
+        return {"requested_count": 1, "rationale": "fake", "cases": [{"input": f"1 {iteration + 2}\n", "family": "f"}]}
 
 
 def run_fixture(**kwargs):
     cases = QuotaCases()
     with TemporaryDirectory(dir=ROOT) as temp:
         report = Pipeline(
-            FakeSolutions(), cases, FakeJudge(), checker_from_profile({"kind": "TOKEN"}),
-            min_iterations=1, min_total_cases=1, top_up_rounds=0, **kwargs,
+            FakeSolutions(),
+            cases,
+            FakeJudge(),
+            checker_from_profile({"kind": "TOKEN"}),
+            min_iterations=1,
+            min_total_cases=1,
+            top_up_rounds=0,
+            **kwargs,
         ).run("p00004", "statement", Path(temp), iterations=2)
     return report, cases
 
@@ -217,13 +228,14 @@ def test_fixed_budget_runs_every_round_with_constant_quota():
 
 # ---- decoding ---------------------------------------------------------------
 
+
 def test_decoding_per_task_defaults_match_production_sampling():
     from testgen.experiment import DecodingConfig
     from testgen.infrastructure.llm.ollama import OllamaClient
+
     production = OllamaClient("http://x", "m")
     faithful = OllamaClient("http://x", "m", decoding=DecodingConfig(seed=7))
-    uniform = OllamaClient("http://x", "m",
-                           decoding=DecodingConfig(per_task_defaults=False))
+    uniform = OllamaClient("http://x", "m", decoding=DecodingConfig(per_task_defaults=False))
     for flags in [(True, True), (False, True), (False, False)]:
         assert faithful._sampling(*flags) == production._sampling(*flags)
     assert faithful.seed == 7

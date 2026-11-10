@@ -46,7 +46,8 @@ def create_generation_router(
         status_code=status.HTTP_202_ACCEPTED,
     )
     def create_generation_job(
-        chat_id: str, body: CreateGenerationJobRequest,
+        chat_id: str,
+        body: CreateGenerationJobRequest,
     ) -> GenerationJobResponse:
         try:
             chat = chats.get(chat_id)
@@ -65,7 +66,8 @@ def create_generation_router(
         return GenerationJobResponse.from_entity(progress.get(job_id))
 
     @router.get(
-        "/generation-jobs/{job_id}", response_model=GenerationJobResponse,
+        "/generation-jobs/{job_id}",
+        response_model=GenerationJobResponse,
     )
     def get_generation_job(job_id: str) -> GenerationJobResponse:
         try:
@@ -121,7 +123,8 @@ def create_generation_router(
         )
 
     @router.delete(
-        "/generation-jobs/{job_id}", response_model=GenerationJobResponse,
+        "/generation-jobs/{job_id}",
+        response_model=GenerationJobResponse,
         status_code=status.HTTP_202_ACCEPTED,
     )
     def cancel_generation_job(job_id: str) -> GenerationJobResponse:

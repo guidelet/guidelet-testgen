@@ -44,7 +44,10 @@ class _CheckerCases(CaseGenerator):
         return {"cases": []}
 
     def generate_output_checker(
-        self, statement, test_model, official_samples,
+        self,
+        statement,
+        test_model,
+        official_samples,
         rejection_feedback=None,
     ):
         self.calls.append(list(rejection_feedback or []))
@@ -64,23 +67,28 @@ class _CheckerCases(CaseGenerator):
 def test_generated_checker_executes_in_subprocess(tmp_path: Path):
     script = (tmp_path / "checker.py").resolve()
     script.write_text(SAFE_CHECKER, encoding="utf-8")
-    checker = checker_from_profile({
-        "kind": "GENERATED_PYTHON_SCRIPT",
-        "script": str(script),
-        "timeout_seconds": 1.0,
-    })
+    checker = checker_from_profile(
+        {
+            "kind": "GENERATED_PYTHON_SCRIPT",
+            "script": str(script),
+            "timeout_seconds": 1.0,
+        }
+    )
 
     assert checker.accepts_case("OK\n", None, "unused\n")
     assert not checker.accepts_case("NO\n", "YES\n", "unused\n")
 
 
-@pytest.mark.parametrize("source", [
-    "import os\ndef accepts(input_text, actual, expected): return True\n",
-    "def accepts(input_text, actual, expected): return open('x').read()\n",
-    "def accepts(input_text, actual, expected): return (1).__class__\n",
-    "def accepts(input_text, actual, expected): return actual == expected\n",
-    "def accepts(input_text, actual, expected): return __builtins__\n",
-])
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import os\ndef accepts(input_text, actual, expected): return True\n",
+        "def accepts(input_text, actual, expected): return open('x').read()\n",
+        "def accepts(input_text, actual, expected): return (1).__class__\n",
+        "def accepts(input_text, actual, expected): return actual == expected\n",
+        "def accepts(input_text, actual, expected): return __builtins__\n",
+    ],
+)
 def test_generated_checker_rejects_unsafe_source(source: str):
     with pytest.raises(GeneratedCheckerSafetyError):
         validate_generated_checker_source(source)
@@ -97,11 +105,13 @@ def test_expected_dependent_checker_requires_explicit_contract(tmp_path: Path):
 
     script = (tmp_path / "expected_checker.py").resolve()
     script.write_text(source, encoding="utf-8")
-    checker = checker_from_profile({
-        "kind": "GENERATED_PYTHON_SCRIPT",
-        "script": str(script),
-        "requires_expected_output": True,
-    })
+    checker = checker_from_profile(
+        {
+            "kind": "GENERATED_PYTHON_SCRIPT",
+            "script": str(script),
+            "requires_expected_output": True,
+        }
+    )
     assert checker.accepts_case("YES\n", "YES\n", "unused\n")
     assert not checker.accepts_case("YES\n", None, "unused\n")
 
@@ -112,11 +122,7 @@ def test_unused_import_is_removed_but_used_import_remains_blocked():
     assert "import sys" not in normalized
     validate_generated_checker_source(normalized)
 
-    used = (
-        "import os\n"
-        "def accepts(input_text, actual, expected):\n"
-        "    return bool(os.environ)\n"
-    )
+    used = "import os\ndef accepts(input_text, actual, expected):\n    return bool(os.environ)\n"
     with pytest.raises(GeneratedCheckerSafetyError):
         validate_generated_checker_source(strip_unused_imports(used))
 
@@ -124,24 +130,22 @@ def test_unused_import_is_removed_but_used_import_remains_blocked():
 def test_generated_checker_timeout_is_rejection(tmp_path: Path):
     script = (tmp_path / "loop.py").resolve()
     script.write_text(
-        "def accepts(input_text, actual, expected):\n"
-        "    while True:\n"
-        "        pass\n",
+        "def accepts(input_text, actual, expected):\n    while True:\n        pass\n",
         encoding="utf-8",
     )
-    checker = checker_from_profile({
-        "kind": "GENERATED_PYTHON_SCRIPT",
-        "script": str(script),
-        "timeout_seconds": 0.1,
-    })
+    checker = checker_from_profile(
+        {
+            "kind": "GENERATED_PYTHON_SCRIPT",
+            "script": str(script),
+            "timeout_seconds": 0.1,
+        }
+    )
     assert not checker.accepts_case("YES", "YES", "")
 
 
 def test_pipeline_retries_and_certifies_generated_checker(tmp_path: Path):
     cases = _CheckerCases()
-    pipeline = RunPipeline(
-        _Solutions(), cases, _Judge(), checker_from_profile({"kind": "TOKEN"})
-    )
+    pipeline = RunPipeline(_Solutions(), cases, _Judge(), checker_from_profile({"kind": "TOKEN"}))
     model = {"checker": {"kind": "TOKEN", "multiple_valid_answers": True}}
 
     pipeline._ensure_output_checker(

@@ -29,16 +29,14 @@ class SuitePublicationService:
         minimum_cases: int,
     ) -> TestSuite:
         quality, case_count, suite_sha256 = validate_suite_report(
-            report, minimum_cases=minimum_cases,
+            report,
+            minimum_cases=minimum_cases,
         )
         suite = TestSuite(
             id=f"ste_{uuid.uuid4().hex}",
             problem_version_id=problem_version_id,
             generation_job_id=generation_job_id,
-            status=(
-                TestSuiteStatus.READY
-                if quality == "qualified" else TestSuiteStatus.DEGRADED_READY
-            ),
+            status=(TestSuiteStatus.READY if quality == "qualified" else TestSuiteStatus.DEGRADED_READY),
             case_count=case_count,
             quality_label=quality,
             suite_sha256=suite_sha256,

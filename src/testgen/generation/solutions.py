@@ -80,14 +80,26 @@ class SolutionGenerationService(SolutionGenerator):
         """Keep the complete bounded pipeline model used for code generation."""
         if analysis.get("analysis_source") == "pipeline_test_model":
             keys = (
-                "model_version", "checker", "sandbox", "input_grammar",
-                "constraints", "variables", "relations", "output_partitions",
-                "sequences", "fault_model", "coverage_obligations", "warnings",
+                "model_version",
+                "checker",
+                "sandbox",
+                "input_grammar",
+                "constraints",
+                "variables",
+                "relations",
+                "output_partitions",
+                "sequences",
+                "fault_model",
+                "coverage_obligations",
+                "warnings",
             )
         else:
             keys = (
-                "interpretation", "constraints", "correct_strategies",
-                "validator_requirements", "warnings",
+                "interpretation",
+                "constraints",
+                "correct_strategies",
+                "validator_requirements",
+                "warnings",
             )
         return {key: analysis[key] for key in keys if key in analysis}
 
@@ -116,22 +128,21 @@ class SolutionGenerationService(SolutionGenerator):
                 and probe["rule"].strip()
                 and isinstance(probe.get("expected_valid"), bool)
             ):
-                normalized.append({
-                    "input": input_text.rstrip() + "\n",
-                    "rule": probe["rule"].strip()[:600],
-                    "expected_valid": probe["expected_valid"],
-                })
+                normalized.append(
+                    {
+                        "input": input_text.rstrip() + "\n",
+                        "rule": probe["rule"].strip()[:600],
+                        "expected_valid": probe["expected_valid"],
+                    }
+                )
         return normalized
 
     @staticmethod
     def _semantic_rules(analysis: dict) -> list[str]:
         return [
-            item for key in ("constraints", "relations", "validator_requirements")
-            for item in (
-                analysis.get(key, [])
-                if isinstance(analysis.get(key), list)
-                else [analysis.get(key)]
-            )
+            item
+            for key in ("constraints", "relations", "validator_requirements")
+            for item in (analysis.get(key, []) if isinstance(analysis.get(key), list) else [analysis.get(key)])
             if isinstance(item, str) and item.strip()
         ]
 
@@ -142,19 +153,22 @@ class SolutionGenerationService(SolutionGenerator):
         for row in payload.get("correct", []):
             if not isinstance(row, dict):
                 continue
-            rows.append({
-                key: row.get(key)
-                for key in (
-                    "language", "strategy_id", "approach",
-                    "time_complexity", "space_complexity",
-                )
-                if key in row
-            })
+            rows.append(
+                {
+                    key: row.get(key)
+                    for key in (
+                        "language",
+                        "strategy_id",
+                        "approach",
+                        "time_complexity",
+                        "space_complexity",
+                    )
+                    if key in row
+                }
+            )
         return {
             "correct": rows,
-            "validator_already_available": bool(
-                str(payload.get("validator_python", "")).strip()
-            ),
+            "validator_already_available": bool(str(payload.get("validator_python", "")).strip()),
             "warnings": payload.get("warnings", [])[-5:],
         }
 
@@ -162,11 +176,21 @@ class SolutionGenerationService(SolutionGenerator):
     def _compact_mutant_rejection(item: dict) -> dict:
         """Retain actionable failure evidence while dropping source/sample blobs."""
         keys = (
-            "solution_id", "strategy_id", "bug_class", "failure_condition",
-            "witness_input", "reason", "validator_verdict",
-            "reference_expected", "candidate_verdict", "candidate_actual",
-            "generation_batch", "bug_origin", "parent_ac_id",
-            "mutation_operator", "target_behavior",
+            "solution_id",
+            "strategy_id",
+            "bug_class",
+            "failure_condition",
+            "witness_input",
+            "reason",
+            "validator_verdict",
+            "reference_expected",
+            "candidate_verdict",
+            "candidate_actual",
+            "generation_batch",
+            "bug_origin",
+            "parent_ac_id",
+            "mutation_operator",
+            "target_behavior",
             "sample_preservation_reason",
         )
         compact = {key: item.get(key) for key in keys if key in item}
@@ -176,13 +200,19 @@ class SolutionGenerationService(SolutionGenerator):
             for sample in samples:
                 if not isinstance(sample, dict) or sample.get("accepted", True):
                     continue
-                compact_samples.append({
-                    key: sample.get(key)
-                    for key in (
-                        "sample", "input", "expected", "verdict", "actual",
-                    )
-                    if key in sample
-                })
+                compact_samples.append(
+                    {
+                        key: sample.get(key)
+                        for key in (
+                            "sample",
+                            "input",
+                            "expected",
+                            "verdict",
+                            "actual",
+                        )
+                        if key in sample
+                    }
+                )
             if compact_samples:
                 compact["failed_official_samples"] = compact_samples[:2]
         attempts = item.get("witness_attempts", [])
@@ -191,13 +221,17 @@ class SolutionGenerationService(SolutionGenerator):
                 {
                     key: attempt.get(key)
                     for key in (
-                        "witness_input", "reason", "validator_verdict",
-                        "reference_expected", "candidate_verdict",
+                        "witness_input",
+                        "reason",
+                        "validator_verdict",
+                        "reference_expected",
+                        "candidate_verdict",
                         "candidate_actual",
                     )
                     if key in attempt
                 }
-                for attempt in attempts[-2:] if isinstance(attempt, dict)
+                for attempt in attempts[-2:]
+                if isinstance(attempt, dict)
             ]
         return compact
 
@@ -209,16 +243,12 @@ class SolutionGenerationService(SolutionGenerator):
             try:
                 tokens = tokenize.generate_tokens(io.StringIO(code).readline)
                 code = tokenize.untokenize(
-                    (token.type, token.string)
-                    for token in tokens
-                    if token.type not in {tokenize.COMMENT, tokenize.NL}
+                    (token.type, token.string) for token in tokens if token.type not in {tokenize.COMMENT, tokenize.NL}
                 )
             except (IndentationError, tokenize.TokenError):
                 pass
         # Ignore trailing whitespace and surrounding blank lines.
-        normalized = "\n".join(
-            line.rstrip() for line in code.strip().splitlines()
-        )
+        normalized = "\n".join(line.rstrip() for line in code.strip().splitlines())
         return language, normalized
 
     @staticmethod
@@ -226,17 +256,13 @@ class SolutionGenerationService(SolutionGenerator):
         """Reject obvious decoder loops before spending compile/sample slots."""
         stripped_lines = [line.strip() for line in code.splitlines() if line.strip()]
         substantive = [
-            line for line in stripped_lines
-            if len(line) >= 20 and line not in {"public:", "private:", "protected:"}
+            line for line in stripped_lines if len(line) >= 20 and line not in {"public:", "private:", "protected:"}
         ]
         if substantive:
             repeated_line, occurrences = Counter(substantive).most_common(1)[0]
             if occurrences >= 8:
                 excerpt = repeated_line[:100]
-                return (
-                    "decoder repetition loop: one substantive line appears "
-                    f"{occurrences} times ({excerpt!r})"
-                )
+                return f"decoder repetition loop: one substantive line appears {occurrences} times ({excerpt!r})"
 
         longest_run = 1
         current_run = 1
@@ -298,19 +324,14 @@ class SolutionGenerationService(SolutionGenerator):
     @staticmethod
     def _input_contract(statement: str) -> str:
         """Return the input-format section without resending the whole problem."""
-        headings = list(re.finditer(
-            r"(?m)^[ \t]*#{1,6}[ \t]+([^\r\n]+)", statement
-        ))
+        headings = list(re.finditer(r"(?m)^[ \t]*#{1,6}[ \t]+([^\r\n]+)", statement))
         sections = []
         for index, match in enumerate(headings):
             label = " ".join(match.group(1).strip().casefold().split())
             if label not in {"input", "đầu vào", "dữ liệu vào", "constraints", "ràng buộc", "giới hạn"}:
                 continue
-            end = (
-                headings[index + 1].start()
-                if index + 1 < len(headings) else len(statement)
-            )
-            sections.append(statement[match.start():end].strip())
+            end = headings[index + 1].start() if index + 1 < len(headings) else len(statement)
+            sections.append(statement[match.start() : end].strip())
         return "\n\n".join(sections)[:6000] if sections else statement[:4000]
 
     @staticmethod
@@ -320,7 +341,7 @@ class SolutionGenerationService(SolutionGenerator):
             r"(?im)^[ \t]*#{1,6}[ \t]+(?:ví dụ|examples?|samples?)\b",
             statement,
         )
-        core = statement[:sample_heading.start()] if sample_heading else statement
+        core = statement[: sample_heading.start()] if sample_heading else statement
         return core.strip()[:6000]
 
     def requested_wrong_candidates(self) -> int:
@@ -335,12 +356,13 @@ class SolutionGenerationService(SolutionGenerator):
         languages = list(self.catalog.llm_languages())
         runtime_notes = " ".join(self.catalog.prompt_notes)
 
-        analysis = ({"analysis_source": "pipeline_test_model", **test_model}
-                    if test_model else None)
+        analysis = {"analysis_source": "pipeline_test_model", **test_model} if test_model else None
 
         if analysis is None:
             # Standalone fallback: no source generation history is sent.
-            analysis = ask_json(self.analysis_client, TaskType.ANALYZE,
+            analysis = ask_json(
+                self.analysis_client,
+                TaskType.ANALYZE,
                 "Analyze the programming problem below for a separate code "
                 "generation session. Return a JSON object with keys:\n"
                 "- interpretation: input/output rules and task interpretation;\n"
@@ -390,10 +412,7 @@ class SolutionGenerationService(SolutionGenerator):
                 value = [value]
             if isinstance(value, list):
                 for warning in value:
-                    if (
-                        isinstance(warning, str)
-                        and warning not in payload["warnings"]
-                    ):
+                    if isinstance(warning, str) and warning not in payload["warnings"]:
                         payload["warnings"].append(warning)
 
         add_warnings(analysis.get("warnings", []))
@@ -413,17 +432,16 @@ class SolutionGenerationService(SolutionGenerator):
 
             if not accept_correct:
                 validator = batch.get("validator_python")
-                probes = self._normalize_semantic_probes(batch.get(
-                    "semantic_probes",
-                    batch.get("validator_semantic_probes", []),
-                ))
+                probes = self._normalize_semantic_probes(
+                    batch.get(
+                        "semantic_probes",
+                        batch.get("validator_semantic_probes", []),
+                    )
+                )
                 semantic_rules = self._semantic_rules(analysis)
                 if isinstance(validator, str) and validator.strip():
                     syntax_error = self._validator_syntax_error(validator)
-                    has_negative_probe = any(
-                        not probe["expected_valid"]
-                        for probe in probes
-                    )
+                    has_negative_probe = any(not probe["expected_valid"] for probe in probes)
                     if syntax_error is None and (has_negative_probe or not semantic_rules):
                         payload["validator_python"] = validator
                         payload["validator_semantic_probes"] = probes
@@ -439,9 +457,7 @@ class SolutionGenerationService(SolutionGenerator):
                             f"{syntax_error}. Generate a complete replacement."
                         )
                 if not payload["validator_python"].strip():
-                    batch_feedback.append(
-                        f"{source_tag}: validator_python must be a non-empty string."
-                    )
+                    batch_feedback.append(f"{source_tag}: validator_python must be a non-empty string.")
                 return batch_feedback
 
             rows = batch.get("correct", [])
@@ -457,22 +473,17 @@ class SolutionGenerationService(SolutionGenerator):
                     batch_feedback.append(f"{prefix}: must be an object.")
                     continue
                 invalid = [
-                    field for field in ("language", "code")
-                    if not isinstance(row.get(field), str)
-                    or not row[field].strip()
+                    field
+                    for field in ("language", "code")
+                    if not isinstance(row.get(field), str) or not row[field].strip()
                 ]
                 if invalid:
-                    batch_feedback.append(
-                        f"{prefix}: missing/non-string/empty fields: "
-                        + ", ".join(invalid)
-                    )
+                    batch_feedback.append(f"{prefix}: missing/non-string/empty fields: " + ", ".join(invalid))
                     continue
 
                 language = self._canonical_language(row["language"])
                 if language not in languages:
-                    batch_feedback.append(
-                        f"{prefix}: unsupported language {row['language']!r}."
-                    )
+                    batch_feedback.append(f"{prefix}: unsupported language {row['language']!r}.")
                     continue
                 row["language"] = language
                 metadata_defaults = {
@@ -486,17 +497,11 @@ class SolutionGenerationService(SolutionGenerator):
                 }
                 missing_metadata = []
                 for field, default in metadata_defaults.items():
-                    if (
-                        not isinstance(row.get(field), str)
-                        or not row[field].strip()
-                    ):
+                    if not isinstance(row.get(field), str) or not row[field].strip():
                         row[field] = default
                         missing_metadata.append(field)
                 if missing_metadata:
-                    add_warnings(
-                        f"{prefix}: filled missing descriptive metadata: "
-                        + ", ".join(missing_metadata)
-                    )
+                    add_warnings(f"{prefix}: filled missing descriptive metadata: " + ", ".join(missing_metadata))
 
                 quality_error = self._source_quality_error(language, row["code"])
                 if quality_error:
@@ -504,9 +509,7 @@ class SolutionGenerationService(SolutionGenerator):
                     continue
                 fingerprint = self._fingerprint(language, row["code"])
                 if fingerprint in seen:
-                    batch_feedback.append(
-                        f"{prefix}: duplicate code; generate a new solution."
-                    )
+                    batch_feedback.append(f"{prefix}: duplicate code; generate a new solution.")
                     continue
                 seen.add(fingerprint)
                 payload["correct"].append(row)
@@ -533,15 +536,17 @@ class SolutionGenerationService(SolutionGenerator):
 
         def ac_batch_prompt(round_number: int, missing_ac: int) -> str:
             strategy_hints = (
-                strategies[len(payload["correct"]):len(payload["correct"]) + missing_ac]
-                if isinstance(strategies, list) else []
+                strategies[len(payload["correct"]) : len(payload["correct"]) + missing_ac]
+                if isinstance(strategies, list)
+                else []
             )
             recent_feedback = feedback[-12:]
             retry_notice = (
                 "This is a retry. The previous response was rejected for the "
                 "reasons in <generation_feedback>. Correct every listed issue "
                 "and regenerate every requested candidate in full.\n"
-                if round_number > 1 and recent_feedback else ""
+                if round_number > 1 and recent_feedback
+                else ""
             )
             return (
                 "OUTPUT CONTRACT (mandatory): Output exactly one JSON object "
@@ -625,50 +630,37 @@ class SolutionGenerationService(SolutionGenerator):
             if missing_ac > 0:
                 tag = f"ac-batch-r{round_number}"
                 try:
-                    batch = ask_json(self.client, TaskType.GENERATE_SOLUTIONS,
+                    batch = ask_json(
+                        self.client,
+                        TaskType.GENERATE_SOLUTIONS,
                         ac_batch_prompt(round_number, missing_ac),
                         label=f"sinh code AC/WA ({missing_ac} item) vòng {round_number}",
                     )
                 except (LLMTransportError, LLMResponseError, TimeoutError) as error:
-                    round_feedback.append(
-                        f"{tag}: inference failed: {type(error).__name__}: {error}"
-                    )
+                    round_feedback.append(f"{tag}: inference failed: {type(error).__name__}: {error}")
                 else:
-                    self.store.write_json(output / (
-                        f"generation-round-{round_number:02d}-{tag}.json"
-                    ), batch)
-                    round_feedback.extend(merge_batch(
-                        batch, round_number, tag, True
-                    ))
+                    self.store.write_json(output / (f"generation-round-{round_number:02d}-{tag}.json"), batch)
+                    round_feedback.extend(merge_batch(batch, round_number, tag, True))
 
             if not payload["validator_python"].strip():
                 try:
-                    batch = ask_json(self.analysis_client, TaskType.GENERATE_VALIDATOR,
+                    batch = ask_json(
+                        self.analysis_client,
+                        TaskType.GENERATE_VALIDATOR,
                         validator_prompt(round_number),
                         label=f"sinh validator vòng {round_number}",
                     )
                 except (LLMTransportError, LLMResponseError, TimeoutError) as error:
-                    round_feedback.append(
-                        "validator: inference failed: "
-                        f"{type(error).__name__}: {error}"
-                    )
+                    round_feedback.append(f"validator: inference failed: {type(error).__name__}: {error}")
                 else:
-                    self.store.write_json(output / (
-                        f"validator-round-{round_number:02d}.json"
-                    ), batch)
-                    round_feedback.extend(merge_batch(
-                        batch, round_number, "validator", False
-                    ))
+                    self.store.write_json(output / (f"validator-round-{round_number:02d}.json"), batch)
+                    round_feedback.extend(merge_batch(batch, round_number, "validator", False))
             feedback = (feedback + round_feedback)[-20:]
             self.store.write_json(output / "generation.json", payload)
 
-            complete = (
-                len(payload["correct"]) == self.ac_count
-                and bool(payload["validator_python"].strip())
-            )
+            complete = len(payload["correct"]) == self.ac_count and bool(payload["validator_python"].strip())
             made_progress = (
-                len(payload["correct"]) > correct_before
-                or bool(payload["validator_python"].strip()) > validator_before
+                len(payload["correct"]) > correct_before or bool(payload["validator_python"].strip()) > validator_before
             )
             if not complete and not made_progress and round_number < generation_rounds:
                 print(
@@ -683,10 +675,7 @@ class SolutionGenerationService(SolutionGenerator):
         # Save the merged result, including partial output on failure.
         self.store.write_json(output / "generation.json", payload)
 
-        if (
-            len(payload["correct"]) != self.ac_count
-            or not payload["validator_python"].strip()
-        ):
+        if len(payload["correct"]) != self.ac_count or not payload["validator_python"].strip():
             raise GenerationIncompleteError(
                 f"Generation incomplete after {generation_rounds} rounds: "
                 f"correct={len(payload['correct'])}/{self.ac_count}, "
@@ -694,9 +683,7 @@ class SolutionGenerationService(SolutionGenerator):
                 f"Partial result saved to {output / 'generation.json'}"
             )
 
-        self.store.write_text(output / "validator.py",
-            payload["validator_python"], encoding="utf-8"
-        )
+        self.store.write_text(output / "validator.py", payload["validator_python"], encoding="utf-8")
 
         solutions = []
         for key, label in (
@@ -706,9 +693,7 @@ class SolutionGenerationService(SolutionGenerator):
             for index, row in enumerate(payload[key], 1):
                 name = f"{key}-{index:02d}"
                 language = row["language"]
-                source = output / (
-                    name + self.catalog.extensions[language]
-                )
+                source = output / (name + self.catalog.extensions[language])
                 self.store.write_text(source, row["code"], encoding="utf-8")
                 solutions.append(
                     Solution(
@@ -736,9 +721,7 @@ class SolutionGenerationService(SolutionGenerator):
     ) -> Solution | None:
         """Generate one complete validator replacement from runtime audit evidence."""
         artifact = output / f"validator-replacement-{round_number:02d}.json"
-        validation_artifact = output / (
-            f"validator-replacement-{round_number:02d}-validation.json"
-        )
+        validation_artifact = output / (f"validator-replacement-{round_number:02d}-validation.json")
         rejected_source = rejected.get("validator_python", "")
         if not isinstance(rejected_source, str):
             rejected_source = ""
@@ -749,12 +732,16 @@ class SolutionGenerationService(SolutionGenerator):
             {
                 key: row.get(key)
                 for key in (
-                    "rule", "expected_valid", "verdict",
-                    "matched_expectation", "stderr",
+                    "rule",
+                    "expected_valid",
+                    "verdict",
+                    "matched_expectation",
+                    "stderr",
                 )
                 if key in row
             }
-            for row in audit[:20] if isinstance(row, dict)
+            for row in audit[:20]
+            if isinstance(row, dict)
         ]
         prompt = (
             "Replace a failed standalone Python 3 input validator. Return JSON "
@@ -807,25 +794,24 @@ class SolutionGenerationService(SolutionGenerator):
         self.store.write_json(artifact, result)
 
         source = result.get("validator_python") if isinstance(result, dict) else None
-        probes = self._normalize_semantic_probes(
-            result.get("semantic_probes", []) if isinstance(result, dict) else []
-        )
+        probes = self._normalize_semantic_probes(result.get("semantic_probes", []) if isinstance(result, dict) else [])
         issues = []
         if not isinstance(source, str) or not source.strip():
             issues.append("validator_python must be a non-empty string")
         elif (syntax_error := self._validator_syntax_error(source)) is not None:
             issues.append(f"invalid Python 3: {syntax_error}")
-        if self._semantic_rules(test_model) and not any(
-            not probe["expected_valid"] for probe in probes
-        ):
+        if self._semantic_rules(test_model) and not any(not probe["expected_valid"] for probe in probes):
             issues.append("missing expected_valid=false semantic probe")
         if not any(probe["expected_valid"] for probe in probes):
             issues.append("missing expected_valid=true sanity probe")
-        self.store.write_json(validation_artifact, {
-            "accepted": not issues,
-            "issues": issues,
-            "semantic_probes": probes,
-        })
+        self.store.write_json(
+            validation_artifact,
+            {
+                "accepted": not issues,
+                "issues": issues,
+                "semantic_probes": probes,
+            },
+        )
         if issues:
             return None
 
@@ -833,10 +819,7 @@ class SolutionGenerationService(SolutionGenerator):
         source_path = output / f"{name}.py"
         self.store.write_text(source_path, source, encoding="utf-8")
         generation_path = output / "generation.json"
-        generation = (
-            self.store.read_json(generation_path)
-            if generation_path.is_file() else {}
-        )
+        generation = self.store.read_json(generation_path) if generation_path.is_file() else {}
         if not isinstance(generation, dict):
             generation = {}
         generation["validator_python"] = source
@@ -844,11 +827,13 @@ class SolutionGenerationService(SolutionGenerator):
         history = generation.get("validator_replacement_history", [])
         if not isinstance(history, list):
             history = []
-        history.append({
-            "round": round_number,
-            "solution_id": name,
-            "artifact": artifact.name,
-        })
+        history.append(
+            {
+                "round": round_number,
+                "solution_id": name,
+                "artifact": artifact.name,
+            }
+        )
         generation["validator_replacement_history"] = history
         self.store.write_json(generation_path, generation)
         return Solution(name, "validator", "Python", source_path)
@@ -884,43 +869,46 @@ class SolutionGenerationService(SolutionGenerator):
                 )
                 generated.extend(item)
             return generated
-        item_suffix = (
-            f"-item-{_item_index:02d}" if _item_index is not None else ""
-        )
-        artifact = output / (
-            f"reference-replacement-{round_number:02d}{item_suffix}.json"
-        )
-        validation_artifact = output / (
-            f"reference-replacement-{round_number:02d}{item_suffix}"
-            "-validation.json"
-        )
+        item_suffix = f"-item-{_item_index:02d}" if _item_index is not None else ""
+        artifact = output / (f"reference-replacement-{round_number:02d}{item_suffix}.json")
+        validation_artifact = output / (f"reference-replacement-{round_number:02d}{item_suffix}-validation.json")
         languages = list(self.catalog.llm_languages())
         compact_rejections = []
         for row in rejected:
             sample_results = row.get("official_samples", [])
             if not isinstance(sample_results, list):
                 sample_results = []
-            compact_rejections.append({
-                "solution_id": row.get("solution_id"),
-                "compile_verdict": row.get("compile_verdict"),
-                "compile_stderr": str(row.get("compile_stderr", ""))[-1000:],
-                "official_samples": [
-                    {
-                        key: sample.get(key)
-                        for key in (
-                            "sample", "expected", "verdict", "actual", "accepted",
-                        )
-                        if key in sample
-                    }
-                    for sample in sample_results
-                    if isinstance(sample, dict) and not sample.get("accepted", False)
-                ][:2],
-            })
-        existing_summary = [{
-            "solution_id": solution.id,
-            "language": solution.language,
-            "strategy_id": solution.strategy_id,
-        } for solution in existing if solution.label == "candidate_ac"]
+            compact_rejections.append(
+                {
+                    "solution_id": row.get("solution_id"),
+                    "compile_verdict": row.get("compile_verdict"),
+                    "compile_stderr": str(row.get("compile_stderr", ""))[-1000:],
+                    "official_samples": [
+                        {
+                            key: sample.get(key)
+                            for key in (
+                                "sample",
+                                "expected",
+                                "verdict",
+                                "actual",
+                                "accepted",
+                            )
+                            if key in sample
+                        }
+                        for sample in sample_results
+                        if isinstance(sample, dict) and not sample.get("accepted", False)
+                    ][:2],
+                }
+            )
+        existing_summary = [
+            {
+                "solution_id": solution.id,
+                "language": solution.language,
+                "strategy_id": solution.strategy_id,
+            }
+            for solution in existing
+            if solution.label == "candidate_ac"
+        ]
         prompt = (
             "Generate replacement reference solutions for the programming-contest "
             "problem below. Earlier candidates failed compilation or official "
@@ -950,25 +938,31 @@ class SolutionGenerationService(SolutionGenerator):
             except (OSError, ValueError, json.JSONDecodeError):
                 pass
             else:
-                if (isinstance(cached_validation, dict)
-                        and cached_validation.get("accepted", 0) >= 1
-                        and isinstance(candidate, dict)):
+                if (
+                    isinstance(cached_validation, dict)
+                    and cached_validation.get("accepted", 0) >= 1
+                    and isinstance(candidate, dict)
+                ):
                     cached_result = candidate
                     print(
                         f"Tái sử dụng AC thay thế đã checkpoint: {artifact.name}",
-                        file=sys.stderr, flush=True,
+                        file=sys.stderr,
+                        flush=True,
                     )
 
-        label = (f"sinh 1 AC thay thế vòng {round_number}"
-                 + (f" item {_item_index}/{_item_total}"
-                    if _item_index is not None else ""))
+        label = f"sinh 1 AC thay thế vòng {round_number}" + (
+            f" item {_item_index}/{_item_total}" if _item_index is not None else ""
+        )
         result = cached_result
         if result is None:
             last_error = None
             for attempt in range(1, 4):
                 try:
                     result = ask_json(
-                        self.client, TaskType.REPLACE_REFERENCE, prompt, label=label,
+                        self.client,
+                        TaskType.REPLACE_REFERENCE,
+                        prompt,
+                        label=label,
                     )
                     break
                 except (LLMTransportError, LLMResponseError, TimeoutError) as error:
@@ -978,7 +972,8 @@ class SolutionGenerationService(SolutionGenerator):
                     print(
                         f"{label}: lỗi {type(error).__name__}; cách ly và chờ "
                         f"{self.retry_delay_seconds:g}s trước lần {attempt + 1}/3",
-                        file=sys.stderr, flush=True,
+                        file=sys.stderr,
+                        flush=True,
                     )
                     time.sleep(self.retry_delay_seconds)
             if result is None:
@@ -1000,18 +995,22 @@ class SolutionGenerationService(SolutionGenerator):
         for row_index, row in enumerate(rows, 1):
             issues = []
             if len(replacements) >= count:
-                validation_rows.append({
-                    "index": row_index,
-                    "accepted": False,
-                    "issues": ["beyond requested replacement count"],
-                })
+                validation_rows.append(
+                    {
+                        "index": row_index,
+                        "accepted": False,
+                        "issues": ["beyond requested replacement count"],
+                    }
+                )
                 continue
             if not isinstance(row, dict):
-                validation_rows.append({
-                    "index": row_index,
-                    "accepted": False,
-                    "issues": ["item is not an object"],
-                })
+                validation_rows.append(
+                    {
+                        "index": row_index,
+                        "accepted": False,
+                        "issues": ["item is not an object"],
+                    }
+                )
                 continue
             language = self._canonical_language(row.get("language", ""))
             code = row.get("code")
@@ -1020,54 +1019,64 @@ class SolutionGenerationService(SolutionGenerator):
             if not isinstance(code, str) or not code.strip():
                 issues.append("missing non-empty code")
             if issues:
-                validation_rows.append({
-                    "index": row_index, "accepted": False, "issues": issues,
-                })
+                validation_rows.append(
+                    {
+                        "index": row_index,
+                        "accepted": False,
+                        "issues": issues,
+                    }
+                )
                 continue
             quality_error = self._source_quality_error(language, code)
             if quality_error:
-                validation_rows.append({
-                    "index": row_index,
-                    "accepted": False,
-                    "issues": [quality_error],
-                })
+                validation_rows.append(
+                    {
+                        "index": row_index,
+                        "accepted": False,
+                        "issues": [quality_error],
+                    }
+                )
                 continue
             fingerprint = self._fingerprint(language, code)
             if fingerprint in seen:
-                validation_rows.append({
-                    "index": row_index,
-                    "accepted": False,
-                    "issues": ["duplicate source code"],
-                })
+                validation_rows.append(
+                    {
+                        "index": row_index,
+                        "accepted": False,
+                        "issues": ["duplicate source code"],
+                    }
+                )
                 continue
             seen.add(fingerprint)
-            name = (
-                f"correct-replacement-r{round_number}-"
-                f"{_name_offset + len(replacements) + 1:02d}"
-            )
+            name = f"correct-replacement-r{round_number}-{_name_offset + len(replacements) + 1:02d}"
             source = output / (name + self.catalog.extensions[language])
             self.store.write_text(source, code, encoding="utf-8")
-            replacements.append(Solution(
-                name,
-                "candidate_ac",
-                language,
-                source,
-                strategy_id=str(row.get(
-                    "strategy_id", f"replacement-{round_number}-{row_index}"
-                )),
-            ))
-            validation_rows.append({
-                "index": row_index,
-                "accepted": True,
-                "solution_id": name,
-                "issues": [],
-            })
-        self.store.write_json(validation_artifact, {
+            replacements.append(
+                Solution(
+                    name,
+                    "candidate_ac",
+                    language,
+                    source,
+                    strategy_id=str(row.get("strategy_id", f"replacement-{round_number}-{row_index}")),
+                )
+            )
+            validation_rows.append(
+                {
+                    "index": row_index,
+                    "accepted": True,
+                    "solution_id": name,
+                    "issues": [],
+                }
+            )
+        self.store.write_json(
+            validation_artifact,
+            {
                 "requested": count,
                 "received": len(rows),
                 "accepted": len(replacements),
                 "items": validation_rows,
-            })
+            },
+        )
         return replacements
 
     def regenerate_wrong(
@@ -1085,16 +1094,28 @@ class SolutionGenerationService(SolutionGenerator):
         # or fail certification. A small surplus avoids more replacement rounds.
         first_request = max(count, math.ceil(count * 1.4))
         generated, generation_feedback = self._request_wrong_batch(
-            statement, output, first_request, count, rejected, existing,
-            round_number, request_index=1,
+            statement,
+            output,
+            first_request,
+            count,
+            rejected,
+            existing,
+            round_number,
+            request_index=1,
         )
         if len(generated) >= count:
             return generated[:count]
         missing = count - len(generated)
         second_request = max(missing, math.ceil(missing * 1.4))
         more, _ = self._request_wrong_batch(
-            statement, output, second_request, missing, generation_feedback,
-            [*existing, *generated], round_number, request_index=2,
+            statement,
+            output,
+            second_request,
+            missing,
+            generation_feedback,
+            [*existing, *generated],
+            round_number,
+            request_index=2,
         )
         generated.extend(more)
         return generated[:count]
@@ -1117,65 +1138,57 @@ class SolutionGenerationService(SolutionGenerator):
         for solution in existing:
             if solution.label != "candidate_ac":
                 continue
-            source_code = self.store.read_text(solution.source,
-                encoding="utf-8", errors="replace"
+            source_code = self.store.read_text(solution.source, encoding="utf-8", errors="replace")
+            reference_candidates.append(
+                (
+                    len(source_code),
+                    solution.id,
+                    {
+                        "id": solution.id,
+                        "language": solution.language,
+                        "source_code": source_code,
+                    },
+                )
             )
-            reference_candidates.append((
-                len(source_code),
-                solution.id,
-                {
-                "id": solution.id,
-                "language": solution.language,
-                    "source_code": source_code,
-                },
-            ))
         # Mutants only need one verified parent. The shortest reference keeps
         # this source-heavy request small and deterministic.
-        verified_references = [
-            min(reference_candidates, key=lambda item: (item[0], item[1]))[2]
-        ] if reference_candidates else []
+        verified_references = (
+            [min(reference_candidates, key=lambda item: (item[0], item[1]))[2]] if reference_candidates else []
+        )
         existing_summary = []
         for solution in existing:
             if solution.label != "candidate_wa":
                 continue
-            existing_summary.append({
-                "id": solution.id,
-                "language": solution.language,
-                "bug_class": solution.bug_class,
-                "strategy_id": solution.strategy_id,
-                "failure_condition": solution.failure_condition,
-                "mutation_operator": solution.mutation_operator,
-                "target_behavior": solution.target_behavior,
-            })
+            existing_summary.append(
+                {
+                    "id": solution.id,
+                    "language": solution.language,
+                    "bug_class": solution.bug_class,
+                    "strategy_id": solution.strategy_id,
+                    "failure_condition": solution.failure_condition,
+                    "mutation_operator": solution.mutation_operator,
+                    "target_behavior": solution.target_behavior,
+                }
+            )
         rejection_groups: dict[str, list[dict]] = {}
         for item in rejected:
             reason = str(item.get("reason", "unknown rejection"))
-            rejection_groups.setdefault(reason, []).append(
-                self._compact_mutant_rejection(item)
-            )
-        rejection_groups = {
-            reason: items[-5:]
-            for reason, items in rejection_groups.items()
-        }
+            rejection_groups.setdefault(reason, []).append(self._compact_mutant_rejection(item))
+        rejection_groups = {reason: items[-5:] for reason, items in rejection_groups.items()}
         phase_label = (
-            "initial sample-preserving mutants" if round_number == 0
-            else "sample-preserving replacement mutants"
+            "initial sample-preserving mutants" if round_number == 0 else "sample-preserving replacement mutants"
         )
-        exact_edit_failed = any(
-            "source edit" in reason.casefold()
-            for reason in rejection_groups
-        )
+        exact_edit_failed = any("source edit" in reason.casefold() for reason in rejection_groups)
         mutation_payload = (
-            "source_code containing the complete mutated standalone program"
-            if exact_edit_failed else "code_edits"
+            "source_code containing the complete mutated standalone program" if exact_edit_failed else "code_edits"
         )
         mutation_instructions = (
             "Earlier exact source edits did not match the supplied parent. "
             "For this recovery request, return source_code with the complete "
             "mutated program and do not return code_edits. Keep it concise and "
             "change executable behavior in exactly one place."
-            if exact_edit_failed else
-            "code_edits must be an array of 1..4 objects with old and new "
+            if exact_edit_failed
+            else "code_edits must be an array of 1..4 objects with old and new "
             "strings. Each old string must match EXACTLY ONCE in the parent source, "
             "including whitespace; include enough surrounding text to be unique. "
             "The pipeline applies replacements locally in order. Do not return "
@@ -1246,27 +1259,32 @@ class SolutionGenerationService(SolutionGenerator):
                 "\nOverride witness instructions above: return witness_input as an empty string. "
                 "Generate code and mutation metadata only; a separate backend will generate witnesses."
             )
-        result = ask_json(self.client, TaskType.GENERATE_MUTANTS,
+        result = ask_json(
+            self.client,
+            TaskType.GENERATE_MUTANTS,
             prompt,
-            label=(("sinh mutant ban đầu từ AC đã xác nhận"
-                   if round_number == 0
-                   else f"sinh mutant thay thế vòng {round_number}")
-                   + request_suffix),
+            label=(
+                (
+                    "sinh mutant ban đầu từ AC đã xác nhận"
+                    if round_number == 0
+                    else f"sinh mutant thay thế vòng {round_number}"
+                )
+                + request_suffix
+            ),
         )
-        artifact_stem = (
-            "mutant-initial" if round_number == 0
-            else f"mutant-replacement-{round_number:02d}"
-        )
+        artifact_stem = "mutant-initial" if round_number == 0 else f"mutant-replacement-{round_number:02d}"
         if request_index > 1:
             artifact_stem += f"-request-{request_index:02d}"
         self.store.write_json(output / f"{artifact_stem}.json", result)
-        rows = (result.get("wrong", result.get("replacements", []))
-                if isinstance(result, dict) else [])
+        rows = result.get("wrong", result.get("replacements", [])) if isinstance(result, dict) else []
         if not isinstance(rows, list):
-            return [], [*rejected, {
-                "reason": "generator batch response was not a JSON array",
-                "generation_batch": request_index,
-            }]
+            return [], [
+                *rejected,
+                {
+                    "reason": "generator batch response was not a JSON array",
+                    "generation_batch": request_index,
+                },
+            ]
         if self.analysis_client is not self.client:
             self._populate_mutant_witnesses(statement, verified_references, rows, output, artifact_stem)
         seen = {
@@ -1294,24 +1312,37 @@ class SolutionGenerationService(SolutionGenerator):
         replacements = []
         validation_rows = []
         required = (
-            "language", "strategy_id", "approach", "bug_class",
-            "bug_origin", "failure_condition", "parent_ac_id",
-            "mutation_operator", "target_behavior", "sample_preservation_reason",
+            "language",
+            "strategy_id",
+            "approach",
+            "bug_class",
+            "bug_origin",
+            "failure_condition",
+            "parent_ac_id",
+            "mutation_operator",
+            "target_behavior",
+            "sample_preservation_reason",
         )
         reference_by_id = {row["id"]: row for row in verified_references}
         for row_index, row in enumerate(rows, 1):
             issues = []
             if len(replacements) >= needed_count:
-                validation_rows.append({
-                    "index": row_index, "accepted": False,
-                    "issues": ["beyond requested replacement count"],
-                })
+                validation_rows.append(
+                    {
+                        "index": row_index,
+                        "accepted": False,
+                        "issues": ["beyond requested replacement count"],
+                    }
+                )
                 continue
             if not isinstance(row, dict):
-                validation_rows.append({
-                    "index": row_index, "accepted": False,
-                    "issues": ["item is not an object"],
-                })
+                validation_rows.append(
+                    {
+                        "index": row_index,
+                        "accepted": False,
+                        "issues": ["item is not an object"],
+                    }
+                )
                 continue
             try:
                 witness_input = expand_input_field(
@@ -1334,48 +1365,48 @@ class SolutionGenerationService(SolutionGenerator):
                 code = row.get("source_code")
             if not isinstance(code, str) or not code.strip():
                 issues.append("missing non-empty code/source_code")
-            missing = [
-                key for key in required
-                if not isinstance(row.get(key), str) or not row[key].strip()
-            ]
+            missing = [key for key in required if not isinstance(row.get(key), str) or not row[key].strip()]
             if missing:
                 issues.append("missing non-empty fields: " + ", ".join(missing))
             raw_language = row.get("language", "")
             language = self._canonical_language(raw_language)
             if language not in languages:
                 issues.append(f"unsupported language {raw_language!r}")
-            if row.get("bug_origin") not in {
-                "intentional", "accidental", "near_correct"
-            }:
+            if row.get("bug_origin") not in {"intentional", "accidental", "near_correct"}:
                 issues.append(f"invalid bug_origin {row.get('bug_origin')!r}")
             parent = reference_by_id.get(row.get("parent_ac_id"))
             if parent is None:
-                issues.append(
-                    f"unknown or unverified parent_ac_id {row.get('parent_ac_id')!r}"
-                )
+                issues.append(f"unknown or unverified parent_ac_id {row.get('parent_ac_id')!r}")
             elif language != parent["language"]:
-                issues.append(
-                    "mutant language does not match its verified reference parent"
-                )
+                issues.append("mutant language does not match its verified reference parent")
             if issues:
-                validation_rows.append({
-                    "index": row_index, "accepted": False, "issues": issues,
-                })
+                validation_rows.append(
+                    {
+                        "index": row_index,
+                        "accepted": False,
+                        "issues": issues,
+                    }
+                )
                 continue
             quality_error = self._source_quality_error(language, code)
             if quality_error:
-                validation_rows.append({
-                    "index": row_index,
-                    "accepted": False,
-                    "issues": [quality_error],
-                })
+                validation_rows.append(
+                    {
+                        "index": row_index,
+                        "accepted": False,
+                        "issues": [quality_error],
+                    }
+                )
                 continue
             fingerprint = self._fingerprint(language, code)
             if fingerprint in seen:
-                validation_rows.append({
-                    "index": row_index, "accepted": False,
-                    "issues": ["duplicate source code"],
-                })
+                validation_rows.append(
+                    {
+                        "index": row_index,
+                        "accepted": False,
+                        "issues": ["duplicate source code"],
+                    }
+                )
                 continue
             failure_condition = row["failure_condition"].strip().lower()
             mutation_target = (
@@ -1388,14 +1419,13 @@ class SolutionGenerationService(SolutionGenerator):
             if mutation_target in seen_mutation_targets:
                 duplicate_dimensions.append("mutation_operator/target_behavior")
             if duplicate_dimensions:
-                validation_rows.append({
-                    "index": row_index,
-                    "accepted": False,
-                    "issues": [
-                        "duplicate mutant dimension(s): "
-                        + ", ".join(duplicate_dimensions)
-                    ],
-                })
+                validation_rows.append(
+                    {
+                        "index": row_index,
+                        "accepted": False,
+                        "issues": ["duplicate mutant dimension(s): " + ", ".join(duplicate_dimensions)],
+                    }
+                )
                 continue
             seen.add(fingerprint)
             seen_failure_conditions.add(failure_condition)
@@ -1403,30 +1433,37 @@ class SolutionGenerationService(SolutionGenerator):
             index = len(replacements) + 1
             name_suffix = f"-req{request_index}" if request_index > 1 else ""
             name = (
-                f"wrong-initial-{index:02d}{name_suffix}" if round_number == 0
+                f"wrong-initial-{index:02d}{name_suffix}"
+                if round_number == 0
                 else f"wrong-replacement-r{round_number}-{index:02d}{name_suffix}"
             )
             source = output / (name + self.catalog.extensions[language])
             self.store.write_text(source, code, encoding="utf-8")
-            replacements.append(Solution(
-                name,
-                "candidate_wa",
-                language,
-                source,
-                row["bug_class"],
-                strategy_id=row["strategy_id"],
-                bug_origin=row["bug_origin"],
-                failure_condition=row["failure_condition"],
-                witness_input=witness_input,
-                parent_ac_id=row["parent_ac_id"],
-                mutation_operator=row["mutation_operator"],
-                target_behavior=row["target_behavior"],
-                sample_preservation_reason=row["sample_preservation_reason"],
-            ))
-            validation_rows.append({
-                "index": row_index, "accepted": True,
-                "solution_id": name, "issues": [],
-            })
+            replacements.append(
+                Solution(
+                    name,
+                    "candidate_wa",
+                    language,
+                    source,
+                    row["bug_class"],
+                    strategy_id=row["strategy_id"],
+                    bug_origin=row["bug_origin"],
+                    failure_condition=row["failure_condition"],
+                    witness_input=witness_input,
+                    parent_ac_id=row["parent_ac_id"],
+                    mutation_operator=row["mutation_operator"],
+                    target_behavior=row["target_behavior"],
+                    sample_preservation_reason=row["sample_preservation_reason"],
+                )
+            )
+            validation_rows.append(
+                {
+                    "index": row_index,
+                    "accepted": True,
+                    "solution_id": name,
+                    "issues": [],
+                }
+            )
         validation = {
             "requested": needed_count,
             "received": len(rows),
@@ -1438,24 +1475,26 @@ class SolutionGenerationService(SolutionGenerator):
         for item in validation_rows:
             if not item["accepted"]:
                 print(
-                    f"Mutant thay thế item {item['index']} bị loại: "
-                    + "; ".join(item["issues"]),
+                    f"Mutant thay thế item {item['index']} bị loại: " + "; ".join(item["issues"]),
                     file=sys.stderr,
                     flush=True,
                 )
-                feedback.append({
-                    "reason": "generator validation rejected: "
-                              + "; ".join(map(str, item["issues"])),
-                    "generation_batch": request_index,
-                })
+                feedback.append(
+                    {
+                        "reason": "generator validation rejected: " + "; ".join(map(str, item["issues"])),
+                        "generation_batch": request_index,
+                    }
+                )
         if not replacements:
-            feedback.append({
-                "reason": (
-                    "generator batch produced zero acceptable mutants; "
-                    "the next batch must apply a real source-code edit"
-                ),
-                "generation_batch": request_index,
-            })
+            feedback.append(
+                {
+                    "reason": (
+                        "generator batch produced zero acceptable mutants; "
+                        "the next batch must apply a real source-code edit"
+                    ),
+                    "generation_batch": request_index,
+                }
+            )
         return replacements, feedback
 
     def _populate_mutant_witnesses(self, statement, references, rows, output, artifact_stem):
@@ -1466,7 +1505,9 @@ class SolutionGenerationService(SolutionGenerator):
                 indexed.append({"index": index, "mutant": row})
         if not indexed:
             return
-        result = ask_json(self.analysis_client, TaskType.GENERATE_WITNESSES,
+        result = ask_json(
+            self.analysis_client,
+            TaskType.GENERATE_WITNESSES,
             "Generate one complete valid stdin witness per mutant that distinguishes it from "
             "its verified parent. Return JSON with witnesses; each item has index and "
             "exactly one of input or input_parts. "
@@ -1489,8 +1530,7 @@ class SolutionGenerationService(SolutionGenerator):
                 value = expand_input_field(witness)
             except ValueError:
                 continue
-            if (type(index) is int and 0 <= index < len(rows)
-                    and isinstance(rows[index], dict)):
+            if type(index) is int and 0 <= index < len(rows) and isinstance(rows[index], dict):
                 rows[index]["witness_input"] = value
 
     def generate_mutant_witnesses(
@@ -1513,18 +1553,19 @@ class SolutionGenerationService(SolutionGenerator):
         witness_batch_size = 4
         batches = []
         for mode in (True, False):
-            group = [item for item in mutants if (
-                evidence.get(item.id, {}).get("reason") == "witness rejected by validator"
-            ) == mode]
-            batches.extend(group[index:index + witness_batch_size]
-                           for index in range(0, len(group), witness_batch_size))
+            group = [
+                item
+                for item in mutants
+                if (evidence.get(item.id, {}).get("reason") == "witness rejected by validator") == mode
+            ]
+            batches.extend(
+                group[index : index + witness_batch_size] for index in range(0, len(group), witness_batch_size)
+            )
         for batch_number, batch in enumerate(batches):
             batch_index = batch_number * witness_batch_size
             solution = batch[0]
             item_evidence = evidence.get(solution.id, {})
-            formatting_only = (
-                item_evidence.get("reason") == "witness rejected by validator"
-            )
+            formatting_only = item_evidence.get("reason") == "witness rejected by validator"
             mutant_rows = []
             parent_rows = {}
             for solution in batch:
@@ -1532,22 +1573,14 @@ class SolutionGenerationService(SolutionGenerator):
                 parent = reference_by_id.get(solution.parent_ac_id)
                 parent_source = ""
                 if parent is not None:
-                    parent_source = self.store.read_text(parent.source,
-                        encoding="utf-8", errors="replace"
-                    )
-                if (
-                    not formatting_only
-                    and parent is not None
-                    and parent.id not in parent_rows
-                ):
+                    parent_source = self.store.read_text(parent.source, encoding="utf-8", errors="replace")
+                if not formatting_only and parent is not None and parent.id not in parent_rows:
                     parent_rows[parent.id] = {
                         "solution_id": parent.id,
                         "language": parent.language,
                         "source_code": parent_source,
                     }
-                mutant_source = self.store.read_text(solution.source,
-                    encoding="utf-8", errors="replace"
-                )
+                mutant_source = self.store.read_text(solution.source, encoding="utf-8", errors="replace")
                 witness_attempts = item_evidence.get("witness_attempts", [])
                 if not isinstance(witness_attempts, list):
                     witness_attempts = []
@@ -1569,8 +1602,11 @@ class SolutionGenerationService(SolutionGenerator):
                             {
                                 key: witness_attempt.get(key)
                                 for key in (
-                                    "witness_input", "reason", "validator_verdict",
-                                    "reference_expected", "candidate_verdict",
+                                    "witness_input",
+                                    "reason",
+                                    "validator_verdict",
+                                    "reference_expected",
+                                    "candidate_verdict",
                                     "candidate_actual",
                                 )
                                 if key in witness_attempt
@@ -1581,13 +1617,15 @@ class SolutionGenerationService(SolutionGenerator):
                     },
                 }
                 if not formatting_only:
-                    source_diff = "".join(difflib.unified_diff(
-                        parent_source.splitlines(keepends=True),
-                        mutant_source.splitlines(keepends=True),
-                        fromfile=solution.parent_ac_id or "parent",
-                        tofile=solution.id,
-                        n=2,
-                    ))
+                    source_diff = "".join(
+                        difflib.unified_diff(
+                            parent_source.splitlines(keepends=True),
+                            mutant_source.splitlines(keepends=True),
+                            fromfile=solution.parent_ac_id or "parent",
+                            tofile=solution.id,
+                            n=2,
+                        )
+                    )
                     row["source_diff_from_parent"] = source_diff[:4000]
                     if not source_diff:
                         row["source_code"] = mutant_source
@@ -1595,9 +1633,7 @@ class SolutionGenerationService(SolutionGenerator):
 
             if formatting_only:
                 prompt = (
-                    REPAIR_WITNESS_OUTPUT_CONTRACT
-                    +
-                    "Repair only the stdin framing/format of the rejected witness "
+                    REPAIR_WITNESS_OUTPUT_CONTRACT + "Repair only the stdin framing/format of the rejected witness "
                     "below. Do not write or inspect program source code and do not "
                     "invent a different bug. Preserve the original numeric values "
                     "and semantic test intent whenever possible; add, remove, or "
@@ -1617,9 +1653,7 @@ class SolutionGenerationService(SolutionGenerator):
                 )
             else:
                 prompt = (
-                    REPAIR_WITNESS_OUTPUT_CONTRACT
-                    +
-                    "Find counterexample inputs for the existing programming-contest "
+                    REPAIR_WITNESS_OUTPUT_CONTRACT + "Find counterexample inputs for the existing programming-contest "
                     "mutant below. Do NOT write or modify program source code. Return "
                     "JSON with key witnesses containing one item per "
                     "supplied solution_id. Its candidates must be an array of exactly "
@@ -1641,10 +1675,11 @@ class SolutionGenerationService(SolutionGenerator):
                     f"<problem>\n{self._problem_core(statement)}\n</problem>\n"
                     f"{REPAIR_WITNESS_OUTPUT_CONTRACT}"
                 )
-            result = ask_json(self.analysis_client, TaskType.REPAIR_WITNESSES,
+            result = ask_json(
+                self.analysis_client,
+                TaskType.REPAIR_WITNESSES,
                 prompt,
-                label=f"sửa witness mutant lần {attempt} batch "
-                      f"{batch_index // witness_batch_size + 1}",
+                label=f"sửa witness mutant lần {attempt} batch {batch_index // witness_batch_size + 1}",
             )
             batch_key = re.sub(r"[^A-Za-z0-9_.-]", "_", batch[0].id)
             artifact = (
@@ -1690,5 +1725,3 @@ class SolutionGenerationService(SolutionGenerator):
                     if len(accepted) >= requested_candidates:
                         break
         return {key: value for key, value in proposals.items() if value}
-
-

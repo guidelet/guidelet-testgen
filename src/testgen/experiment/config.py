@@ -5,6 +5,7 @@ which TaskTypes belong to which side, decoding parameters, generation budget
 and where the frozen code-side responses live.  Every value is recorded in
 ``run-config.json`` so a report can always be traced back to its arm.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -63,6 +64,7 @@ class ExperimentConfigError(ValueError):
 @dataclass(frozen=True)
 class DecodingConfig:
     """Sampling parameters sent to every request of one side."""
+
     temperature: float = 0.0
     source_temperature: float = 0.15
     top_p: float | None = 0.9
@@ -124,6 +126,7 @@ class ProviderSpec:
 @dataclass(frozen=True)
 class BudgetConfig:
     """Fixed generation budget; identical across arms of one comparison."""
+
     iterations: int = 2
     cases_per_round: int = 10
     top_up_rounds: int = 1
@@ -195,8 +198,7 @@ class ExperimentArm:
             raise ExperimentConfigError("frozen_code_dir is required unless frozen_mode is off")
         if self.locked_code_model and self.code_provider.model != self.locked_code_model:
             raise ExperimentConfigError(
-                f"code model must stay {self.locked_code_model!r}; "
-                f"arm uses {self.code_provider.model!r}"
+                f"code model must stay {self.locked_code_model!r}; arm uses {self.code_provider.model!r}"
             )
 
     def to_record(self) -> dict:
@@ -227,14 +229,26 @@ def _section(cls, raw: object, where: str):
         raise ExperimentConfigError(f"{where}: {error}") from None
 
 
-def arm_from_dict(raw: dict, *, source_path: str | None = None,
-                  source_sha256: str | None = None, root: Path | None = None) -> ExperimentArm:
+def arm_from_dict(
+    raw: dict, *, source_path: str | None = None, source_sha256: str | None = None, root: Path | None = None
+) -> ExperimentArm:
     if not isinstance(raw, dict):
         raise ExperimentConfigError("arm file must contain one JSON object")
     allowed = {
-        "arm_id", "description", "code_provider", "test_provider", "code_tasks",
-        "test_tasks", "code_decoding", "test_decoding", "budget", "frozen_code_dir",
-        "frozen_mode", "locked_code_model", "fallback", "$comment",
+        "arm_id",
+        "description",
+        "code_provider",
+        "test_provider",
+        "code_tasks",
+        "test_tasks",
+        "code_decoding",
+        "test_decoding",
+        "budget",
+        "frozen_code_dir",
+        "frozen_mode",
+        "locked_code_model",
+        "fallback",
+        "$comment",
     }
     extra = set(raw) - allowed
     if extra:
@@ -275,6 +289,8 @@ def load_arm(path: Path, *, root: Path | None = None) -> ExperimentArm:
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise ExperimentConfigError(f"{path}: invalid JSON: {error}") from None
     return arm_from_dict(
-        raw, source_path=str(path), source_sha256=hashlib.sha256(data).hexdigest(),
+        raw,
+        source_path=str(path),
+        source_sha256=hashlib.sha256(data).hexdigest(),
         root=root,
     )

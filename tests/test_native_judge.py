@@ -42,14 +42,19 @@ class NativeJudgeLinuxSmokeTests(unittest.TestCase):
         with TemporaryDirectory(dir=ROOT / ".test-tmp") as directory:
             root = Path(directory)
             config = root / "sandbox.json"
-            config.write_text(json.dumps({
-                "memory": "512m",
-                "pids_limit": 32,
-                "compile_timeout_seconds": 20,
-                "run_timeout_seconds": 2,
-                "stdout_limit_bytes": 65536,
-                "stderr_limit_bytes": 8192,
-            }), encoding="utf-8")
+            config.write_text(
+                json.dumps(
+                    {
+                        "memory": "512m",
+                        "pids_limit": 32,
+                        "compile_timeout_seconds": 20,
+                        "run_timeout_seconds": 2,
+                        "stdout_limit_bytes": 65536,
+                        "stderr_limit_bytes": 8192,
+                    }
+                ),
+                encoding="utf-8",
+            )
             source = root / "candidate.py"
             source.write_text(
                 "import os, sys\n"

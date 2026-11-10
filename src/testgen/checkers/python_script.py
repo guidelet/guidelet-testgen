@@ -19,17 +19,13 @@ class PythonScriptChecker(Checker):
     input_aware: ClassVar[bool] = True
     script: str
     function: str = "accepts"
-    _callback: Callable[[str, str, str], bool] = field(
-        init=False, repr=False, compare=False
-    )
+    _callback: Callable[[str, str, str], bool] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         path = Path(self.script)
         if not path.is_absolute() or not path.is_file():
             raise ValueError("PYTHON_SCRIPT script must be an existing absolute path")
-        name = "testgen_special_checker_" + hashlib.sha256(
-            str(path).encode("utf-8")
-        ).hexdigest()[:16]
+        name = "testgen_special_checker_" + hashlib.sha256(str(path).encode("utf-8")).hexdigest()[:16]
         spec = importlib.util.spec_from_file_location(name, path)
         if spec is None or spec.loader is None:
             raise ValueError(f"Cannot load special checker: {path}")
@@ -37,9 +33,7 @@ class PythonScriptChecker(Checker):
         spec.loader.exec_module(module)
         callback = getattr(module, self.function, None)
         if not callable(callback):
-            raise ValueError(
-                f"Special checker {path} has no callable {self.function!r}"
-            )
+            raise ValueError(f"Special checker {path} has no callable {self.function!r}")
         object.__setattr__(self, "_callback", callback)
 
     def accepts(self, actual: str, expected: str) -> bool:

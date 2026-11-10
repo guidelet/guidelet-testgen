@@ -67,10 +67,15 @@ class JudgeOperationManager:
             )""")
             # A process crash can interrupt a Docker execution. Retry it under the
             # same operation ID; clients must never create a second operation.
-            db.execute("UPDATE judge_operations SET status='queued', started_at=NULL "
-                       "WHERE status='running' AND cancel_requested=0")
-            db.execute("UPDATE judge_operations SET status='canceled', finished_at=? "
-                       "WHERE status='running' AND cancel_requested=1", (time.time(),))
+            db.execute(
+                "UPDATE judge_operations SET status='queued', started_at=NULL "
+                "WHERE status='running' AND cancel_requested=0"
+            )
+            db.execute(
+                "UPDATE judge_operations SET status='canceled', finished_at=? "
+                "WHERE status='running' AND cancel_requested=1",
+                (time.time(),),
+            )
 
     @staticmethod
     def canonicalize(request: dict) -> tuple[str, str]:
@@ -82,8 +87,10 @@ class JudgeOperationManager:
         now = time.time()
         with self._lock, self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            db.execute("DELETE FROM judge_operations WHERE status IN ('completed','failed','canceled') "
-                       "AND finished_at < ?", (now - self.retention_seconds,))
+            db.execute(
+                "DELETE FROM judge_operations WHERE status IN ('completed','failed','canceled') AND finished_at < ?",
+                (now - self.retention_seconds,),
+            )
             if key:
                 existing = db.execute("SELECT * FROM judge_operations WHERE idempotency_key=?", (key,)).fetchone()
                 if existing:
@@ -91,9 +98,12 @@ class JudgeOperationManager:
                         raise IdempotencyConflict()
                     return self._public(existing)
             operation_id = uuid4().hex
-            db.execute("""INSERT INTO judge_operations
+            db.execute(
+                """INSERT INTO judge_operations
                 (id,idempotency_key,request_hash,request_json,status,created_at)
-                VALUES (?,?,?,?,?,?)""", (operation_id, key, digest, raw, "queued", now))
+                VALUES (?,?,?,?,?,?)""",
+                (operation_id, key, digest, raw, "queued", now),
+            )
             row = db.execute("SELECT * FROM judge_operations WHERE id=?", (operation_id,)).fetchone()
         LOG.info("judge_operation id=%s status=queued request_hash=%s", operation_id, digest)
         self._wake.set()
@@ -114,13 +124,16 @@ class JudgeOperationManager:
                 raise KeyError(operation_id)
             if row["status"] not in TERMINAL:
                 if row["status"] == "queued":
-                    db.execute("UPDATE judge_operations SET status='canceled', cancel_requested=1, "
-                               "finished_at=? WHERE id=?", (time.time(), operation_id))
+                    db.execute(
+                        "UPDATE judge_operations SET status='canceled', cancel_requested=1, finished_at=? WHERE id=?",
+                        (time.time(), operation_id),
+                    )
                 else:
                     db.execute("UPDATE judge_operations SET cancel_requested=1 WHERE id=?", (operation_id,))
             row = db.execute("SELECT * FROM judge_operations WHERE id=?", (operation_id,)).fetchone()
-        LOG.info("judge_operation id=%s cancel_requested=%s status=%s",
-                 operation_id, row["cancel_requested"], row["status"])
+        LOG.info(
+            "judge_operation id=%s cancel_requested=%s status=%s", operation_id, row["cancel_requested"], row["status"]
+        )
         return self._public(row)
 
     def _is_canceled(self, operation_id: str) -> bool:
@@ -132,28 +145,35 @@ class JudgeOperationManager:
         while not self._stop.is_set():
             with self._lock, self._connect() as db:
                 db.execute("BEGIN IMMEDIATE")
-                row = db.execute("SELECT * FROM judge_operations WHERE status='queued' "
-                                 "ORDER BY created_at, id LIMIT 1").fetchone()
+                row = db.execute(
+                    "SELECT * FROM judge_operations WHERE status='queued' ORDER BY created_at, id LIMIT 1"
+                ).fetchone()
                 if row:
-                    db.execute("UPDATE judge_operations SET status='running', started_at=? WHERE id=?",
-                               (time.time(), row["id"]))
+                    db.execute(
+                        "UPDATE judge_operations SET status='running', started_at=? WHERE id=?",
+                        (time.time(), row["id"]),
+                    )
             if row is None:
                 self._wake.wait(1)
                 self._wake.clear()
                 continue
             operation_id = row["id"]
-            LOG.info("judge_operation id=%s status=running request_hash=%s",
-                     operation_id, row["request_hash"])
+            LOG.info("judge_operation id=%s status=running request_hash=%s", operation_id, row["request_hash"])
             try:
                 request = json.loads(row["request_json"])
                 if self._is_canceled(operation_id):
                     raise JudgeCanceled()
                 result = self.service.judge(
-                    request, should_cancel=lambda operation_id=operation_id: self._is_canceled(operation_id),
+                    request,
+                    should_cancel=lambda operation_id=operation_id: self._is_canceled(operation_id),
                     progress=lambda event, operation_id=operation_id: LOG.info(
                         "judge_operation id=%s phase=%s elapsed_ms=%s verdict=%s memory_kb=%s case_id=%s",
-                        operation_id, event.get("phase"), event.get("elapsed_ms"),
-                        event.get("verdict"), event.get("memory_kb"), event.get("case_id"),
+                        operation_id,
+                        event.get("phase"),
+                        event.get("elapsed_ms"),
+                        event.get("verdict"),
+                        event.get("memory_kb"),
+                        event.get("case_id"),
                     ),
                 )
                 if self._is_canceled(operation_id):
@@ -165,17 +185,21 @@ class JudgeOperationManager:
                 LOG.exception("judge_operation id=%s failed", operation_id)
                 status, result_json, error = "failed", None, f"judge infrastructure unavailable ({type(exc).__name__})"
             with self._lock, self._connect() as db:
-                db.execute("UPDATE judge_operations SET status=?, result_json=?, error=?, "
-                           "finished_at=? WHERE id=?",
-                           (status, result_json, error, time.time(), operation_id))
+                db.execute(
+                    "UPDATE judge_operations SET status=?, result_json=?, error=?, finished_at=? WHERE id=?",
+                    (status, result_json, error, time.time(), operation_id),
+                )
             LOG.info("judge_operation id=%s status=%s", operation_id, status)
 
     @staticmethod
     def _public(row: sqlite3.Row) -> dict:
         return {
-            "operation_id": row["id"], "request_hash": row["request_hash"],
-            "status": row["status"], "created_at": row["created_at"],
-            "started_at": row["started_at"], "finished_at": row["finished_at"],
+            "operation_id": row["id"],
+            "request_hash": row["request_hash"],
+            "status": row["status"],
+            "created_at": row["created_at"],
+            "started_at": row["started_at"],
+            "finished_at": row["finished_at"],
             "cancel_requested": bool(row["cancel_requested"]),
             "result": json.loads(row["result_json"]) if row["result_json"] else None,
             "error": row["error"],

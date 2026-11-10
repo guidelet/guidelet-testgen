@@ -12,6 +12,7 @@ Phương pháp:
 Lưu ý: validate theo schema HIỆN TẠI, nên output chạy bằng schema cũ có thể
 bị đếm "vi phạm" dù khi chạy là hợp lệ — xem báo cáo để biết caveat.
 """
+
 from __future__ import annotations
 
 import collections
@@ -111,21 +112,29 @@ def main() -> None:
                 schema_ex.append((rp, msg[:110]))
 
     n = total["calls"]
-    print(f"TOTAL: {n} calls | parse_fail={total['parse_fail']} ({total['parse_fail']/n*100:.1f}%) "
-          f"| schema_fail(strict)={total['schema_fail']} ({total['schema_fail']/n*100:.1f}%) "
-          f"| retry={total['retry']} ({total['retry']/n*100:.1f}%)")
+    print(
+        f"TOTAL: {n} calls | parse_fail={total['parse_fail']} ({total['parse_fail'] / n * 100:.1f}%) "
+        f"| schema_fail(strict)={total['schema_fail']} ({total['schema_fail'] / n * 100:.1f}%) "
+        f"| retry={total['retry']} ({total['retry'] / n * 100:.1f}%)"
+    )
     print("\n== THEO MODEL ==")
     for m, cc in sorted(by_model.items(), key=lambda kv: -kv[1]["calls"]):
-        print(f"  {m:45s} {cc['calls']:5d}  parse={cc['parse_fail']:3d} ({cc['parse_fail']/cc['calls']*100:4.1f}%)  "
-              f"schema={cc['schema_fail']:4d} ({cc['schema_fail']/cc['calls']*100:5.1f}%)  retry={cc['retry']}")
+        print(
+            f"  {m:45s} {cc['calls']:5d}  parse={cc['parse_fail']:3d} ({cc['parse_fail'] / cc['calls'] * 100:4.1f}%)  "
+            f"schema={cc['schema_fail']:4d} ({cc['schema_fail'] / cc['calls'] * 100:5.1f}%)  retry={cc['retry']}"
+        )
     print("\n== THEO NGÀY (mtime) ==")
     for day in sorted(by_day):
         cc = by_day[day]
-        print(f"  {day}  {cc['calls']:5d}  parse={cc['parse_fail']:3d} ({cc['parse_fail']/cc['calls']*100:4.1f}%)  "
-              f"schema={cc['schema_fail']:4d} ({cc['schema_fail']/cc['calls']*100:5.1f}%)  retry={cc['retry']}")
+        print(
+            f"  {day}  {cc['calls']:5d}  parse={cc['parse_fail']:3d} ({cc['parse_fail'] / cc['calls'] * 100:4.1f}%)  "
+            f"schema={cc['schema_fail']:4d} ({cc['schema_fail'] / cc['calls'] * 100:5.1f}%)  retry={cc['retry']}"
+        )
     print("\n== THEO TASK ==")
     for tt, cc in sorted(by_task.items(), key=lambda kv: -kv[1]["calls"]):
-        print(f"  {tt:35s} {cc['calls']:5d}  parse={cc['parse_fail']:3d}  schema={cc['schema_fail']:4d}  retry={cc['retry']}")
+        print(
+            f"  {tt:35s} {cc['calls']:5d}  parse={cc['parse_fail']:3d}  schema={cc['schema_fail']:4d}  retry={cc['retry']}"
+        )
     print("\n== LOẠI VI PHẠM SCHEMA ==")
     for k, v in kinds.most_common():
         print(f"  {v:5d}  {k}")

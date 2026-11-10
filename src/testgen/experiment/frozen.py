@@ -11,6 +11,7 @@ The pipeline issues LLM calls sequentially (parallel blocks only judge), so
 the ordinal is stable.  Failed calls are recorded too: replaying an arm must
 fail at the same ordinal, otherwise the sequence after it would diverge.
 """
+
 from __future__ import annotations
 
 import copy
@@ -35,8 +36,7 @@ class FrozenReplayedError(LLMTransportError):
 
 
 class FrozenResponseStore:
-    def __init__(self, root: Path, problem_id: str, mode: str, code_model: str,
-                 *, arm_id: str = "") -> None:
+    def __init__(self, root: Path, problem_id: str, mode: str, code_model: str, *, arm_id: str = "") -> None:
         if mode not in {"record", "replay", "replay_or_record"}:
             raise ValueError(f"unsupported frozen mode {mode!r}")
         self.mode = mode
@@ -47,8 +47,7 @@ class FrozenResponseStore:
         self._lock = threading.Lock()
         self._counters: dict[str, int] = {}
         self._entries: dict[tuple[str, int], dict] = {}
-        self.stats = {"replayed": 0, "recorded": 0, "live_misses": 0,
-                      "prompt_changed": 0, "replayed_errors": 0}
+        self.stats = {"replayed": 0, "recorded": 0, "live_misses": 0, "prompt_changed": 0, "replayed_errors": 0}
         if self.path.exists():
             if mode == "record":
                 raise ExperimentConfigError(
@@ -74,14 +73,22 @@ class FrozenResponseStore:
                 )
         else:
             self.directory.mkdir(parents=True, exist_ok=True)
-            self.manifest_path.write_text(json.dumps({
-                "store_version": STORE_VERSION,
-                "problem_id": problem_id,
-                "code_model": code_model,
-                "created_at": datetime.now(UTC).isoformat(),
-                "created_by_arm": arm_id,
-                "key": "(task_type, ordinal)",
-            }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            self.manifest_path.write_text(
+                json.dumps(
+                    {
+                        "store_version": STORE_VERSION,
+                        "problem_id": problem_id,
+                        "code_model": code_model,
+                        "created_at": datetime.now(UTC).isoformat(),
+                        "created_by_arm": arm_id,
+                        "key": "(task_type, ordinal)",
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
 
     def _load(self) -> None:
         with self.path.open("r", encoding="utf-8") as stream:
@@ -92,9 +99,7 @@ class FrozenResponseStore:
                     entry = json.loads(line)
                     key = (entry["task_type"], int(entry["ordinal"]))
                 except (json.JSONDecodeError, KeyError, ValueError, TypeError) as error:
-                    raise ExperimentConfigError(
-                        f"{self.path}:{line_number}: corrupt frozen entry: {error}"
-                    ) from None
+                    raise ExperimentConfigError(f"{self.path}:{line_number}: corrupt frozen entry: {error}") from None
                 self._entries[key] = entry
 
     def _append(self, entry: dict) -> None:
@@ -121,16 +126,17 @@ class FrozenResponseStore:
             if "error" in entry:
                 with self._lock:
                     self.stats["replayed_errors"] += 1
-                raise FrozenReplayedError(
-                    f"frozen {task}#{ordinal} failed when recorded: {entry['error']}"
-                )
+                raise FrozenReplayedError(f"frozen {task}#{ordinal} failed when recorded: {entry['error']}")
             return copy.deepcopy(entry["response"]), "frozen_replay", details
         if self.mode == "replay":
             raise FrozenMissError(f"no frozen response for {task}#{ordinal} in {self.path}")
         live_miss = self._had_recorded_set
         record = {
-            "task_type": task, "ordinal": ordinal, "label": request.label,
-            "prompt_sha256": prompt_sha, "code_model": self.code_model,
+            "task_type": task,
+            "ordinal": ordinal,
+            "label": request.label,
+            "prompt_sha256": prompt_sha,
+            "code_model": self.code_model,
             "recorded_at": datetime.now(UTC).isoformat(),
         }
         try:
@@ -149,6 +155,10 @@ class FrozenResponseStore:
         return result, "frozen_record", details
 
     def summary(self) -> dict:
-        return {"directory": str(self.directory), "mode": self.mode,
-                "code_model": self.code_model, **self.stats,
-                "calls_by_task": dict(self._counters)}
+        return {
+            "directory": str(self.directory),
+            "mode": self.mode,
+            "code_model": self.code_model,
+            **self.stats,
+            "calls_by_task": dict(self._counters),
+        }

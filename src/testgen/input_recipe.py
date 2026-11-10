@@ -12,18 +12,18 @@ RECIPE_PARTS_PROTOCOL = (
     "(1) Estimate the fully expanded stdin length. If it can exceed 2000 "
     "characters, a literal input is forbidden. "
     "(2) Replace every exactly repeated token, word, row, or block with "
-    "{\"text\":string,\"repeat\":integer}; repeat concatenates the text "
+    '{"text":string,"repeat":integer}; repeat concatenates the text '
     "exactly, without adding a separator, so spaces and newlines belong in text. "
     "For a line containing the neutral token `x` exactly 50 times use "
-    "input_parts=[\"1\\n\",{\"text\":\"x \",\"repeat\":49},\"x\\n\"], "
+    'input_parts=["1\\n",{"text":"x ","repeat":49},"x\\n"], '
     "not 50 literal copies and not an invented `loop` key. "
     "For three identical five-column grid rows use "
-    "input_parts=[\"3 5\\n\",{\"text\":\".....\\n\",\"repeat\":3},"
-    "\"0 0\\n\"]. For a 500x500 uniform grid, write one 500-character row "
+    'input_parts=["3 5\\n",{"text":".....\\n","repeat":3},'
+    '"0 0\\n"]. For a 500x500 uniform grid, write one 500-character row '
     "once and repeat that row 500 times; never write 500 rows. "
     "(3) Replace arithmetic integer runs with "
-    "{\"start\":integer,\"step\":integer,\"count\":integer,"
-    "\"separator\":string}. "
+    '{"start":integer,"step":integer,"count":integer,'
+    '"separator":string}. '
     "(4) Compose headers, repeated blocks, sequences, separators, and terminators "
     "as consecutive input_parts. Use JSON escapes such as \\n inside strings. "
     "(5) If a large proposed input cannot be expressed compactly with these "
@@ -31,8 +31,7 @@ RECIPE_PARTS_PROTOCOL = (
 )
 
 INPUT_RECIPE_INSTRUCTION = (
-    RECIPE_PARTS_PROTOCOL
-    + f" Every testcase MUST use input_parts, including short inputs; a short "
+    RECIPE_PARTS_PROTOCOL + f" Every testcase MUST use input_parts, including short inputs; a short "
     "stdin is represented as a one-element string array. Never return an input "
     "field. For inputs that may exceed "
     f"{MAX_LITERAL_INPUT_CHARS} characters, compact repeated or sequential data "
@@ -40,8 +39,8 @@ INPUT_RECIPE_INSTRUCTION = (
     "part is a literal string, {text:string,repeat:integer}, or "
     "{start:integer,step:integer,count:integer,separator:string}. A sequence "
     "joins count integers start+i*step using separator (no trailing separator). "
-    "Example: input_parts=[\"100000 1\\n\",{\"start\":1,\"step\":1,"
-    "\"count\":100000,\"separator\":\" \"},\"\\n\"]. At most 200000 "
+    'Example: input_parts=["100000 1\\n",{"start":1,"step":1,'
+    '"count":100000,"separator":" "},"\\n"]. At most 200000 '
     "numeric items per sequence part, up to 2000000 repetitions for a text "
     "part, and 2000000 expanded characters overall. Match declared lengths, "
     "bounds, ordering and uniqueness exactly. Never write ellipses, comments, "
@@ -56,8 +55,7 @@ INPUT_RECIPE_INSTRUCTION = (
 
 
 SEMANTIC_PROBE_RECIPE_INSTRUCTION = (
-    RECIPE_PARTS_PROTOCOL
-    + " Every semantic_probes item MUST contain input_parts, rule, and "
+    RECIPE_PARTS_PROTOCOL + " Every semantic_probes item MUST contain input_parts, rule, and "
     "expected_valid. Never return an input field. Even a short probe uses a "
     "one-element input_parts string array. Use input_parts with "
     "literal strings, {text:string,repeat:integer}, or "
@@ -102,9 +100,7 @@ REPAIR_WITNESS_OUTPUT_CONTRACT = (
 COMPACT_RETRY_INSTRUCTION = (
     "The previous testcase response was invalid, oversized, truncated, or "
     "repetitive. Discard it completely and regenerate the requested JSON from "
-    "the original task. "
-    + RECIPE_PARTS_PROTOCOL
-    + " Use compact input recipes: any stdin longer than 2000 "
+    "the original task. " + RECIPE_PARTS_PROTOCOL + " Use compact input recipes: any stdin longer than 2000 "
     "characters MUST be represented only by input_parts with repeat or numeric "
     "sequence objects. Every testcase must use input_parts and must not contain "
     "an input field. Never enumerate long arrays, never use ellipses, and keep explanations to one short "
@@ -116,8 +112,7 @@ COMPACT_RETRY_INSTRUCTION = (
 
 
 WITNESS_RECIPE_INSTRUCTION = (
-    RECIPE_PARTS_PROTOCOL
-    + f" Keep each literal witness stdin at most {MAX_LITERAL_INPUT_CHARS} "
+    RECIPE_PARTS_PROTOCOL + f" Keep each literal witness stdin at most {MAX_LITERAL_INPUT_CHARS} "
     "characters. Prefer the smallest counterexample. When a witness must be "
     "larger, omit input and return input_parts using the same safe recipe "
     "grammar: literal strings, {text:string,repeat:integer}, or "
@@ -141,9 +136,7 @@ MUTANT_WITNESS_RECIPE_INSTRUCTION = (
 
 COMPACT_WITNESS_RETRY_INSTRUCTION = (
     "The previous mutant/witness response was invalid, oversized, truncated, "
-    "or repetitive. Discard it completely and regenerate the original request. "
-    + RECIPE_PARTS_PROTOCOL
-    + " "
+    "or repetitive. Discard it completely and regenerate the original request. " + RECIPE_PARTS_PROTOCOL + " "
     "Prefer the smallest valid counterexample. A stdin longer than 2000 "
     "characters MUST use input_parts (for witness candidate rows) or "
     "witness_input_parts (for mutant rows), with repeat or numeric sequence "
@@ -165,18 +158,25 @@ def expand_input(parts: object) -> str:
             value = part
         elif isinstance(part, dict) and set(part) == {"text", "repeat"}:
             text, count = part["text"], part["repeat"]
-            if (not isinstance(text, str) or type(count) is not int
-                    or not 0 <= count <= MAX_REPEAT
-                    or len(text) * count > remaining):
+            if (
+                not isinstance(text, str)
+                or type(count) is not int
+                or not 0 <= count <= MAX_REPEAT
+                or len(text) * count > remaining
+            ):
                 raise ValueError("invalid repeated input part")
             value = text * count
         elif isinstance(part, dict) and set(part) == {"start", "step", "count", "separator"}:
             start, step, count = part["start"], part["step"], part["count"]
             separator = part["separator"]
-            if (any(type(item) is not int for item in (start, step, count))
-                    or not 0 <= count <= MAX_ITEMS
-                    or abs(start) > 10**18 or abs(step) > 10**18
-                    or not isinstance(separator, str) or len(separator) > 16):
+            if (
+                any(type(item) is not int for item in (start, step, count))
+                or not 0 <= count <= MAX_ITEMS
+                or abs(start) > 10**18
+                or abs(step) > 10**18
+                or not isinstance(separator, str)
+                or len(separator) > 16
+            ):
                 raise ValueError("invalid sequence input part")
             longest = max(len(str(start)), len(str(start + max(0, count - 1) * step)))
             if count * longest + max(0, count - 1) * len(separator) > remaining:
@@ -208,10 +208,7 @@ def expand_input_field(
     elif has_literal and isinstance(row[literal_key], str):
         value = row[literal_key]
         if len(value) > MAX_LITERAL_INPUT_CHARS:
-            raise ValueError(
-                f"literal {literal_key} exceeds {MAX_LITERAL_INPUT_CHARS} characters; "
-                f"use {parts_key}"
-            )
+            raise ValueError(f"literal {literal_key} exceeds {MAX_LITERAL_INPUT_CHARS} characters; use {parts_key}")
     else:
         raise ValueError(f"missing string {literal_key} or recipe {parts_key}")
     if not allow_empty and not value.strip():

@@ -36,7 +36,7 @@ def _bytes_from_limit(value: str) -> int:
     }
     normalized = str(value).strip().lower()
     number = normalized.rstrip("abcdefghijklmnopqrstuvwxyz")
-    unit = normalized[len(number):]
+    unit = normalized[len(number) :]
     if not number or unit not in units:
         raise ValueError(f"Unsupported memory limit: {value!r}")
     return int(float(number) * units[unit])
@@ -67,25 +67,19 @@ class NativeJudge(Judge):
             raise RuntimeError("NativeJudge is supported only on Linux")
         if not allow_unsafe:
             raise RuntimeError(
-                "NativeJudge is not a security boundary; pass allow_unsafe=True "
-                "only for an isolated Kaggle smoke test"
+                "NativeJudge is not a security boundary; pass allow_unsafe=True only for an isolated Kaggle smoke test"
             )
         import json
 
         self.build_root = build_root.resolve()
         self.build_root.mkdir(parents=True, exist_ok=True)
         self.catalog = catalog or RuntimeCatalog()
-        config_path = (
-            sandbox_config
-            or CONFIG_DIR / "sandbox.json"
-        )
+        config_path = sandbox_config or CONFIG_DIR / "sandbox.json"
         self.limits = json.loads(config_path.read_text(encoding="utf-8"))
         self.memory_bytes = _bytes_from_limit(self.limits["memory"])
         self.prlimit = shutil.which("prlimit")
         if self.prlimit is None:
-            raise RuntimeError(
-                "NativeJudge requires the Linux util-linux 'prlimit' command"
-            )
+            raise RuntimeError("NativeJudge requires the Linux util-linux 'prlimit' command")
         self._compiled: dict[str, _NativeArtifact] = {}
 
     def apply_sandbox_spec(self, spec: dict) -> None:
@@ -235,9 +229,7 @@ class NativeJudge(Judge):
         return_code = 125
         try:
             self._copy_artifact(artifact, run_root)
-            command = self._limited_command(
-                self._execute_command(artifact.runtime, run_root)
-            )
+            command = self._limited_command(self._execute_command(artifact.runtime, run_root))
             with stdout_path.open("wb") as stdout_file, stderr_path.open("wb") as stderr_file:
                 process = subprocess.Popen(
                     command,
@@ -261,12 +253,8 @@ class NativeJudge(Judge):
                         pass
                     process.wait(timeout=2)
                 return_code = process.returncode
-            stdout = stdout_path.read_text(
-                encoding="utf-8", errors="replace"
-            )[: self.limits["stdout_limit_bytes"]]
-            stderr = stderr_path.read_text(
-                encoding="utf-8", errors="replace"
-            )[: self.limits["stderr_limit_bytes"]]
+            stdout = stdout_path.read_text(encoding="utf-8", errors="replace")[: self.limits["stdout_limit_bytes"]]
+            stderr = stderr_path.read_text(encoding="utf-8", errors="replace")[: self.limits["stderr_limit_bytes"]]
         except (OSError, subprocess.SubprocessError, ValueError) as error:
             return Result(solution.id, "INFRA", case_id, stderr=str(error))
         finally:

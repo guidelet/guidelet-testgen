@@ -1,4 +1,5 @@
 """Repair orchestration; certification itself has no LLM dependency."""
+
 from ..suite import case_record
 
 
@@ -17,14 +18,11 @@ class CaseProposalRunner:
                 break
             repair_feedback = dict(self.feedback)
             repair_feedback["current_round"] = {
-                "certified_tests": [
-                    case_record(case) for case in self.certifier.state.accepted
-                ],
+                "certified_tests": [case_record(case) for case in self.certifier.state.accepted],
                 "rejected_tests": self.certifier.state.rejected,
             }
             with self.execution._waiting(
-                f"LLM sửa batch {len(rejected_for_repair)} test, "
-                f"lần {repair_attempt + 1}",
+                f"LLM sửa batch {len(rejected_for_repair)} test, lần {repair_attempt + 1}",
                 component="generation.testcase_repair",
             ):
                 repaired_rows = self.generator.repair_batch(
@@ -33,17 +31,17 @@ class CaseProposalRunner:
                     rejected_for_repair,
                     repair_attempt + 1,
                 )
-            rejected_indices = {
-                row["proposal_index"] for row in rejected_for_repair
-            }
+            rejected_indices = {row["proposal_index"] for row in rejected_for_repair}
             repaired_by_index: dict[int, dict] = {}
             for repaired in repaired_rows:
                 if not isinstance(repaired, dict):
                     continue
                 original_index = repaired.get("proposal_index")
-                if (original_index not in rejected_indices
-                        or original_index in repaired_by_index
-                        or not isinstance(repaired.get("input"), str)):
+                if (
+                    original_index not in rejected_indices
+                    or original_index in repaired_by_index
+                    or not isinstance(repaired.get("input"), str)
+                ):
                     continue
                 current = dict(repaired)
                 current.pop("proposal_index", None)

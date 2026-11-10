@@ -52,10 +52,7 @@ def cached_count(bundle: Path, label: str) -> int:
         return 0
     if not isinstance(rows, list):
         return 0
-    return sum(
-        isinstance(row, dict) and row.get("label") == label
-        for row in rows
-    )
+    return sum(isinstance(row, dict) and row.get("label") == label for row in rows)
 
 
 def safe_extract(archive: Path, output: Path, expected: set[str]) -> None:
@@ -75,9 +72,7 @@ def safe_extract(archive: Path, output: Path, expected: set[str]) -> None:
 
 
 def main() -> None:
-    oracle_settings = json.loads(
-        (ROOT / "config" / "oracle.json").read_text(encoding="utf-8")
-    )
+    oracle_settings = json.loads((ROOT / "config" / "oracle.json").read_text(encoding="utf-8"))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--problems", nargs="+", required=True)
     parser.add_argument("--limit", type=int, default=20)
@@ -88,17 +83,12 @@ def main() -> None:
 
     problems = list(dict.fromkeys(args.problems))
     for problem in problems:
-        validate_codenet_request(
-            problem, args.limit, oracle_settings["max_per_label"]
-        )
+        validate_codenet_request(problem, args.limit, oracle_settings["max_per_label"])
 
     missing = []
     for problem in problems:
         bundle = ROOT / "data" / "problems" / problem / "oracle"
-        complete = (
-            cached_count(bundle, "Accepted") >= args.limit
-            and cached_count(bundle, "Wrong Answer") >= args.limit
-        )
+        complete = cached_count(bundle, "Accepted") >= args.limit and cached_count(bundle, "Wrong Answer") >= args.limit
         if args.force or not complete:
             missing.append(problem)
         else:
@@ -107,10 +97,15 @@ def main() -> None:
         print("All requested oracle bundles are already cached locally.")
         return
 
-    remote = call([
-        "ssh", "-o", "BatchMode=yes", args.host,
-        "mktemp -d /tmp/testgen-export.XXXXXXXX",
-    ])
+    remote = call(
+        [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            args.host,
+            "mktemp -d /tmp/testgen-export.XXXXXXXX",
+        ]
+    )
     if not REMOTE_TEMP.fullmatch(remote):
         raise RuntimeError(f"Unexpected remote temp path: {remote!r}")
 
@@ -120,16 +115,24 @@ def main() -> None:
         extracted = temp / "extracted"
         extracted.mkdir()
         try:
-            call([
-                "scp", "-o", "BatchMode=yes",
-                str(ROOT / "scripts" / "export_codenet.py"),
-                f"{args.host}:{remote}/export.py",
-            ])
-            call([
-                "scp", "-o", "BatchMode=yes",
-                str(ROOT / "config" / "runtimes.json"),
-                f"{args.host}:{remote}/runtimes.json",
-            ])
+            call(
+                [
+                    "scp",
+                    "-o",
+                    "BatchMode=yes",
+                    str(ROOT / "scripts" / "export_codenet.py"),
+                    f"{args.host}:{remote}/export.py",
+                ]
+            )
+            call(
+                [
+                    "scp",
+                    "-o",
+                    "BatchMode=yes",
+                    str(ROOT / "config" / "runtimes.json"),
+                    f"{args.host}:{remote}/runtimes.json",
+                ]
+            )
             problem_args = " ".join(shlex.quote(item) for item in missing)
             command = (
                 f"python3 -m venv {shlex.quote(remote)}/venv && "
@@ -147,15 +150,25 @@ def main() -> None:
                 timeout=3_600,
             )
             print(summary)
-            call([
-                "scp", "-o", "BatchMode=yes",
-                f"{args.host}:{remote}/oracles.tar.gz", str(archive),
-            ])
+            call(
+                [
+                    "scp",
+                    "-o",
+                    "BatchMode=yes",
+                    f"{args.host}:{remote}/oracles.tar.gz",
+                    str(archive),
+                ]
+            )
         finally:
-            call([
-                "ssh", "-o", "BatchMode=yes", args.host,
-                f"rm -r -- {remote}",
-            ])
+            call(
+                [
+                    "ssh",
+                    "-o",
+                    "BatchMode=yes",
+                    args.host,
+                    f"rm -r -- {remote}",
+                ]
+            )
 
         safe_extract(archive, extracted, set(missing))
         installed = []
@@ -163,24 +176,22 @@ def main() -> None:
             source = extracted / problem
             # Validate hashes, labels, ownership, and requested cardinality before
             # anything is copied into the persistent problem cache.
-            solutions = LocalCodeNetSource(source).fetch(
-                problem, source, args.limit
-            )
+            solutions = LocalCodeNetSource(source).fetch(problem, source, args.limit)
             accepted = sum(item.label == "CodeNet Accepted" for item in solutions)
             wrong = sum(item.label == "CodeNet Wrong Answer" for item in solutions)
             if accepted < args.limit or wrong < args.limit:
-                raise RuntimeError(
-                    f"{problem}: remote bundle has only AC={accepted}, WA={wrong}"
-                )
+                raise RuntimeError(f"{problem}: remote bundle has only AC={accepted}, WA={wrong}")
             destination = ROOT / "data" / "problems" / problem / "oracle"
             destination.mkdir(parents=True, exist_ok=True)
             shutil.copytree(source, destination, dirs_exist_ok=True)
-            installed.append({
-                "problem": problem,
-                "accepted": accepted,
-                "wrong_answer": wrong,
-                "path": str(destination),
-            })
+            installed.append(
+                {
+                    "problem": problem,
+                    "accepted": accepted,
+                    "wrong_answer": wrong,
+                    "path": str(destination),
+                }
+            )
             print(f"CACHED {problem}: AC={accepted}, WA={wrong}")
 
     print(json.dumps({"cached": installed}, ensure_ascii=False, indent=2))

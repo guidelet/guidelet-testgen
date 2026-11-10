@@ -186,10 +186,12 @@ class CaseGenerator(ABC):
         for item in rejected:
             candidate = self.repair(statement, feedback, item, attempt)
             if candidate:
-                repaired.append({
-                    **candidate,
-                    "proposal_index": item.get("proposal_index"),
-                })
+                repaired.append(
+                    {
+                        **candidate,
+                        "proposal_index": item.get("proposal_index"),
+                    }
+                )
         return repaired
 
     def top_up(
@@ -211,9 +213,7 @@ class CaseGenerator(ABC):
                 missing_cases,
                 missing_cases,
             )
-        return self.generate(
-            statement, feedback, iteration, missing_cases, missing_cases
-        )
+        return self.generate(statement, feedback, iteration, missing_cases, missing_cases)
 
     def audit(
         self,

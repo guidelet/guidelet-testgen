@@ -25,8 +25,7 @@ class ChatService:
     def __init__(self, repository: ChatRepository):
         self.repository = repository
 
-    def create(self, *, problem_id: str, statement: str, title: str | None = None,
-               owner_id: str | None = None) -> Chat:
+    def create(self, *, problem_id: str, statement: str, title: str | None = None, owner_id: str | None = None) -> Chat:
         if not SAFE_PROBLEM_ID.fullmatch(problem_id):
             raise ValueError("problem_id contains unsupported characters")
         normalized = normalize_statement(statement)
@@ -62,12 +61,14 @@ class ChatService:
             raise ChatNotFoundError(chat_id)
         return chat
 
-    def list_recent(self, limit: int = 20, *, owner_id: str | None = None,
-                    archived: bool = False, deleted: bool = False) -> list[Chat]:
+    def list_recent(
+        self, limit: int = 20, *, owner_id: str | None = None, archived: bool = False, deleted: bool = False
+    ) -> list[Chat]:
         if not 1 <= limit <= 100:
             raise ValueError("limit must be between 1 and 100")
-        return self.repository.list_recent(limit, owner_id=owner_id or request_owner.get(),
-                                           archived=archived, deleted=deleted)
+        return self.repository.list_recent(
+            limit, owner_id=owner_id or request_owner.get(), archived=archived, deleted=deleted
+        )
 
     def rename(self, chat_id: str, title: str) -> Chat:
         title = title.strip()
@@ -112,10 +113,14 @@ class ChatService:
             created_at=now,
         )
         self.repository.add_problem_version(version, chat_id)
-        updated = replace(chat, problem_version=version,
-                          status=ChatStatus.STATEMENT_READY,
-                          generation_job_id=None, active_suite_id=None,
-                          updated_at=now)
+        updated = replace(
+            chat,
+            problem_version=version,
+            status=ChatStatus.STATEMENT_READY,
+            generation_job_id=None,
+            active_suite_id=None,
+            updated_at=now,
+        )
         self.repository.replace(updated)
         return updated
 
@@ -147,7 +152,9 @@ class ChatService:
         return updated
 
     def reflect_generation_terminal(
-        self, chat_id: str, status: GenerationJobStatus,
+        self,
+        chat_id: str,
+        status: GenerationJobStatus,
     ) -> Chat:
         """Reflect job completion without prematurely publishing a test suite."""
         chat = self.get(chat_id)

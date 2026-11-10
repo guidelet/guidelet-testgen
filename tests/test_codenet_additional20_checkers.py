@@ -1,4 +1,5 @@
 """Compare special checkers with independent exhaustive small-instance oracles."""
+
 import itertools
 import unittest
 
@@ -12,7 +13,7 @@ class Additional20CheckerTests(unittest.TestCase):
             for parents in itertools.product(*(range(v) for v in range(1, n))):
                 for weights in itertools.product((1, 2), repeat=n - 1):
                     edges = [(p, v, w) for v, (p, w) in enumerate(zip(parents, weights, strict=False), 1)]
-                    data = str(n) + "\n" + "".join(f"{u+1} {v+1} {w}\n" for u, v, w in edges)
+                    data = str(n) + "\n" + "".join(f"{u + 1} {v + 1} {w}\n" for u, v, w in edges)
                     dist = [[10**6] * n for _ in range(n)]
                     for v in range(n):
                         dist[v][v] = 0
@@ -23,8 +24,7 @@ class Additional20CheckerTests(unittest.TestCase):
                             for v in range(n):
                                 dist[u][v] = min(dist[u][v], dist[u][k] + dist[k][v])
                     for colors in itertools.product((0, 1), repeat=n):
-                        valid = all(colors[u] != colors[v] or dist[u][v] % 2 == 0
-                                    for u in range(n) for v in range(n))
+                        valid = all(colors[u] != colors[v] or dist[u][v] % 2 == 0 for u in range(n) for v in range(n))
                         self.assertEqual(coloring(data, "\n".join(map(str, colors)), "ignored"), valid)
 
     def test_signs_against_paths_on_all_small_connected_graphs(self):
@@ -43,7 +43,7 @@ class Additional20CheckerTests(unittest.TestCase):
                             dist[u][v] = min(dist[u][v], dist[u][k] + dist[k][v])
                 if any(dist[0][v] == 99 for v in range(n)):
                     continue
-                data = f"{n} {len(edges)}\n" + "".join(f"{u+1} {v+1}\n" for u, v in edges)
+                data = f"{n} {len(edges)}\n" + "".join(f"{u + 1} {v + 1}\n" for u, v in edges)
                 for parents in itertools.product(range(n), repeat=n - 1):
                     valid = True
                     for start in range(1, n):

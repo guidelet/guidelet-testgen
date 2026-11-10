@@ -44,9 +44,7 @@ class TestVariableModel(BaseModel):
 
     name: NonEmptyText = Field(description="Variable name used in the statement")
     description: str = Field(default="", description="Meaning of the variable")
-    domain: NonEmptyText = Field(
-        description="Allowed values, including explicit bounds when stated"
-    )
+    domain: NonEmptyText = Field(description="Allowed values, including explicit bounds when stated")
 
 
 class CoverageObligationModel(BaseModel):
@@ -54,9 +52,7 @@ class CoverageObligationModel(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    id: ObligationId = Field(
-        description="Stable lowercase identifier using letters, digits, _ or -"
-    )
+    id: ObligationId = Field(description="Stable lowercase identifier using letters, digits, _ or -")
     category: Literal[
         "equivalence",
         "boundary",
@@ -70,15 +66,9 @@ class CoverageObligationModel(BaseModel):
         "format",
         "fault",
     ]
-    description: NonEmptyText = Field(
-        description="Concrete behavior that can be covered by a valid stdin payload"
-    )
-    priority: Literal["critical", "normal"] = Field(
-        description="Critical for essential correctness; otherwise normal"
-    )
-    required: bool = Field(
-        description="Whether the generated suite is expected to cover this obligation"
-    )
+    description: NonEmptyText = Field(description="Concrete behavior that can be covered by a valid stdin payload")
+    priority: Literal["critical", "normal"] = Field(description="Critical for essential correctness; otherwise normal")
+    required: bool = Field(description="Whether the generated suite is expected to cover this obligation")
 
 
 class CheckerSpecModel(BaseModel):
@@ -112,30 +102,16 @@ class TestModelResponse(BaseModel):
     checker: CheckerSpecModel = Field(default_factory=CheckerSpecModel)
     sandbox: SandboxSpecModel = Field(default_factory=SandboxSpecModel)
 
-    input_grammar: NonEmptyText = Field(
-        description="Compact grammar for one complete valid stdin payload"
-    )
-    constraints: list[NonEmptyText] = Field(
-        description="Only input constraints explicitly stated by the problem"
-    )
-    variables: list[TestVariableModel] = Field(
-        description="Input variables and their stated domains"
-    )
-    relations: list[NonEmptyText] = Field(
-        description="Cross-field, length, ordering, uniqueness, or dependency rules"
-    )
-    output_partitions: list[NonEmptyText] = Field(
-        description="Semantically distinct output behaviors worth testing"
-    )
-    sequences: list[NonEmptyText] = Field(
-        description="Multi-record, ordering, state-transition, or EOF behaviors"
-    )
+    input_grammar: NonEmptyText = Field(description="Compact grammar for one complete valid stdin payload")
+    constraints: list[NonEmptyText] = Field(description="Only input constraints explicitly stated by the problem")
+    variables: list[TestVariableModel] = Field(description="Input variables and their stated domains")
+    relations: list[NonEmptyText] = Field(description="Cross-field, length, ordering, uniqueness, or dependency rules")
+    output_partitions: list[NonEmptyText] = Field(description="Semantically distinct output behaviors worth testing")
+    sequences: list[NonEmptyText] = Field(description="Multi-record, ordering, state-transition, or EOF behaviors")
     fault_model: list[NonEmptyText] = Field(
         description="Plausible implementation mistakes implied by this specification"
     )
-    warnings: list[NonEmptyText] = Field(
-        description="Specification ambiguities or modelling limitations"
-    )
+    warnings: list[NonEmptyText] = Field(description="Specification ambiguities or modelling limitations")
     coverage_obligations: list[CoverageObligationModel] = Field(
         min_length=1,
         max_length=80,
@@ -151,11 +127,13 @@ class TestModelResponse(BaseModel):
         normalized = []
         for item in value:
             if isinstance(item, str):
-                normalized.append({
-                    "name": item,
-                    "description": "",
-                    "domain": "unspecified by model",
-                })
+                normalized.append(
+                    {
+                        "name": item,
+                        "description": "",
+                        "domain": "unspecified by model",
+                    }
+                )
             elif isinstance(item, dict):
                 normalized_item = dict(item)
                 if "domain" not in normalized_item and "type" in normalized_item:
@@ -199,13 +177,15 @@ def normalize_test_model(raw: dict) -> dict:
             seen.add(obligation_id)
             category = str(row.get("category", "scenario")).strip().lower()
             priority = str(row.get("priority", "normal")).strip().lower()
-            obligations.append({
-                "id": obligation_id,
-                "category": category if category in _CATEGORIES else "scenario",
-                "description": description.strip(),
-                "priority": priority if priority in _PRIORITIES else "normal",
-                "required": row.get("required", True) is not False,
-            })
+            obligations.append(
+                {
+                    "id": obligation_id,
+                    "category": category if category in _CATEGORIES else "scenario",
+                    "description": description.strip(),
+                    "priority": priority if priority in _PRIORITIES else "normal",
+                    "required": row.get("required", True) is not False,
+                }
+            )
     checker = raw.get("checker") if isinstance(raw.get("checker"), dict) else {}
     checker_kind = str(checker.get("kind", "TOKEN")).strip().upper()
     if checker_kind not in {"TOKEN", "FLOAT", "EXACT", "PYTHON_SCRIPT"}:
@@ -307,10 +287,7 @@ def evidenced_coverage_tags(
         excerpt = row.get("input_excerpt")
         rationale = row.get("rationale")
         excerpt_is_valid = (
-            isinstance(excerpt, str)
-            and excerpt.strip()
-            and len(excerpt) <= 240
-            and excerpt in input_text
+            isinstance(excerpt, str) and excerpt.strip() and len(excerpt) <= 240 and excerpt in input_text
         )
         fact_is_valid = verified_input_fact(row.get("input_fact"), input_text) is not None
         if (
@@ -327,13 +304,8 @@ def evidenced_coverage_tags(
 
 
 def coverage_summary(test_model: dict, cases: list[Case]) -> dict:
-    obligations = [
-        row for row in test_model.get("coverage_obligations", [])
-        if row.get("required", True)
-    ]
-    covered_tags = {
-        tag for case in cases for tag in case.coverage_tags
-    }
+    obligations = [row for row in test_model.get("coverage_obligations", []) if row.get("required", True)]
+    covered_tags = {tag for case in cases for tag in case.coverage_tags}
     covered = [row["id"] for row in obligations if row["id"] in covered_tags]
     critical = [row["id"] for row in obligations if row["priority"] == "critical"]
     normal = [row["id"] for row in obligations if row["priority"] == "normal"]
@@ -360,7 +332,4 @@ def coverage_meets_targets(
     critical_target: float = 1.0,
     normal_target: float = 0.9,
 ) -> bool:
-    return (
-        summary["critical_ratio"] >= critical_target
-        and summary["normal_ratio"] >= normal_target
-    )
+    return summary["critical_ratio"] >= critical_target and summary["normal_ratio"] >= normal_target

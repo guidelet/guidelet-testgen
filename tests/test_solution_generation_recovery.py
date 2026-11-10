@@ -25,14 +25,16 @@ class RecoveryClient:
         if self.solution_calls <= self.fail_rounds:
             raise LLMTransportError("temporary solution transport failure")
         return {
-            "correct": [{
-                "language": "Python",
-                "code": "print(1)\n",
-                "strategy_id": "direct",
-                "approach": "direct",
-                "time_complexity": "O(1)",
-                "space_complexity": "O(1)",
-            }],
+            "correct": [
+                {
+                    "language": "Python",
+                    "code": "print(1)\n",
+                    "strategy_id": "direct",
+                    "approach": "direct",
+                    "time_complexity": "O(1)",
+                    "space_complexity": "O(1)",
+                }
+            ],
             "wrong": [],
             "validator_python": "",
             "warnings": [],
@@ -63,21 +65,32 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
                     }
                 self.solution_prompts.append(prompt)
                 if len(self.solution_prompts) == 1:
-                    return {"correct": [{
-                        "language": "Python",
-                        "strategy_id": "metadata-only",
-                    }]}
-                return {"correct": [{
-                    "language": "Python",
-                    "code": "print(1)\n",
-                    "strategy_id": "complete",
-                }]}
+                    return {
+                        "correct": [
+                            {
+                                "language": "Python",
+                                "strategy_id": "metadata-only",
+                            }
+                        ]
+                    }
+                return {
+                    "correct": [
+                        {
+                            "language": "Python",
+                            "code": "print(1)\n",
+                            "strategy_id": "complete",
+                        }
+                    ]
+                }
 
         client = Client()
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
             generated = Path(temp)
             solutions = SolutionGenerationService(
-                client, ac_count=1, wa_count=0, max_rounds=2,
+                client,
+                ac_count=1,
+                wa_count=0,
+                max_rounds=2,
                 retry_delay_seconds=0,
             ).generate_with_model("statement", {"warnings": []}, generated)
 
@@ -119,23 +132,26 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
         client = Client()
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
             output = Path(temp)
-            output.joinpath("generation.json").write_text(
-                json.dumps({"correct": []}), encoding="utf-8"
-            )
+            output.joinpath("generation.json").write_text(json.dumps({"correct": []}), encoding="utf-8")
             replacement = SolutionGenerationService(
-                client, ac_count=1, wa_count=0, retry_delay_seconds=0,
+                client,
+                ac_count=1,
+                wa_count=0,
+                retry_delay_seconds=0,
             ).regenerate_validator(
                 "statement",
                 {"constraints": ["x > 0"], "relations": []},
                 output,
                 {
                     "validator_python": "raise SystemExit(1)",
-                    "audit": [{
-                        "rule": "valid sanity input",
-                        "expected_valid": True,
-                        "verdict": "RE",
-                        "matched_expectation": False,
-                    }],
+                    "audit": [
+                        {
+                            "rule": "valid sanity input",
+                            "expected_valid": True,
+                            "verdict": "RE",
+                            "matched_expectation": False,
+                        }
+                    ],
                 },
                 1,
             )
@@ -143,38 +159,42 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
             self.assertIsNotNone(replacement)
             self.assertIn("<failed_audit>", client.prompt)
             self.assertIn("raise SystemExit(1)", client.prompt)
-            saved = json.loads(output.joinpath("generation.json").read_text(
-                encoding="utf-8"
-            ))
+            saved = json.loads(output.joinpath("generation.json").read_text(encoding="utf-8"))
             self.assertEqual(len(saved["validator_semantic_probes"]), 2)
             self.assertIn("input_parts", client.prompt)
             self.assertIn("string multiplication", client.prompt)
-            self.assertEqual(
-                saved["validator_replacement_history"][0]["round"], 1
-            )
+            self.assertEqual(saved["validator_replacement_history"][0]["round"], 1)
 
     def test_semantic_probe_recipe_is_expanded_before_it_is_persisted(self):
-        probes = SolutionGenerationService._normalize_semantic_probes([{
-            "input_parts": [
-                "4000\n",
-                {"text": "R", "repeat": 4000},
-                "\n",
-            ],
-            "rule": "maximum length boundary",
-            "expected_valid": True,
-        }])
+        probes = SolutionGenerationService._normalize_semantic_probes(
+            [
+                {
+                    "input_parts": [
+                        "4000\n",
+                        {"text": "R", "repeat": 4000},
+                        "\n",
+                    ],
+                    "rule": "maximum length boundary",
+                    "expected_valid": True,
+                }
+            ]
+        )
 
         self.assertEqual(len(probes), 1)
         self.assertEqual(probes[0]["input"], "4000\n" + "R" * 4000 + "\n")
         self.assertNotIn("input_parts", probes[0])
 
     def test_semantic_probe_rejects_both_literal_and_recipe(self):
-        probes = SolutionGenerationService._normalize_semantic_probes([{
-            "input": "1\n",
-            "input_parts": ["1\n"],
-            "rule": "ambiguous",
-            "expected_valid": True,
-        }])
+        probes = SolutionGenerationService._normalize_semantic_probes(
+            [
+                {
+                    "input": "1\n",
+                    "input_parts": ["1\n"],
+                    "rule": "ambiguous",
+                    "expected_valid": True,
+                }
+            ]
+        )
 
         self.assertEqual(probes, [])
 
@@ -183,7 +203,10 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
             generated = Path(temp)
             solutions = SolutionGenerationService(
-                client, ac_count=1, wa_count=0, max_rounds=5,
+                client,
+                ac_count=1,
+                wa_count=0,
+                max_rounds=5,
                 retry_delay_seconds=0,
             ).generate_with_model("statement", {"warnings": []}, generated)
 
@@ -196,22 +219,32 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
         client = RecoveryClient()
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
             generated = Path(temp)
-            (generated / "generation.json").write_text(json.dumps({
-                "correct": [{
-                    "language": "Python",
-                    "code": "print(1)\n",
-                    "strategy_id": "saved",
-                    "approach": "direct",
-                    "time_complexity": "O(1)",
-                    "space_complexity": "O(1)",
-                }],
-                "wrong": [],
-                "validator_python": "",
-                "warnings": ["saved checkpoint"],
-            }), encoding="utf-8")
+            (generated / "generation.json").write_text(
+                json.dumps(
+                    {
+                        "correct": [
+                            {
+                                "language": "Python",
+                                "code": "print(1)\n",
+                                "strategy_id": "saved",
+                                "approach": "direct",
+                                "time_complexity": "O(1)",
+                                "space_complexity": "O(1)",
+                            }
+                        ],
+                        "wrong": [],
+                        "validator_python": "",
+                        "warnings": ["saved checkpoint"],
+                    }
+                ),
+                encoding="utf-8",
+            )
 
             solutions = SolutionGenerationService(
-                client, ac_count=1, wa_count=0, max_rounds=3,
+                client,
+                ac_count=1,
+                wa_count=0,
+                max_rounds=3,
                 retry_delay_seconds=0,
             ).generate_with_model("statement", {"warnings": []}, generated)
 
@@ -231,15 +264,23 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
                 self.calls += 1
                 if self.calls == 1:
                     raise LLMTransportError("endpoint cooling down")
-                return {"correct": [{
-                    "language": "Python", "code": "print(1)\n",
-                    "strategy_id": "replacement",
-                }]}
+                return {
+                    "correct": [
+                        {
+                            "language": "Python",
+                            "code": "print(1)\n",
+                            "strategy_id": "replacement",
+                        }
+                    ]
+                }
 
         client = Client()
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
             replacements = SolutionGenerationService(
-                client, ac_count=1, wa_count=0, retry_delay_seconds=0,
+                client,
+                ac_count=1,
+                wa_count=0,
+                retry_delay_seconds=0,
             ).regenerate_correct("statement", Path(temp), 1, [], [], 1)
 
             self.assertEqual(client.calls, 2)
@@ -252,18 +293,29 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
 
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as temp:
             generated = Path(temp)
-            (generated / "reference-replacement-01.json").write_text(json.dumps({
-                "correct": [{
-                    "language": "Python", "code": "print(1)\n",
-                    "strategy_id": "cached",
-                }]
-            }), encoding="utf-8")
+            (generated / "reference-replacement-01.json").write_text(
+                json.dumps(
+                    {
+                        "correct": [
+                            {
+                                "language": "Python",
+                                "code": "print(1)\n",
+                                "strategy_id": "cached",
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
             (generated / "reference-replacement-01-validation.json").write_text(
-                json.dumps({"accepted": 1}), encoding="utf-8",
+                json.dumps({"accepted": 1}),
+                encoding="utf-8",
             )
 
             replacements = SolutionGenerationService(
-                NoCallClient(), ac_count=1, wa_count=0,
+                NoCallClient(),
+                ac_count=1,
+                wa_count=0,
             ).regenerate_correct("statement", generated, 1, [], [], 1)
 
             self.assertEqual(len(replacements), 1)
@@ -284,22 +336,29 @@ class SolutionGenerationRecoveryTests(unittest.TestCase):
             source = generated / "reference.py"
             source.write_text("print(1)\n", encoding="utf-8")
             reference = Solution(
-                "reference", "candidate_ac", "Python", source,
+                "reference",
+                "candidate_ac",
+                "Python",
+                source,
                 strategy_id="reference",
             )
             SolutionGenerationService(
-                client, ac_count=1, wa_count=1,
+                client,
+                ac_count=1,
+                wa_count=1,
             ).regenerate_wrong(
-                "statement", generated, 1,
+                "statement",
+                generated,
+                1,
                 [{"reason": "generator validation rejected: source edit must match exactly once"}],
-                [reference], 1,
+                [reference],
+                1,
             )
 
             self.assertEqual(len(client.prompts), 2)
-            self.assertTrue(all(
-                "return source_code with the complete mutated program" in prompt
-                for prompt in client.prompts
-            ))
+            self.assertTrue(
+                all("return source_code with the complete mutated program" in prompt for prompt in client.prompts)
+            )
             self.assertTrue(all("do not return code_edits" in prompt for prompt in client.prompts))
 
 

@@ -39,12 +39,11 @@ class SubmissionManager:
         self.store = FileRunStore()
         self.catalog = RuntimeCatalog()
         self.max_workers = max_workers
-        self.languages = {r.id: r for r in self.catalog.runtimes
-                          if not self.catalog.images[r.image].get("oracle_only", False)}
+        self.languages = {
+            r.id: r for r in self.catalog.runtimes if not self.catalog.images[r.image].get("oracle_only", False)
+        }
         self.judge_factory = judge_factory or (lambda path: DockerJudge(path))
-        self.executor = ThreadPoolExecutor(
-            max_workers=max_workers, thread_name_prefix="testgen-submit"
-        )
+        self.executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="testgen-submit")
 
     def submit(self, *, chat_id: str, language: str, source: str) -> Submission:
         if language not in self.languages:
@@ -88,16 +87,18 @@ class SubmissionManager:
                 if expected is not None and not isinstance(expected, str):
                     raise RuntimeError(f"invalid expected output {index}")
                 cases.append((index, case["input"], expected))
-            recalculated_lock = suite_lock([
-                Case(
-                    str(raw_cases[index - 1].get("id", f"case-{index}")),
-                    input_text,
-                    expected,
-                    str(raw_cases[index - 1].get("family", "published")),
-                    int(raw_cases[index - 1].get("iteration", 0)),
-                )
-                for index, input_text, expected in cases
-            ])
+            recalculated_lock = suite_lock(
+                [
+                    Case(
+                        str(raw_cases[index - 1].get("id", f"case-{index}")),
+                        input_text,
+                        expected,
+                        str(raw_cases[index - 1].get("family", "published")),
+                        int(raw_cases[index - 1].get("iteration", 0)),
+                    )
+                    for index, input_text, expected in cases
+                ]
+            )
             if recalculated_lock["sha256"] != suite.suite_sha256:
                 raise RuntimeError("testcase content no longer matches suite lock")
 
@@ -130,7 +131,8 @@ class SubmissionManager:
             results: list[SubmissionCaseResult] = []
             for ordinal, input_text, expected in cases:
                 execution = judge.execute_many(
-                    solution, [(f"case-{ordinal}", input_text)],
+                    solution,
+                    [(f"case-{ordinal}", input_text)],
                 )
                 if len(execution) != 1:
                     raise RuntimeError("judge returned an incomplete testcase result set")
@@ -177,13 +179,15 @@ class SubmissionManager:
             requires_expected = certification.get("requires_expected_output")
             if not isinstance(requires_expected, bool) or not checker_path.is_file():
                 raise RuntimeError("published generated checker is incomplete")
-            return checker_from_profile({
-                "kind": "GENERATED_PYTHON_SCRIPT",
-                "script": str(checker_path.resolve()),
-                "function": "accepts",
-                "timeout_seconds": 2.0,
-                "requires_expected_output": requires_expected,
-            })
+            return checker_from_profile(
+                {
+                    "kind": "GENERATED_PYTHON_SCRIPT",
+                    "script": str(checker_path.resolve()),
+                    "function": "accepts",
+                    "timeout_seconds": 2.0,
+                    "requires_expected_output": requires_expected,
+                }
+            )
         return checker_from_profile({"kind": "TOKEN"})
 
     def shutdown(self) -> None:

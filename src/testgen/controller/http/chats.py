@@ -57,10 +57,12 @@ def create_chat_router(
         return ChatResponse.from_entity(chat)
 
     @router.get("", response_model=list[ChatResponse])
-    def list_chats(limit: int = Query(default=20, ge=1, le=100),
-                   archived: bool = False, deleted: bool = False) -> list[ChatResponse]:
-        return [ChatResponse.from_entity(chat) for chat in service.list_recent(
-            limit, archived=archived, deleted=deleted)]
+    def list_chats(
+        limit: int = Query(default=20, ge=1, le=100), archived: bool = False, deleted: bool = False
+    ) -> list[ChatResponse]:
+        return [
+            ChatResponse.from_entity(chat) for chat in service.list_recent(limit, archived=archived, deleted=deleted)
+        ]
 
     @router.post(
         "/from-message",
@@ -82,7 +84,8 @@ def create_chat_router(
         if body.generate_testcases:
             if start_generation is None:
                 raise HTTPException(
-                    status_code=503, detail="background generation is not configured",
+                    status_code=503,
+                    detail="background generation is not configured",
                 )
             try:
                 start_generation(chat, body.options)
@@ -96,10 +99,7 @@ def create_chat_router(
         if conversations is None:
             raise HTTPException(status_code=503, detail="conversation store is not configured")
         try:
-            return [
-                ChatMessageResponse.from_entity(message)
-                for message in conversations.messages(chat_id)
-            ]
+            return [ChatMessageResponse.from_entity(message) for message in conversations.messages(chat_id)]
         except ChatNotFoundError:
             raise HTTPException(status_code=404, detail="chat not found") from None
 
@@ -138,8 +138,9 @@ def create_chat_router(
             raise HTTPException(status_code=404, detail="run not found") from None
 
     @router.get("/{chat_id}/runs/{run_id}/events")
-    def run_events(chat_id: str, run_id: str, request: Request,
-                   last_event_id: int = Header(default=0, alias="Last-Event-ID", ge=0)) -> StreamingResponse:
+    def run_events(
+        chat_id: str, run_id: str, request: Request, last_event_id: int = Header(default=0, alias="Last-Event-ID", ge=0)
+    ) -> StreamingResponse:
         try:
             conversations.run(chat_id, run_id)
         except (ChatNotFoundError, LookupError):
@@ -159,12 +160,10 @@ def create_chat_router(
                     return
                 await asyncio.sleep(0.2)
 
-        return StreamingResponse(stream(), media_type="text/event-stream",
-                                 headers={"Cache-Control": "no-cache"})
+        return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
     @router.get("/{chat_id}/runs/{run_id}/updates")
-    def run_updates(chat_id: str, run_id: str,
-                    after: int = Query(default=0, ge=0)) -> dict:
+    def run_updates(chat_id: str, run_id: str, after: int = Query(default=0, ge=0)) -> dict:
         """Short polling fallback for networks that do not forward SSE."""
         try:
             run = conversations.run(chat_id, run_id)
@@ -234,9 +233,15 @@ def create_chat_router(
             versions = service.statement_versions(chat_id)
         except ChatNotFoundError:
             raise HTTPException(status_code=404, detail="chat not found") from None
-        return [ProblemVersionResponse(
-            id=item.id, problem_id=item.problem_id, statement=item.statement,
-            statement_sha256=item.statement_sha256, created_at=item.created_at,
-        ) for item in versions]
+        return [
+            ProblemVersionResponse(
+                id=item.id,
+                problem_id=item.problem_id,
+                statement=item.statement,
+                statement_sha256=item.statement_sha256,
+                created_at=item.created_at,
+            )
+            for item in versions
+        ]
 
     return router
