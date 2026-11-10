@@ -10,6 +10,7 @@ import subprocess
 import uuid
 from pathlib import Path
 
+from .project_paths import CONFIG_DIR
 from .domain import Judge, Result, Solution
 from .runtime import RuntimeCatalog
 
@@ -21,7 +22,7 @@ class DockerJudge(Judge):
         self.build_root.mkdir(parents=True, exist_ok=True)
         self.run_id = hashlib.sha256(str(self.build_root).encode()).hexdigest()[:20]
         self.catalog = catalog or RuntimeCatalog()
-        config_path = sandbox_config or Path(__file__).resolve().parents[1] / "config" / "sandbox.json"
+        config_path = sandbox_config or CONFIG_DIR / "sandbox.json"
         self.limits = json.loads(config_path.read_text(encoding="utf-8"))
         self._compiled: dict[str, tuple[Path, str, str]] = {}
 

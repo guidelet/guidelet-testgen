@@ -18,6 +18,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from .project_paths import CONFIG_DIR
 from .domain import Judge, Result, Solution
 from .runtime import RuntimeCatalog, RuntimeSpec
 
@@ -76,7 +77,7 @@ class NativeJudge(Judge):
         self.catalog = catalog or RuntimeCatalog()
         config_path = (
             sandbox_config
-            or Path(__file__).resolve().parents[1] / "config" / "sandbox.json"
+            or CONFIG_DIR / "sandbox.json"
         )
         self.limits = json.loads(config_path.read_text(encoding="utf-8"))
         self.memory_bytes = _bytes_from_limit(self.limits["memory"])

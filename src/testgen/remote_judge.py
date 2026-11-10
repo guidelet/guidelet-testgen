@@ -8,12 +8,13 @@ import json
 import subprocess
 from pathlib import Path
 
+from .project_paths import SCRIPTS_DIR
 from .docker_judge import DockerJudge
 from .domain import Result, Solution
 from .runtime import RuntimeCatalog
 
 
-WORKER = Path(__file__).resolve().parents[1] / "scripts" / "remote_judge_worker.py"
+WORKER = SCRIPTS_DIR / "remote_judge_worker.py"
 REMOTE_WORKER = ".testgen_remote_judge_worker.py"
 
 

@@ -17,11 +17,12 @@ from testgen.runtime import RuntimeCatalog
 from testgen.resource_limits import metadata_limits
 
 
+from ..project_paths import PROJECT_ROOT
 from ..infrastructure.file_run_store import FileRunStore
 from ..reporting.provenance import capture_provenance
 from .bootstrap import build_pipeline
 from .batch_runner import run_batch
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = PROJECT_ROOT
 SAFE_PROBLEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 
 def main() -> None:

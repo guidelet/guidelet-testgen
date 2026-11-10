@@ -69,7 +69,7 @@ class SequencedStatementClient:
 
 class ProductModelDependencyTests(unittest.TestCase):
     def test_model_has_no_transport_or_process_imports(self) -> None:
-        root = Path(__file__).resolve().parents[1] / "testgen" / "model"
+        root = Path(__file__).resolve().parents[1] / "src" / "testgen" / "model"
         forbidden = {"fastapi", "starlette", "subprocess", "urllib", "requests"}
         violations: list[str] = []
         for path in root.rglob("*.py"):

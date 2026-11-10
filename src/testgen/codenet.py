@@ -12,6 +12,7 @@ import tarfile
 import time
 from pathlib import Path
 
+from .project_paths import CONFIG_DIR
 from .domain import OracleSource, Solution
 from .progress import ConsoleProgress
 from .runtime import DEFAULT_CATALOG
@@ -127,7 +128,7 @@ class SSHCodeNetSource(OracleSource):
                  root: str | None = None, runtime_config: Path = DEFAULT_CATALOG,
                  settings_path: Path | None = None,
                  progress: ConsoleProgress | None = None):
-        settings_file = settings_path or Path(__file__).resolve().parents[1] / "config" / "oracle.json"
+        settings_file = settings_path or CONFIG_DIR / "oracle.json"
         settings = json.loads(settings_file.read_text(encoding="utf-8"))
         self.exporter = exporter
         self.host = host or settings["host"]

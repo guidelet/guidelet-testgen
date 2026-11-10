@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 
+from ..project_paths import PROJECT_ROOT
 from ..controller.http import (
     create_chat_router,
     create_generation_router,
@@ -47,7 +48,7 @@ from .models import (
 )
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = PROJECT_ROOT
 
 TAGS_METADATA = [
     {

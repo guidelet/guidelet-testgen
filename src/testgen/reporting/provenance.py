@@ -23,7 +23,7 @@ def _hash_file(path: Path) -> str | None:
 def _source_tree_hash(root: Path) -> str:
     digest = hashlib.sha256()
     paths = [root / "main.py", root / "scripts" / "remote_judge_worker.py"]
-    paths.extend((root / "testgen").rglob("*.py"))
+    paths.extend((root / "src" / "testgen").rglob("*.py"))
     paths.extend((root / "docker").glob("Dockerfile*"))
     for path in sorted(path for path in paths if path.is_file()):
         digest.update(path.relative_to(root).as_posix().encode())

@@ -6,10 +6,11 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from .project_paths import CONFIG_DIR
 from .domain import Solution
 
 
-DEFAULT_CATALOG = Path(__file__).resolve().parents[1] / "config" / "runtimes.json"
+DEFAULT_CATALOG = CONFIG_DIR / "runtimes.json"
 
 
 @dataclass(frozen=True)
