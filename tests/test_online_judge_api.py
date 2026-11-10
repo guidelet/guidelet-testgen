@@ -14,7 +14,6 @@ from testgen.domain import Solution
 from testgen.infrastructure.online_judge import DockerOnlineJudge
 from testgen.model.online_judge import OnlineJudgePort
 
-
 pytestmark = pytest.mark.skipif(
     sys.platform == "win32",
     reason=(

@@ -6,9 +6,8 @@ import argparse
 import json
 import re
 import shutil
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
-
 
 FENCE_RE = re.compile(r"```[^\n]*\n.*?```", re.DOTALL)
 IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")

@@ -1,8 +1,10 @@
 """Artifact persistence port; serializers live behind this boundary."""
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
-from dataclasses import dataclass
+
 from .domain import Case
+
 
 @dataclass(frozen=True)
 class RunCheckpoint:

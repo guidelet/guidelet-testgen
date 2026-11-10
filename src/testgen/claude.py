@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 import os
 import re
-import signal
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -15,11 +15,10 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from .structured_output import dump_validated_response
-from .llm_contract import LLMRequest, TaskType, SHAPES, LLMResponseError, LLMTransportError
-
 from .infrastructure.llm.ollama import _escape_json_string_controls
+from .llm_contract import LLMRequest, LLMResponseError, LLMTransportError, TaskType
 from .progress import ConsoleProgress
+from .structured_output import dump_validated_response
 from .throttle import default_prompt_throttle
 
 

@@ -3,6 +3,7 @@ import re
 import textwrap
 import unicodedata
 
+
 def _normalized_heading(value: str) -> str:
     # Unicode decomposition removes combining accents but Vietnamese đ is a
     # distinct letter, so normalize it explicitly for ASCII keyword matching.

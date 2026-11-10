@@ -10,7 +10,6 @@ from ..problem import samples
 from ..structured_output import StatementDraftResponse
 from .llm.ollama import OllamaClient
 
-
 STATEMENT_PROMPT = """You are the statement curator inside an AI programming-problem harness.
 Turn the user's message into one complete, internally consistent programming problem statement.
 

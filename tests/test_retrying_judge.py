@@ -1,10 +1,10 @@
 """Infrastructure retry policy must not reinterpret code verdicts."""
 
+import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
-import subprocess
-from tempfile import TemporaryDirectory
 
 from testgen.docker_judge import DockerJudge
 from testgen.domain import Judge, Result, Solution

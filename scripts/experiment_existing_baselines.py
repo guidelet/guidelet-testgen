@@ -17,7 +17,6 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 STANDALONE_EXCLUSIONS = {"batches", "codenet-additional20-validation", "pilot20-20261007", "experiments"}
 COHORT_FILE = ROOT / "config" / "experiments" / "report-cohort-20261013.json"

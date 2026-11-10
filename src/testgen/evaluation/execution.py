@@ -77,7 +77,7 @@ class ExecutionService:
                 if len(results) != len(missing):
                     raise RuntimeError("Judge returned an incomplete batch")
                 with self._state_lock:
-                    for (case_id, input_text), result in zip(missing, results):
+                    for (case_id, input_text), result in zip(missing, results, strict=False):
                         self._run_cache[(solution.id, case_id, input_text)] = result
             with self._state_lock:
                 returned = [self._run_cache[(solution.id, case_id, input_text)]
@@ -165,7 +165,7 @@ class ExecutionService:
                     solution, [(case.id, case.input) for case in batch],
                     purpose=f"{stage}.candidate",
                 )
-                for case_index, (case, run) in enumerate(zip(batch, runs), offset + 1):
+                for case_index, (case, run) in enumerate(zip(batch, runs, strict=False), offset + 1):
                     if run.verdict == "PASS" and not self.checker.accepts_case(
                         run.actual, case.expected, case.input
                     ):

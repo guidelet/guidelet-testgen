@@ -12,16 +12,16 @@ from pathlib import Path
 from testgen.checker import checker_from_profile
 from testgen.codenet import find_local_oracle_bundle, validate_codenet_request
 from testgen.progress import ConsoleProgress
+from testgen.resource_limits import metadata_limits
 from testgen.retrying_judge import InfrastructureError
 from testgen.runtime import RuntimeCatalog
-from testgen.resource_limits import metadata_limits
 
-
-from ..project_paths import PROJECT_ROOT
 from ..infrastructure.file_run_store import FileRunStore
+from ..project_paths import PROJECT_ROOT
 from ..reporting.provenance import capture_provenance
-from .bootstrap import build_pipeline
 from .batch_runner import run_batch
+from .bootstrap import build_pipeline
+
 ROOT = PROJECT_ROOT
 SAFE_PROBLEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 

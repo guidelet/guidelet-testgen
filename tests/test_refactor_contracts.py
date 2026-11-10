@@ -6,20 +6,20 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import pytest
+
+from testgen.application.resume_run import ResumeRun
+from testgen.certification.cases import CaseCertification, CaseCertificationState
+from testgen.certification.references import ReferenceCertification
 from testgen.checker import checker_from_profile
 from testgen.domain import Case, Result, Solution
 from testgen.evaluation.execution import ExecutionService
-from testgen.certification.references import ReferenceCertification
-from testgen.certification.cases import CaseCertification, CaseCertificationState
 from testgen.fallback import FallbackLLMClient
-from testgen.llm_contract import (LLMRequest, TaskType, FailurePolicy, LLMTransportError,
-                                 LLMContractError)
+from testgen.generation.solutions import SolutionGenerationService
 from testgen.infrastructure.file_run_store import FileRunStore
 from testgen.infrastructure.llm.ollama import OllamaClient
+from testgen.llm_contract import FailurePolicy, LLMContractError, LLMRequest, LLMTransportError, TaskType
 from testgen.persistence import RunCheckpoint
 from testgen.suite import suite_lock
-from testgen.application.resume_run import ResumeRun
-from testgen.generation.solutions import SolutionGenerationService
 
 ROOT = Path(__file__).resolve().parents[1]
 

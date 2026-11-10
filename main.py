@@ -9,7 +9,10 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from testgen.application.batch_runner import child_cli_args, discover_problem_range  # noqa: E402,F401  # re-exported for tests
+from testgen.application.batch_runner import (  # noqa: E402,F401  # re-exported for tests
+    child_cli_args,
+    discover_problem_range,
+)
 from testgen.application.batch_runner import run_batch as _run_batch  # noqa: E402  # needs src on sys.path first
 from testgen.application.cli import main  # noqa: E402  # needs src on sys.path first
 

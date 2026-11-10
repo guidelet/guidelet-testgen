@@ -46,7 +46,7 @@ class GenerationJobResponse(BaseModel):
     error: str | None
 
     @classmethod
-    def from_entity(cls, job: GenerationJob) -> "GenerationJobResponse":
+    def from_entity(cls, job: GenerationJob) -> GenerationJobResponse:
         return cls(
             id=job.id,
             chat_id=job.chat_id,
@@ -75,7 +75,7 @@ class ProgressEventResponse(BaseModel):
     timestamp: datetime
 
     @classmethod
-    def from_entity(cls, event: ProgressEvent) -> "ProgressEventResponse":
+    def from_entity(cls, event: ProgressEvent) -> ProgressEventResponse:
         return cls(
             job_id=event.job_id,
             sequence=event.sequence,

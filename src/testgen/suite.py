@@ -2,7 +2,9 @@
 import hashlib
 import json
 from dataclasses import replace
+
 from .domain import Case
+
 
 def suite_lock(cases: list[Case]) -> dict:
     entries = []

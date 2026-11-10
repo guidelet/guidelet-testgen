@@ -1,8 +1,10 @@
 """Evaluate hidden mutants only after the suite is locked."""
 from dataclasses import dataclass
+
 from ..domain import Result
 from ..suite import suite_lock
 from .metrics import metrics
+
 
 @dataclass(frozen=True)
 class HoldoutResult:

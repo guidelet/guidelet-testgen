@@ -5,17 +5,23 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
+from test_pipeline import FakeCases, FakeJudge, FakeSolutions
 from testgen.checker import checker_from_profile
 from testgen.experiment import (
-    ExperimentConfigError, ExperimentRouter, FrozenResponseStore, arm_from_dict, load_arm,
+    ExperimentConfigError,
+    ExperimentRouter,
+    FrozenResponseStore,
+    arm_from_dict,
+    load_arm,
 )
 from testgen.experiment.frozen import FrozenReplayedError
 from testgen.llm_contract import (
-    FailurePolicy, LLMRequest, LLMTransportError, TaskType,
+    FailurePolicy,
+    LLMRequest,
+    LLMTransportError,
+    TaskType,
 )
 from testgen.pipeline import Pipeline
-
-from test_pipeline import FakeJudge, FakeSolutions, FakeCases
 
 ROOT = Path(__file__).resolve().parents[1]
 

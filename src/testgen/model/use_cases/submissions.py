@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-from datetime import datetime, timezone
 import hashlib
 import uuid
+from dataclasses import replace
+from datetime import UTC, datetime
 
 from ..entities import (
     Submission,
@@ -54,7 +54,7 @@ class SubmissionService:
         suite = self.suites.get_suite(chat.active_suite_id)
         if suite is None or suite.problem_version_id != chat.problem_version.id:
             raise SuiteNotReadyForSubmissionError("SUITE_NOT_READY")
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         submission = Submission(
             id=submission_id or f"sub_{uuid.uuid4().hex}",
             chat_id=chat.id,
@@ -81,7 +81,7 @@ class SubmissionService:
         updated = replace(
             submission,
             status=SubmissionStatus.RUNNING,
-            started_at=datetime.now(timezone.utc),
+            started_at=datetime.now(UTC),
         )
         self.submissions.replace_submission(updated)
         return updated
@@ -116,7 +116,7 @@ class SubmissionService:
             verdict=verdict,
             passed_cases=sum(result.verdict == SubmissionVerdict.AC for result in results),
             error=error,
-            finished_at=datetime.now(timezone.utc),
+            finished_at=datetime.now(UTC),
             results=tuple(results),
         )
         self.submissions.replace_submission(updated)

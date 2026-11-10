@@ -1,10 +1,10 @@
 """Authenticated service-to-service judging, independent of chat generation."""
 
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from threading import BoundedSemaphore
 from typing import Literal
-import tempfile
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator

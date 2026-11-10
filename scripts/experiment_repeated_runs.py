@@ -18,7 +18,6 @@ if str(SCRIPT_ROOT / "src") not in sys.path:
 
 from experiment_existing_baselines import ROOT, git_provenance, read_json, selected_reports
 
-
 # Focused ten-problem Codeforces replication cohort.
 DEFAULT_PROBLEMS = [
     "cf113a", "cf114a", "cf11a", "cf11b", "cf115a", "cf119a", "cf120a", "cf12a", "cf12b", "cf12c"

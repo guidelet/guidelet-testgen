@@ -4,7 +4,6 @@ from pathlib import Path
 
 from testgen.checker import checker_from_profile
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 

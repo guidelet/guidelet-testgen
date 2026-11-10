@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
+import io
+import json
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
-import io
-import json
-import time
-from testgen.api.app import create_app
-from testgen.model.use_cases.chats import ChatNotFoundError, request_owner
-from testgen.infrastructure.conversation_responder import OllamaConversationResponder
 
+from testgen.api.app import create_app
+from testgen.infrastructure.conversation_responder import OllamaConversationResponder
+from testgen.model.use_cases.chats import ChatNotFoundError, request_owner
 
 STATEMENT = """# Sum
 

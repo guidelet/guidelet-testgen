@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 import re
 import shlex
 import shutil
@@ -12,11 +12,10 @@ import tarfile
 import time
 from pathlib import Path
 
-from .project_paths import CONFIG_DIR
 from .domain import OracleSource, Solution
 from .progress import ConsoleProgress
+from .project_paths import CONFIG_DIR
 from .runtime import DEFAULT_CATALOG
-
 
 _SOURCE_RUNTIME = {
     ".c": ("C", "C"),

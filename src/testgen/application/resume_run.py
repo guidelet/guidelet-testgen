@@ -1,8 +1,9 @@
 """Resume external evaluation from committed artifacts without generation."""
-import json
 from pathlib import Path
+
 from ..domain import Case
-from ..suite import suite_lock, case_record
+from ..suite import case_record, suite_lock
+
 
 class ResumeRun:
     def __init__(self, store, execution, external):

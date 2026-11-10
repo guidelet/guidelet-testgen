@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import uuid
 
 from ..checker import checker_from_profile
 from ..docker_judge import DockerJudge
@@ -17,9 +17,9 @@ from ..model.entities import (
 )
 from ..model.repositories import TestSuiteRepository
 from ..model.use_cases import SubmissionService
-from .file_run_store import FileRunStore
-from ..suite import suite_lock
 from ..runtime import RuntimeCatalog
+from ..suite import suite_lock
+from .file_run_store import FileRunStore
 
 
 class SubmissionManager:

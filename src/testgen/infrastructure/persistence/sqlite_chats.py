@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from contextlib import closing
-from datetime import datetime
-from pathlib import Path
+import re
 import sqlite3
 import threading
 import uuid
-import re
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path
 
 from ...model.entities import (
+    TERMINAL_JOB_STATUSES,
     Chat,
     ChatMessage,
     ChatRole,
@@ -20,15 +21,13 @@ from ...model.entities import (
     ProblemVersion,
     ProgressEvent,
     ProgressEventType,
-    TERMINAL_JOB_STATUSES,
-    TestSuite,
-    TestSuiteStatus,
     Submission,
     SubmissionCaseResult,
     SubmissionStatus,
     SubmissionVerdict,
+    TestSuite,
+    TestSuiteStatus,
 )
-
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_migrations (

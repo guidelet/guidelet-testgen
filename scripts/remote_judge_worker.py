@@ -18,7 +18,6 @@ import tempfile
 import uuid
 from pathlib import Path
 
-
 OWNER_LABEL = "testgen.owner=Final_TestcaseGenerator"
 SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
@@ -29,8 +28,7 @@ def run_command(args: list[str], *, input_text: str = "", timeout: float = 30) -
         proc = subprocess.run(
             args,
             input=input_text.encode("utf-8"),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             timeout=timeout,
             check=False,
         )

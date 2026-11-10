@@ -62,7 +62,7 @@ class CreateJobRequest(StrictModel):
     def validate_statement(cls, value: str) -> str:
         return ProblemSubmission(problem_id="validation", statement=value).statement
 
-    def as_batch(self) -> "CreateBatchRequest":
+    def as_batch(self) -> CreateBatchRequest:
         return CreateBatchRequest(
             problems=[ProblemSubmission(problem_id=self.problem_id, statement=self.statement)],
             options=self.options,
@@ -74,7 +74,7 @@ class CreateBatchRequest(StrictModel):
     options: GenerationOptions = Field(default_factory=GenerationOptions)
 
     @model_validator(mode="after")
-    def unique_problem_ids_and_valid_oracle(self) -> "CreateBatchRequest":
+    def unique_problem_ids_and_valid_oracle(self) -> CreateBatchRequest:
         ids = [problem.problem_id for problem in self.problems]
         if len(ids) != len(set(ids)):
             raise ValueError("problem_id must be unique within a job")

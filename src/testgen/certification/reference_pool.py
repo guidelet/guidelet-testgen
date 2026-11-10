@@ -1,8 +1,11 @@
 """Reference pool certification and bounded replacement before mutant generation."""
 from __future__ import annotations
-from dataclasses import dataclass
+
 from concurrent.futures import ThreadPoolExecutor
-from ..domain import Solution, Result
+from dataclasses import dataclass
+
+from ..domain import Result, Solution
+
 
 @dataclass(frozen=True)
 class ReferencePoolResult:

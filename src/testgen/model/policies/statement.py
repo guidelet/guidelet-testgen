@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 
-
 MAX_STATEMENT_CHARS = 2_000_000
 
 

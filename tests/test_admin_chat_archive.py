@@ -3,7 +3,7 @@
 import json
 import sqlite3
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -11,7 +11,6 @@ from fastapi.testclient import TestClient
 
 from testgen.api.app import create_app
 from testgen.model.use_cases.chats import request_owner
-
 
 STATEMENT = "# Sum\n\nRead two integers and print their sum.\n\nInput: two integers a and b.\n\nOutput: a + b.\n"
 
@@ -33,7 +32,7 @@ def test_admin_sees_other_users_statement_tests_and_messages(tmp_path, monkeypat
         chat = app.state.chats.create(problem_id="sum", statement=STATEMENT)
     finally:
         request_owner.reset(token)
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     artifact = tmp_path / "suite"
     artifact.mkdir()
     (artifact / "report.json").write_text(json.dumps({"cases": [

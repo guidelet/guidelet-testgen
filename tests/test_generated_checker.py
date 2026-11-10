@@ -11,7 +11,6 @@ from testgen.checkers.generated_python import (
 )
 from testgen.domain import Case, CaseGenerator, Judge, Result, SolutionGenerator
 
-
 SAFE_CHECKER = """
 def accepts(input_text, actual, expected):
     try:

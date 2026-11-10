@@ -18,7 +18,7 @@ class DecimalExactChecker(Checker):
         if len(left) != len(right):
             return False
         try:
-            pairs = [(Decimal(a), Decimal(e)) for a, e in zip(left, right)]
+            pairs = [(Decimal(a), Decimal(e)) for a, e in zip(left, right, strict=False)]
         except InvalidOperation:
             return False
         if not all(a.is_finite() and e.is_finite() and a == e for a, e in pairs):

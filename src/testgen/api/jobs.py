@@ -2,26 +2,25 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import threading
+import time
 import uuid
 import zipfile
-import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
 
 from testgen.infrastructure.file_run_store import FileRunStore
 from testgen.model.entities import GenerationJobStatus
 from testgen.model.repositories import ProgressEventPort
 
 from .models import CreateBatchRequest, GenerationOptions
-
 
 FINAL_STATES = {"succeeded", "failed", "canceled"}
 SAFE_JOB_ID = re.compile(r"\d{8}-\d{6}-[0-9a-f]{10}")

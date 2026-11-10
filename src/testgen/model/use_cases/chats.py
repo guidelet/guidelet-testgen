@@ -2,18 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-from contextvars import ContextVar
-from datetime import datetime, timezone
 import hashlib
 import re
 import uuid
+from contextvars import ContextVar
+from dataclasses import replace
+from datetime import UTC, datetime
 
-from ..entities import Chat, ChatStatus, ProblemVersion
-from ..entities import GenerationJobStatus
+from ..entities import Chat, ChatStatus, GenerationJobStatus, ProblemVersion
 from ..policies import normalize_statement, statement_title
 from ..repositories import ChatRepository
-
 
 SAFE_PROBLEM_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 request_owner: ContextVar[str] = ContextVar("request_owner", default="legacy")
@@ -32,7 +30,7 @@ class ChatService:
         if not SAFE_PROBLEM_ID.fullmatch(problem_id):
             raise ValueError("problem_id contains unsupported characters")
         normalized = normalize_statement(statement)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         problem_version = ProblemVersion(
             id=f"prv_{uuid.uuid4().hex}",
             problem_id=problem_id,
@@ -76,27 +74,27 @@ class ChatService:
         if not 1 <= len(title) <= 160:
             raise ValueError("title must contain 1..160 characters")
         chat = self.get(chat_id)
-        updated = replace(chat, title=title, updated_at=datetime.now(timezone.utc))
+        updated = replace(chat, title=title, updated_at=datetime.now(UTC))
         self.repository.replace(updated)
         return updated
 
     def archive(self, chat_id: str, archived: bool = True) -> Chat:
         chat = self.get(chat_id)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         updated = replace(chat, archived_at=now if archived else None, updated_at=now)
         self.repository.replace(updated)
         return updated
 
     def delete(self, chat_id: str) -> Chat:
         chat = self.get(chat_id)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         updated = replace(chat, deleted_at=now, updated_at=now)
         self.repository.replace(updated)
         return updated
 
     def restore(self, chat_id: str) -> Chat:
         chat = self.get(chat_id)
-        updated = replace(chat, deleted_at=None, updated_at=datetime.now(timezone.utc))
+        updated = replace(chat, deleted_at=None, updated_at=datetime.now(UTC))
         self.repository.replace(updated)
         return updated
 
@@ -105,7 +103,7 @@ class ChatService:
         if chat.deleted_at:
             raise ValueError("deleted chat cannot be revised")
         normalized = normalize_statement(statement)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         version = ProblemVersion(
             id=f"prv_{uuid.uuid4().hex}",
             problem_id=chat.problem_version.problem_id,
@@ -131,7 +129,7 @@ class ChatService:
             chat,
             status=ChatStatus.GENERATION_QUEUED,
             generation_job_id=job_id,
-            updated_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(UTC),
         )
         self.repository.replace(updated)
         return updated
@@ -143,7 +141,7 @@ class ChatService:
         updated = replace(
             chat,
             status=ChatStatus.GENERATING,
-            updated_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(UTC),
         )
         self.repository.replace(updated)
         return updated
@@ -160,6 +158,6 @@ class ChatService:
         }.get(status)
         if mapped is None:
             raise ValueError("generation status is not terminal")
-        updated = replace(chat, status=mapped, updated_at=datetime.now(timezone.utc))
+        updated = replace(chat, status=mapped, updated_at=datetime.now(UTC))
         self.repository.replace(updated)
         return updated

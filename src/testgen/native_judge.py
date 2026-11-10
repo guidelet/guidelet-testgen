@@ -18,8 +18,8 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from .project_paths import CONFIG_DIR
 from .domain import Judge, Result, Solution
+from .project_paths import CONFIG_DIR
 from .runtime import RuntimeCatalog, RuntimeSpec
 
 
@@ -191,8 +191,7 @@ class NativeJudge(Judge):
                 command,
                 cwd=work,
                 stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",

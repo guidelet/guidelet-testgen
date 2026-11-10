@@ -16,12 +16,16 @@ import json
 import threading
 import time
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ..fallback import neutral_result
 from ..llm_contract import (
-    FailurePolicy, LLMContractError, LLMRequest, LLMResponseError, LLMTransportError,
+    FailurePolicy,
+    LLMContractError,
+    LLMRequest,
+    LLMResponseError,
+    LLMTransportError,
 )
 from ..throttle import EndpointBusyError
 from .config import ExperimentArm
@@ -115,7 +119,7 @@ class ExperimentRouter:
             bucket["completion_tokens"] += stats.get("completion_tokens", 0) or 0
             row = {
                 "seq": sequence,
-                "ts": datetime.now(timezone.utc).isoformat(),
+                "ts": datetime.now(UTC).isoformat(),
                 "arm_id": self.arm.arm_id,
                 "replicate": self.replicate,
                 "side": side,

@@ -1,8 +1,10 @@
 """External evaluation requires a locked suite and never invokes generation."""
 from pathlib import Path
+
 from ..domain import Case
 from ..suite import suite_lock
 from .metrics import metrics
+
 
 class ExternalEvaluator:
     def __init__(self, oracle, execution):

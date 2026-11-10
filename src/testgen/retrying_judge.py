@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import time
-from typing import Callable, TypeVar
+from collections.abc import Callable
+from typing import TypeVar
 
 from .domain import Judge, Result, Solution
 from .progress import ConsoleProgress
@@ -21,7 +22,7 @@ def _is_non_retryable_infrastructure_error(reason: str) -> bool:
     return reason.startswith("No runtime for language/dialect")
 
 
-def retry_setup(operation: Callable[[], T], *, label: str, max_attempts: int,
+def retry_setup[T](operation: Callable[[], T], *, label: str, max_attempts: int,
                 delay_seconds: float, progress: ConsoleProgress | None = None) -> T:
     """Retry remote engine startup/probe failures before pipeline work begins."""
     if max_attempts < 1 or delay_seconds < 0:
@@ -90,4 +91,4 @@ class RetryingJudge(Judge):
         if len(results) != len(cases):
             raise InfrastructureError(f"run {solution.id}: incomplete batch response")
         return [self.execute(solution, case_id, input_text) if result.verdict == "INFRA" else result
-                for (case_id, input_text), result in zip(cases, results)]
+                for (case_id, input_text), result in zip(cases, results, strict=False)]

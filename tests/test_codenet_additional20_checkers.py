@@ -11,7 +11,7 @@ class Additional20CheckerTests(unittest.TestCase):
         for n in range(1, 6):
             for parents in itertools.product(*(range(v) for v in range(1, n))):
                 for weights in itertools.product((1, 2), repeat=n - 1):
-                    edges = [(p, v, w) for v, (p, w) in enumerate(zip(parents, weights), 1)]
+                    edges = [(p, v, w) for v, (p, w) in enumerate(zip(parents, weights, strict=False), 1)]
                     data = str(n) + "\n" + "".join(f"{u+1} {v+1} {w}\n" for u, v, w in edges)
                     dist = [[10**6] * n for _ in range(n)]
                     for v in range(n):
@@ -31,7 +31,7 @@ class Additional20CheckerTests(unittest.TestCase):
         for n in range(2, 5):
             possible = list(itertools.combinations(range(n), 2))
             for bits in itertools.product((0, 1), repeat=len(possible)):
-                edges = [edge for edge, bit in zip(possible, bits) if bit]
+                edges = [edge for edge, bit in zip(possible, bits, strict=False) if bit]
                 dist = [[99] * n for _ in range(n)]
                 for v in range(n):
                     dist[v][v] = 0

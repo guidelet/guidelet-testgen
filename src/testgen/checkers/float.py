@@ -25,7 +25,7 @@ class FloatChecker(Checker):
         if len(left) != len(right):
             return False
         try:
-            pairs = [(Decimal(a), Decimal(e)) for a, e in zip(left, right)]
+            pairs = [(Decimal(a), Decimal(e)) for a, e in zip(left, right, strict=False)]
         except InvalidOperation:
             return False
         if not all(

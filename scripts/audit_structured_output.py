@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Kiểm định structured output của LLM trên toàn bộ llm-raw có trên máy.
 
 Cách chạy (từ gốc repo, dùng venv có jsonschema):

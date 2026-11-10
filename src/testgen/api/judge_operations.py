@@ -5,13 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from contextlib import contextmanager
-from pathlib import Path
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
+from pathlib import Path
 from uuid import uuid4
-
 
 LOG = logging.getLogger("uvicorn.error")
 TERMINAL = {"completed", "failed", "canceled"}
@@ -150,8 +149,8 @@ class JudgeOperationManager:
                 if self._is_canceled(operation_id):
                     raise JudgeCanceled()
                 result = self.service.judge(
-                    request, should_cancel=lambda: self._is_canceled(operation_id),
-                    progress=lambda event: LOG.info(
+                    request, should_cancel=lambda operation_id=operation_id: self._is_canceled(operation_id),
+                    progress=lambda event, operation_id=operation_id: LOG.info(
                         "judge_operation id=%s phase=%s elapsed_ms=%s verdict=%s memory_kb=%s case_id=%s",
                         operation_id, event.get("phase"), event.get("elapsed_ms"),
                         event.get("verdict"), event.get("memory_kb"), event.get("case_id"),

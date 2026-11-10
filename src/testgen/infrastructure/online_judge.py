@@ -1,16 +1,16 @@
 """Shared Docker judge adapter for independent online-judge clients."""
 
-from pathlib import Path
 import tempfile
 import time
 from collections.abc import Callable
+from pathlib import Path
 
+from ..api.judge_operations import JudgeCanceled
 from ..checker import checker_from_profile
 from ..docker_judge import DockerJudge
 from ..domain import Solution
 from ..model.online_judge import OnlineJudgePort
 from ..runtime import RuntimeCatalog
-from ..api.judge_operations import JudgeCanceled
 
 
 class DockerOnlineJudge(OnlineJudgePort):

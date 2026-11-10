@@ -17,7 +17,7 @@ import copy
 import hashlib
 import json
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ..llm_contract import LLMRequest, LLMTransportError
@@ -78,7 +78,7 @@ class FrozenResponseStore:
                 "store_version": STORE_VERSION,
                 "problem_id": problem_id,
                 "code_model": code_model,
-                "created_at": datetime.now(timezone.utc).isoformat(),
+                "created_at": datetime.now(UTC).isoformat(),
                 "created_by_arm": arm_id,
                 "key": "(task_type, ordinal)",
             }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -131,7 +131,7 @@ class FrozenResponseStore:
         record = {
             "task_type": task, "ordinal": ordinal, "label": request.label,
             "prompt_sha256": prompt_sha, "code_model": self.code_model,
-            "recorded_at": datetime.now(timezone.utc).isoformat(),
+            "recorded_at": datetime.now(UTC).isoformat(),
         }
         try:
             result = client.ask(request)

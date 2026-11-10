@@ -1,27 +1,26 @@
-import json
 import io
+import json
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 from pydantic import ValidationError
 
-from testgen.llm_contract import LLMRequest, SHAPES, TaskType
+from testgen.llm_contract import SHAPES, LLMRequest, TaskType
 from testgen.ollama import OllamaClient
 from testgen.structured_output import (
+    SCHEMA_MODELS,
     AdaptiveCasesResponse,
     BaselineCasesResponse,
     CasesResponse,
     CoverageEvidenceRepairsResponse,
     MutantsResponse,
-    RepairedWitnessesResponse,
     ReferencesResponse,
-    SCHEMA_MODELS,
+    RepairedWitnessesResponse,
     SolutionsResponse,
     ValidatorResponse,
     dump_validated_response,
 )
-
 
 ROOT = Path(__file__).resolve().parents[1]
 

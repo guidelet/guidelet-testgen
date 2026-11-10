@@ -4,11 +4,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
+
 from test_pipeline import FakeCases, FakeJudge, FakeSolutions
-from testgen.domain import Solution, Result
-from testgen.pipeline import Pipeline
 from testgen.checker import checker_from_profile
+from testgen.domain import Result, Solution
 from testgen.llm_contract import LLMTransportError
+from testgen.pipeline import Pipeline
 
 ROOT = Path(__file__).resolve().parents[1]
 

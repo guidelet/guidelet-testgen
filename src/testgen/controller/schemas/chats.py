@@ -36,7 +36,7 @@ class ChatMessageResponse(BaseModel):
     created_at: datetime
 
     @classmethod
-    def from_entity(cls, message: ChatMessage) -> "ChatMessageResponse":
+    def from_entity(cls, message: ChatMessage) -> ChatMessageResponse:
         return cls(
             id=message.id, chat_id=message.chat_id, role=message.role.value,
             content=message.content, created_at=message.created_at,
@@ -66,7 +66,7 @@ class ChatResponse(BaseModel):
     deleted_at: datetime | None = None
 
     @classmethod
-    def from_entity(cls, chat: Chat) -> "ChatResponse":
+    def from_entity(cls, chat: Chat) -> ChatResponse:
         return cls(
             id=chat.id,
             title=chat.title,
@@ -107,7 +107,7 @@ class ChatDetailResponse(ChatResponse):
     @classmethod
     def from_conversation(
         cls, chat: Chat, messages: list[ChatMessage],
-    ) -> "ChatDetailResponse":
+    ) -> ChatDetailResponse:
         base = ChatResponse.from_entity(chat).model_dump()
         return cls(
             **base,

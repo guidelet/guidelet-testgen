@@ -1,6 +1,7 @@
 """Pure refinement policies."""
 import math
 
+
 def dynamic_case_bounds(base: int, survivor_count: int,
                         tnr: float | None, target: float = 0.9, *,
                         uncovered_critical: int = 0,

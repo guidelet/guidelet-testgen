@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
-from threading import Event
 import time
-from tempfile import TemporaryDirectory
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Event
 
 from pydantic import ValidationError
 
@@ -14,10 +14,9 @@ from testgen.api.app import create_app
 from testgen.api.jobs import JobManager, cli_options
 from testgen.api.models import CreateBatchRequest, CreateJobRequest, GenerationOptions
 from testgen.controller.http import format_sse_event
+from testgen.domain import Case, Result
 from testgen.infrastructure.persistence import SqliteChatRepository
 from testgen.infrastructure.submissions import SubmissionManager
-from testgen.domain import Case, Result
-from testgen.suite import suite_lock
 from testgen.model.entities import ChatStatus
 from testgen.model.policies import SuiteNotReadyError
 from testgen.model.use_cases import (
@@ -27,7 +26,7 @@ from testgen.model.use_cases import (
     SuiteNotReadyForSubmissionError,
     SuitePublicationService,
 )
-
+from testgen.suite import suite_lock
 
 STATEMENT = """# Sum
 

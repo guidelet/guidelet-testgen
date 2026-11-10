@@ -10,8 +10,8 @@ import subprocess
 import uuid
 from pathlib import Path
 
-from .project_paths import CONFIG_DIR
 from .domain import Judge, Result, Solution
+from .project_paths import CONFIG_DIR
 from .runtime import RuntimeCatalog
 
 
@@ -61,8 +61,7 @@ class DockerJudge(Judge):
         ]
         try:
             proc = subprocess.run(args, input=input_text.encode("utf-8"),
-                                  stdout=subprocess.PIPE,
-                                  stderr=subprocess.PIPE,
+                                  capture_output=True,
                                   timeout=timeout + self.limits["docker_startup_grace_seconds"],
                                   check=False)
         except subprocess.TimeoutExpired:

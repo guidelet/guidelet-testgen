@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
 import hmac
 import json
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, Security, status
@@ -13,30 +13,30 @@ from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 
-from ..project_paths import PROJECT_ROOT
 from ..controller.http import (
     create_chat_router,
     create_generation_router,
     create_submission_router,
     create_suite_router,
 )
-from ..infrastructure.persistence import SqliteChatRepository
-from ..infrastructure.llm.ollama import OllamaClient
-from ..infrastructure.statements import OllamaStatementComposer
-from ..infrastructure.conversation_responder import OllamaConversationResponder
-from ..infrastructure.submissions import SubmissionManager
-from ..infrastructure.online_judge import DockerOnlineJudge
 from ..controller.http.online_judge import create_online_judge_router
 from ..controller.schemas.chats import ChatDetailResponse, ChatResponse
+from ..infrastructure.conversation_responder import OllamaConversationResponder
+from ..infrastructure.llm.ollama import OllamaClient
+from ..infrastructure.online_judge import DockerOnlineJudge
+from ..infrastructure.persistence import SqliteChatRepository
+from ..infrastructure.statements import OllamaStatementComposer
+from ..infrastructure.submissions import SubmissionManager
 from ..model.entities import Chat
 from ..model.use_cases import (
     ChatService,
     ConversationService,
     GenerationProgressService,
-    SuitePublicationService,
     SubmissionService,
+    SuitePublicationService,
 )
 from ..model.use_cases.chats import request_owner
+from ..project_paths import PROJECT_ROOT
 from .jobs import JobManager
 from .judge_operations import JudgeOperationManager
 from .models import (
@@ -46,7 +46,6 @@ from .models import (
     JobStatus,
     ProblemSubmission,
 )
-
 
 ROOT = PROJECT_ROOT
 

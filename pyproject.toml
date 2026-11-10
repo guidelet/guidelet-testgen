@@ -53,3 +53,7 @@ markers = [
     "docker: cần Docker engine thật, không chạy trong job CI mặc định",
     "gpu: cần GPU thật, không chạy trong job CI mặc định",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# Why: one-off scripts insert src/ into sys.path before importing testgen (S8 keeps them outside the package).
+"scripts/*.py" = ["E402"]

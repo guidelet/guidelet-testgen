@@ -88,7 +88,7 @@ class DecodingConfig:
         if self.num_ctx is not None and self.num_ctx < 512:
             raise ExperimentConfigError(f"{where}: num_ctx must be >= 512")
 
-    def with_seed_offset(self, offset: int) -> "DecodingConfig":
+    def with_seed_offset(self, offset: int) -> DecodingConfig:
         return DecodingConfig(**{**asdict(self), "seed": self.seed + offset})
 
 

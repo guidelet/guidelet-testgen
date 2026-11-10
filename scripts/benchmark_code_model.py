@@ -19,6 +19,7 @@ from testgen.generation.solutions import SolutionGenerationService
 from testgen.llm_contract import LLMRequest, TaskType
 from testgen.progress import ConsoleProgress
 
+
 class ValidatorStub:
     """Keep the benchmark focused on code requests to the selected model."""
 

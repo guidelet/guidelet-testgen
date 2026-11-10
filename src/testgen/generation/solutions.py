@@ -1,7 +1,6 @@
 """Provider-independent solutions generation; prompts preserved."""
 
 from __future__ import annotations
-from testgen.persistence import RunStore, default_run_store
 
 import difflib
 import io
@@ -14,9 +13,9 @@ import tokenize
 from collections import Counter
 from pathlib import Path
 
+from testgen.persistence import RunStore, default_run_store
+
 from ..domain import Solution, SolutionGenerator
-from ..runtime import RuntimeCatalog
-from ..source_edits import apply_source_edits
 from ..input_recipe import (
     MUTANT_WITNESS_RECIPE_INSTRUCTION,
     REPAIR_WITNESS_OUTPUT_CONTRACT,
@@ -26,9 +25,9 @@ from ..input_recipe import (
     expand_input,
     expand_input_field,
 )
-
-
-from ..llm_contract import LLMClient, TaskType, ask_json, LLMTransportError, LLMResponseError
+from ..llm_contract import LLMClient, LLMResponseError, LLMTransportError, TaskType, ask_json
+from ..runtime import RuntimeCatalog
+from ..source_edits import apply_source_edits
 
 
 class GenerationIncompleteError(RuntimeError):
@@ -241,7 +240,7 @@ class SolutionGenerationService(SolutionGenerator):
 
         longest_run = 1
         current_run = 1
-        for previous, current in zip(stripped_lines, stripped_lines[1:]):
+        for previous, current in zip(stripped_lines, stripped_lines[1:], strict=False):
             if current == previous:
                 current_run += 1
                 longest_run = max(longest_run, current_run)

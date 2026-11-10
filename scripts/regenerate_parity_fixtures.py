@@ -6,7 +6,6 @@ import json
 import sys
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
 if str(ROOT / "src") not in sys.path:
@@ -15,7 +14,6 @@ if str(TESTS) not in sys.path:
     sys.path.insert(0, str(TESTS))
 
 from test_refactor_parity import Pipeline, run  # noqa: E402
-
 
 SCENARIOS = ("basic", "holdout", "repair")
 REPORT_ONLY_KEYS = ("quality_status", "degradation_reasons", "oracle_status")

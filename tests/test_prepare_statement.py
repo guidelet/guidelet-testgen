@@ -12,7 +12,6 @@ from scripts.prepare_statement import (
     validate_translation,
 )
 
-
 ENGLISH = """# Sum
 
 - CodeNet ID: `p00001`

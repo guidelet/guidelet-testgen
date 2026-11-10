@@ -20,7 +20,7 @@ class TestSuiteResponse(BaseModel):
     created_at: datetime
 
     @classmethod
-    def from_entity(cls, suite: TestSuite) -> "TestSuiteResponse":
+    def from_entity(cls, suite: TestSuite) -> TestSuiteResponse:
         return cls(
             id=suite.id,
             problem_version_id=suite.problem_version_id,

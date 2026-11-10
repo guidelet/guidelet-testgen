@@ -4,13 +4,12 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "finetune" / "scripts"))
 
 import collect_serving_dataset as collector  # noqa: E402
 from serving_prompts import adaptive_messages, baseline_messages  # noqa: E402
+
 from test_ollama_json import response  # noqa: E402
 from testgen.generation.cases import CaseGenerationService  # noqa: E402
 from testgen.infrastructure.llm.ollama import OllamaClient  # noqa: E402

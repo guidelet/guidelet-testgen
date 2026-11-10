@@ -4,9 +4,11 @@ import os
 import tempfile
 from dataclasses import asdict
 from pathlib import Path
+
 from ..domain import Case
 from ..persistence import RunCheckpoint
 from ..suite import suite_lock
+
 
 class FileRunStore:
     def write_text(self, path: Path, text: str, *, encoding="utf-8") -> int:

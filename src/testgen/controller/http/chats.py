@@ -2,21 +2,23 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 import asyncio
 import json
+from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 
-from ...model.use_cases import ChatNotFoundError, ChatService, ConversationService
 from ...model.entities import Chat
+from ...model.use_cases import ChatNotFoundError, ChatService, ConversationService
 from ..schemas import (
-    ChatDetailResponse, ChatMessageResponse, ChatResponse, CreateChatRequest,
+    ChatDetailResponse,
+    ChatMessageResponse,
+    ChatResponse,
+    CreateChatRequest,
     StartChatRequest,
 )
-from ..schemas.chats import (RenameChatRequest, ReviseStatementRequest,
-                              SendMessageRequest, ProblemVersionResponse)
+from ..schemas.chats import ProblemVersionResponse, RenameChatRequest, ReviseStatementRequest, SendMessageRequest
 
 
 def create_chat_router(
@@ -48,7 +50,7 @@ def create_chat_router(
                     detail="background generation is not configured",
                 )
             try:
-                job_id = start_generation(chat, body.options)
+                start_generation(chat, body.options)
                 chat = service.get(chat.id)
             except ValueError as error:
                 raise HTTPException(status_code=422, detail=str(error)) from None

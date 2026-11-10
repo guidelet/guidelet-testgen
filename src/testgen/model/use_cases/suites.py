@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import uuid
+from datetime import UTC, datetime
 
 from ..entities import TestSuite, TestSuiteStatus
 from ..policies import validate_suite_report
@@ -43,7 +43,7 @@ class SuitePublicationService:
             quality_label=quality,
             suite_sha256=suite_sha256,
             artifact_path=artifact_path,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
         self.repository.publish_suite(chat_id, suite)
         return suite

@@ -29,7 +29,7 @@ def accepts(input_text: str, actual: str, expected: str) -> bool:
             return False
         # When all distances are even, BOTH colors may be used arbitrarily.
         seen = {}
-        for color, value in zip(colors, parity):
+        for color, value in zip(colors, parity, strict=False):
             if seen.setdefault(color, value) != value:
                 return False
         return True

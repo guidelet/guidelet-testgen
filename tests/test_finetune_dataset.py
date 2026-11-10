@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from finetune.scripts.collect_certified_dataset import (
     _assign_splits,
     _clean_plan_case,

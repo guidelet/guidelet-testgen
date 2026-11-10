@@ -9,7 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 
 from .domain import Case
 
-
 _PRIORITIES = {"critical", "normal"}
 _CATEGORIES = {
     "equivalence",

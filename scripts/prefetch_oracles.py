@@ -18,12 +18,10 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from testgen.codenet import LocalCodeNetSource, validate_codenet_request
-
 
 REMOTE_TEMP = re.compile(r"/tmp/testgen-export\.[A-Za-z0-9]{8}")
 

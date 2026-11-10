@@ -15,7 +15,6 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .coverage import TestModelResponse
 
-
 Text = Annotated[str, StringConstraints(max_length=4_000)]
 ShortText = Annotated[str, StringConstraints(max_length=1_000)]
 MetadataText = Annotated[str, StringConstraints(max_length=500)]

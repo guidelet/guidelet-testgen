@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from concurrent.futures import ThreadPoolExecutor
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 
 from ..entities import Chat, ChatMessage, ChatRole
 from ..repositories import ConversationRepository, StatementComposer
@@ -35,7 +35,7 @@ class ConversationService:
             statement=draft.statement,
             title=draft.title,
         )
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         messages = [
             ChatMessage(
                 id=f"msg_{uuid.uuid4().hex}", chat_id=chat.id,
@@ -64,7 +64,7 @@ class ConversationService:
         message = ChatMessage(
             id=f"msg_{uuid.uuid4().hex}", chat_id=chat_id,
             role=ChatRole.USER, content=content,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
         self.repository.add_messages([message])
         run_id = f"run_{uuid.uuid4().hex}"
@@ -107,7 +107,7 @@ class ConversationService:
             self.repository.complete_run(run_id, ChatMessage(
                     id=f"msg_{uuid.uuid4().hex}", chat_id=chat_id,
                     role=ChatRole.ASSISTANT, content=reply,
-                    created_at=datetime.now(timezone.utc),
+                    created_at=datetime.now(UTC),
                 ))
         except Exception as error:
             self.repository.transition_run(run_id, "running", "failed", str(error)[:500])
@@ -128,7 +128,7 @@ class ConversationService:
         return self.repository.list_run_events(run_id, after_id)
 
     def cancel(self, chat_id: str, run_id: str) -> dict:
-        run = self.run(chat_id, run_id)
+        self.run(chat_id, run_id)  # raises when the run does not belong to the chat
         for state in ("queued", "running"):
             if self.repository.transition_run(run_id, state, "canceled"):
                 break

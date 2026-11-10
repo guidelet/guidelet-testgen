@@ -49,5 +49,5 @@ def test_text_family_masks_prompt_and_passes_no_thinking_kwarg():
         "completion": [{"role": "assistant", "content": "{}"}],
     })
     assert all(kwargs == {} for kwargs in tokenizer.calls)
-    supervised = "".join(chr(t) for t, label in zip(item["input_ids"], item["labels"]) if label != -100)
+    supervised = "".join(chr(t) for t, label in zip(item["input_ids"], item["labels"], strict=False) if label != -100)
     assert supervised == "{}</assistant>"

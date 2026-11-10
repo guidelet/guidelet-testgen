@@ -6,11 +6,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from testgen.codenet import (
-    find_local_oracle_bundle,
     LocalCodeNetSource,
+    find_local_oracle_bundle,
     validate_codenet_request,
 )
-
 
 ROOT = Path(__file__).resolve().parents[1]
 

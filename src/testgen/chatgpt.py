@@ -13,16 +13,15 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from .structured_output import dump_validated_response
-from .llm_contract import LLMRequest, TaskType, SHAPES, LLMResponseError, LLMTransportError
+from .infrastructure.llm.ollama import _parse_json_locally
 from .input_recipe import (
     COMPACT_RETRY_INSTRUCTION,
     COMPACT_WITNESS_RETRY_INSTRUCTION,
     REPAIR_WITNESS_OUTPUT_CONTRACT,
 )
-
-from .infrastructure.llm.ollama import _parse_json_locally
+from .llm_contract import SHAPES, LLMRequest, LLMResponseError, LLMTransportError, TaskType
 from .progress import ConsoleProgress
+from .structured_output import dump_validated_response
 from .throttle import default_prompt_throttle
 
 

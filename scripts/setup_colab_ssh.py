@@ -10,12 +10,10 @@ from __future__ import annotations
 
 import base64
 import os
-from pathlib import Path
 import shutil
 import subprocess
-import sys
 import time
-
+from pathlib import Path
 
 KTOXZ_HOST = "103.116.52.193"
 KTOXZ_PORT = 53572

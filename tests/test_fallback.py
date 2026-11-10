@@ -1,8 +1,8 @@
 import unittest
 
-from testgen.llm_contract import TaskType, FailurePolicy, LLMTransportError, LLMResponseError
 from testgen.coverage import TestModelResponse
 from testgen.fallback import FallbackLLMClient
+from testgen.llm_contract import FailurePolicy, LLMResponseError, LLMTransportError, TaskType
 
 
 class FakeClient:

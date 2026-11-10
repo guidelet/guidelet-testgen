@@ -37,7 +37,7 @@ class SubmissionResponse(BaseModel):
     results: list[SubmissionCaseResponse]
 
     @classmethod
-    def from_entity(cls, submission: Submission) -> "SubmissionResponse":
+    def from_entity(cls, submission: Submission) -> SubmissionResponse:
         return cls(
             id=submission.id,
             chat_id=submission.chat_id,

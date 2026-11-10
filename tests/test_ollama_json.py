@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import io
 import http.client
+import io
 import json
-import re
 import threading
 import time
-import urllib.error
 import unittest
 import urllib.error
 from contextlib import redirect_stderr
@@ -14,9 +12,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from testgen.llm_contract import LLMRequest, TaskType
 from testgen.coverage import TestModelResponse
 from testgen.domain import Solution
+from testgen.llm_contract import LLMRequest, TaskType
 from testgen.ollama import OllamaCaseGenerator, OllamaClient, OllamaSolutionGenerator
 from testgen.progress import ConsoleProgress
 from testgen.throttle import (

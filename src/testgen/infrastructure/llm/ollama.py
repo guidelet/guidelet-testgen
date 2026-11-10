@@ -16,9 +16,8 @@ from collections import Counter
 from pathlib import Path
 from typing import get_args, get_origin
 
-from ...llm_contract import (
-    LLMRequest, TaskType, SHAPES, LLMResponseError, LLMTransportError,
-)
+from pydantic import BaseModel, ValidationError
+
 from ...input_recipe import (
     COMPACT_RETRY_INSTRUCTION,
     COMPACT_WITNESS_RETRY_INSTRUCTION,
@@ -26,8 +25,12 @@ from ...input_recipe import (
     SEMANTIC_PROBE_JSON_REMINDER,
     SEMANTIC_PROBE_RECIPE_INSTRUCTION,
 )
-from pydantic import BaseModel, ValidationError
-
+from ...llm_contract import (
+    SHAPES,
+    LLMRequest,
+    LLMResponseError,
+    TaskType,
+)
 from ...progress import ConsoleProgress
 from ...structured_output import dump_validated_response
 from ...throttle import endpoint_request_gate
@@ -230,7 +233,7 @@ def _attach_unambiguous_trailing_source_fences(
             source_fences.append((language, source))
     if len(source_fences) != len(missing):
         return result, False
-    for row, (fence_language, _) in zip(missing, source_fences):
+    for row, (fence_language, _) in zip(missing, source_fences, strict=False):
         row_language = str(row.get("language", "")).strip().casefold()
         canonical_row_language = _SOURCE_FENCE_LANGUAGES.get(row_language)
         if canonical_row_language != fence_language:
@@ -243,7 +246,7 @@ def _attach_unambiguous_trailing_source_fences(
         if isinstance(row, dict)
         and (not isinstance(row.get("code"), str) or not row["code"].strip())
     ]
-    for index, (_, source) in zip(missing_indexes, source_fences):
+    for index, (_, source) in zip(missing_indexes, source_fences, strict=False):
         repaired_rows[index]["code"] = source + "\n"
     repaired["correct"] = repaired_rows
     return repaired, True

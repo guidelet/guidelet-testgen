@@ -1,7 +1,12 @@
 """Ordered provider fallback for explicitly optional typed tasks."""
 from .llm_contract import (
-    LLMRequest, TaskType, FailurePolicy, LLMTransportError, LLMResponseError,
-    LLMContractError, ask_json,
+    FailurePolicy,
+    LLMContractError,
+    LLMRequest,
+    LLMResponseError,
+    LLMTransportError,
+    TaskType,
+    ask_json,
 )
 from .throttle import EndpointBusyError
 

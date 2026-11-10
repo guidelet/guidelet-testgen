@@ -1,7 +1,6 @@
 """Sequential batch execution with an independent report per problem."""
 from __future__ import annotations
 
-from ..infrastructure.file_run_store import FileRunStore
 import argparse
 import hashlib
 import json
@@ -12,6 +11,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from ..infrastructure.file_run_store import FileRunStore
 
 SAFE_PROBLEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 RANGE_PROBLEM_ID = re.compile(r"p(\d{5})")

@@ -1,8 +1,9 @@
 """Specification-only test model generation, independent of case and solution history."""
 import re
 
-from ..coverage import normalize_test_model, TestModelResponse
+from ..coverage import TestModelResponse, normalize_test_model
 from ..llm_contract import FailurePolicy, LLMClient, TaskType, ask_json
+
 
 def _statement_sandbox_limits(statement: str) -> dict:
     """Extract explicit contest limits so LLM defaults cannot overwrite metadata."""

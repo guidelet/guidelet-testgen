@@ -1,8 +1,11 @@
 import unittest
 
 from testgen.input_recipe import (
-    COMPACT_RETRY_INSTRUCTION, INPUT_RECIPE_INSTRUCTION,
-    MAX_PREDICTED_OUTPUT_CHARS, WITNESS_RECIPE_INSTRUCTION, expand_input,
+    COMPACT_RETRY_INSTRUCTION,
+    INPUT_RECIPE_INSTRUCTION,
+    MAX_PREDICTED_OUTPUT_CHARS,
+    WITNESS_RECIPE_INSTRUCTION,
+    expand_input,
     expand_input_field,
 )
 from testgen.ollama import OllamaCaseGenerator

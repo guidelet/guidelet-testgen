@@ -1,22 +1,23 @@
 from __future__ import annotations
 
 import ast
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import time
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from testgen.api.app import create_app
 from testgen.controller.schemas import (
-    CreateChatRequest, ProductGenerationOptions, StartChatRequest,
+    CreateChatRequest,
+    ProductGenerationOptions,
+    StartChatRequest,
 )
 from testgen.infrastructure.persistence import SqliteChatRepository
 from testgen.infrastructure.statements import OllamaStatementComposer
-from testgen.model.entities import ChatStatus, StatementDraft, TestSuiteStatus as SuiteStatus
-from testgen.model.use_cases import ChatService, GenerationProgressService
+from testgen.model.entities import ChatStatus, StatementDraft
+from testgen.model.entities import TestSuiteStatus as SuiteStatus
 from testgen.model.policies import SuiteNotReadyError
-from testgen.model.use_cases import SuitePublicationService
-
+from testgen.model.use_cases import ChatService, GenerationProgressService, SuitePublicationService
 
 STATEMENT = """# Sum two integers
 

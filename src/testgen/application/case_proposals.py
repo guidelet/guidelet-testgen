@@ -1,6 +1,7 @@
 """Repair orchestration; certification itself has no LLM dependency."""
 from ..suite import case_record
 
+
 class CaseProposalRunner:
     def __init__(self, certifier, generator, execution, statement, feedback, repair_attempts):
         self.certifier, self.generator, self.execution = certifier, generator, execution

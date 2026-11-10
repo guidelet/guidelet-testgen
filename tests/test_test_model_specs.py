@@ -7,10 +7,9 @@ from testgen.checker import checker_from_profile
 from testgen.coverage import TestModelResponse, normalize_test_model
 from testgen.docker_judge import DockerJudge
 from testgen.fallback import neutral_result
+from testgen.generation.test_model import _statement_sandbox_limits, build_test_model
 from testgen.llm_contract import FailurePolicy, TaskType
-from testgen.generation.test_model import build_test_model, _statement_sandbox_limits
 from testgen.retrying_judge import RetryingJudge
-
 
 TEST_TMP = Path(__file__).resolve().parents[1] / ".test-tmp"
 

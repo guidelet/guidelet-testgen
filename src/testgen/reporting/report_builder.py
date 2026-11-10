@@ -1,6 +1,7 @@
 """Pure assembly of the existing report schema from completed stage results."""
-from ..suite import case_record
 from ..evaluation.metrics import metrics
+from ..suite import case_record
+
 
 def build_report(problem_id, refinement, pool, test_model, locked_suite,
                  holdout_metrics, holdout_verdicts, *, judge_workers, compile_workers,

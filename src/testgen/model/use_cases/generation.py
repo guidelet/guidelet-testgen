@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ..entities import (
     ChatStatus,
@@ -38,7 +38,7 @@ class GenerationProgressService:
         problem_version_id: str | None,
         total_units: int,
     ) -> GenerationJob:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         job = GenerationJob(
             id=job_id,
             chat_id=chat_id,

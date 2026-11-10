@@ -5,11 +5,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from testgen.resource_limits import metadata_limits
-from testgen.reporting.provenance import capture_provenance
-from testgen.domain import Case, Result, Solution
 from testgen.docker_judge import DockerJudge
+from testgen.domain import Case, Result, Solution
 from testgen.evaluation.execution import ExecutionService
+from testgen.reporting.provenance import capture_provenance
+from testgen.resource_limits import metadata_limits
 
 
 class BatchEvidenceTests(TestCase):

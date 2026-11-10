@@ -1,11 +1,10 @@
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
-
-from testgen.checker import checker_from_profile
-from testgen.pipeline import Pipeline, requires_input_aware_checker
 
 from test_pipeline import FakeCases, FakeJudge, FakeSolutions
+from testgen.checker import checker_from_profile
+from testgen.pipeline import Pipeline, requires_input_aware_checker
 
 
 class SpecialCheckerTests(unittest.TestCase):

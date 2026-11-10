@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import sys
-import os
 import json
 import math
+import os
+import sys
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Iterator
 
 
 class ConsoleProgress:

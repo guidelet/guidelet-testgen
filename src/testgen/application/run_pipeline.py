@@ -1,44 +1,46 @@
 """Generate, certify, judge, and report one problem at a time."""
 
 from __future__ import annotations
-from testgen.persistence import RunStore, default_run_store, RunCheckpoint
 
 import time
 from pathlib import Path
 
-from ..evaluation.execution import ExecutionService
-from ..certification.references import ReferenceCertification
-from ..certification.mutants import MutantCertification
-from ..certification.mutant_pool import MutantPoolBuilder, MutantPoolPolicy
-from ..application.refinement import RefinementRunner, RefinementPolicy
-from ..evaluation.external import ExternalEvaluator
+from testgen.persistence import RunCheckpoint, RunStore, default_run_store
+
+from ..application.refinement import RefinementPolicy, RefinementRunner
 from ..application.resume_run import ResumeRun
+from ..certification.mutant_pool import MutantPoolBuilder, MutantPoolPolicy
+from ..certification.mutants import MutantCertification
 from ..certification.reference_pool import ReferencePoolBuilder
-from ..reporting.report_builder import build_report
+from ..certification.references import ReferenceCertification
 from ..checker import Checker, checker_from_profile
 from ..checkers.generated_python import (
-    GeneratedCheckerSafetyError, strip_unused_imports,
+    GeneratedCheckerSafetyError,
+    strip_unused_imports,
     validate_generated_checker_source,
 )
 from ..coverage import coverage_summary, normalize_test_model
-from ..evaluation.metrics import metrics
-from ..llm_contract import LLMResponseError, LLMTransportError
-from ..throttle import EndpointBusyError
-from ..generation.test_model import _statement_sandbox_limits
-from ..generation.solutions import GenerationIncompleteError
 from ..domain import (
-    Case, CaseGenerator, Judge, OracleSource, Result, Solution, SolutionGenerator,
+    Case,
+    CaseGenerator,
+    Judge,
+    OracleSource,
+    Result,
+    Solution,
+    SolutionGenerator,
 )
-from ..progress import ConsoleProgress
-
-
-from ..problem import samples, requires_input_aware_checker, _has_sample_section
-
+from ..evaluation.execution import ExecutionService
+from ..evaluation.external import ExternalEvaluator
 from ..evaluation.holdout import HoldoutEvaluator
-
-
+from ..evaluation.metrics import metrics
+from ..generation.solutions import GenerationIncompleteError
+from ..generation.test_model import _statement_sandbox_limits
+from ..llm_contract import LLMResponseError, LLMTransportError
+from ..problem import _has_sample_section, requires_input_aware_checker, samples
+from ..progress import ConsoleProgress
+from ..reporting.report_builder import build_report
 from ..suite import case_record, suite_lock
-
+from ..throttle import EndpointBusyError
 
 DEGRADABLE_PIPELINE_ERRORS = (
     LLMTransportError,
@@ -431,7 +433,7 @@ class RunPipeline:
                 ),
                 "stderr": result.stderr,
             }
-            for probe, result in zip(valid_probes, results)
+            for probe, result in zip(valid_probes, results, strict=False)
         ]
         self.store.write_json(
             generated / f"validator-semantic-audit-{round_number:02d}.json",

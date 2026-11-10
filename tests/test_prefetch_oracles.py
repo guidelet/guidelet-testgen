@@ -4,7 +4,6 @@ import tarfile
 from pathlib import Path
 
 import pytest
-
 from scripts.prefetch_oracles import cached_count, safe_extract
 
 

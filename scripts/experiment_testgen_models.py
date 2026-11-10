@@ -27,7 +27,7 @@ import statistics
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,11 +115,11 @@ def command_run(args) -> int:
     root = ROOT / "output" / "experiments" / args.name
     manifest_path = root / "manifest.json"
     manifest = read_json(manifest_path) if manifest_path.is_file() else {
-        "name": args.name, "created_at": datetime.now(timezone.utc).isoformat(),
+        "name": args.name, "created_at": datetime.now(UTC).isoformat(),
         "runs": [],
     }
     manifest["runs"].append({
-        "started_at": datetime.now(timezone.utc).isoformat(),
+        "started_at": datetime.now(UTC).isoformat(),
         "git_commit": git_commit(),
         "arms": [{"arm_id": arm.arm_id, "file": str(path), "sha256": arm.source_sha256}
                  for path, arm in arms],
@@ -167,7 +167,7 @@ def command_run(args) -> int:
                                                stderr=subprocess.STDOUT, check=False)
                 status = {"returncode": completed.returncode,
                           "elapsed_seconds": round(time.monotonic() - started, 3),
-                          "finished_at": datetime.now(timezone.utc).isoformat()}
+                          "finished_at": datetime.now(UTC).isoformat()}
                 write_json(run_dir / "run-status.json", status)
                 if completed.returncode != 0:
                     failures += 1
@@ -404,7 +404,7 @@ def command_summarize(args) -> int:
             comparable.append(problem)
 
     rng = random.Random(args.seed)
-    summary = {"name": args.name, "generated_at": datetime.now(timezone.utc).isoformat(),
+    summary = {"name": args.name, "generated_at": datetime.now(UTC).isoformat(),
                "arms": arms, "problems_total": len(by_problem),
                "comparable_problems": comparable, "excluded_problems": excluded,
                "bootstrap_iterations": args.bootstrap, "bootstrap_seed": args.seed,

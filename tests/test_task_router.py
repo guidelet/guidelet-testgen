@@ -1,7 +1,10 @@
 import unittest
 
 from testgen.llm_contract import (
-    FailurePolicy, LLMRequest, LLMTransportError, TaskType,
+    FailurePolicy,
+    LLMRequest,
+    LLMTransportError,
+    TaskType,
 )
 from testgen.task_router import FINETUNED_TESTGEN_TASKS, TaskRoutingLLMClient
 

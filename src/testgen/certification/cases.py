@@ -1,10 +1,13 @@
 """Testcase validation, deduplication and consensus with explicit certification state."""
 from __future__ import annotations
+
 import hashlib
 from dataclasses import dataclass, field
-from ..domain import Case, Result, Solution
+
 from ..coverage import evidenced_coverage_tags
+from ..domain import Case, Result, Solution
 from ..suite import merge_certified_coverage
+
 
 @dataclass
 class CaseCertificationState:
@@ -220,10 +223,10 @@ class CaseCertification:
         rejected_for_repair: list[dict] = []
         consensuses = self.references._reference_consensus_many(self.correct, [
             (row[3], row[2])
-            for row, validation in zip(validation_rows, validations)
+            for row, validation in zip(validation_rows, validations, strict=False)
             if validation.verdict == "PASS"
         ])
-        for row, validation in zip(validation_rows, validations):
+        for row, validation in zip(validation_rows, validations, strict=False):
             original_index, current, input_text, validation_id = row
             if validation.verdict == "PASS":
                 self.accept_validated(

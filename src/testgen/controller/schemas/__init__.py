@@ -7,8 +7,8 @@ from .generation import (
     ProductGenerationOptions,
     ProgressEventResponse,
 )
-from .suites import TestSuiteResponse
 from .submissions import CreateSubmissionRequest, SubmissionResponse
+from .suites import TestSuiteResponse
 
 __all__ = [
     "ChatResponse", "ChatDetailResponse", "ChatMessageResponse",

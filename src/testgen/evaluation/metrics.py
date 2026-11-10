@@ -1,5 +1,6 @@
 """Label-based metrics; compile/infrastructure failures are not logic kills."""
-from ..domain import Solution, Result
+from ..domain import Result, Solution
+
 
 def metrics(solutions: list[Solution], verdicts: dict[str, Result], positive: str,
             negative: str) -> dict:

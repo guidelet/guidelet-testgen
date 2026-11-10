@@ -4,11 +4,14 @@ Only elapsed timings and temporary root paths are normalized.
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
 import pytest
-from test_pipeline import FakeSolutions, FakeCases, FakeJudge
-from testgen.pipeline import Pipeline
+
+from test_pipeline import FakeCases, FakeJudge, FakeSolutions
 from testgen.checker import checker_from_profile
-from testgen.domain import Solution, Result
+from testgen.domain import Result, Solution
+from testgen.pipeline import Pipeline
+
 ROOT = Path(__file__).resolve().parents[1]
 
 class Pool(FakeSolutions):

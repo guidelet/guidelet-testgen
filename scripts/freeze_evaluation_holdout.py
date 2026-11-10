@@ -7,7 +7,6 @@ import json
 import re
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SEED = "ktoxz-evaluation-2026-10-29-v1"
 QUOTAS = {"easy": 15, "medium": 20, "hard": 15}

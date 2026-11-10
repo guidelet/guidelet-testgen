@@ -3,8 +3,8 @@
 from .chats import ChatRepository
 from .conversations import ConversationRepository, StatementComposer
 from .generation import GenerationJobRepository, ProgressEventPort
-from .suites import TestSuiteRepository
 from .submissions import SubmissionRepository
+from .suites import TestSuiteRepository
 
 __all__ = [
     "ChatRepository", "ConversationRepository", "StatementComposer",

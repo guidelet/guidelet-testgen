@@ -8,11 +8,10 @@ import json
 import subprocess
 from pathlib import Path
 
-from .project_paths import SCRIPTS_DIR
 from .docker_judge import DockerJudge
 from .domain import Result, Solution
+from .project_paths import SCRIPTS_DIR
 from .runtime import RuntimeCatalog
-
 
 WORKER = SCRIPTS_DIR / "remote_judge_worker.py"
 REMOTE_WORKER = ".testgen_remote_judge_worker.py"
@@ -115,7 +114,7 @@ class RemoteDockerJudge(DockerJudge):
                     for case_id, _ in cases]
         self._synced.add(work_key)
         results = []
-        for (case_id, _), run in zip(cases, runs):
+        for (case_id, _), run in zip(cases, runs, strict=False):
             code, out, err = run["code"], run["out"], run["err"]
             verdict = ("MLE" if run.get("oom_killed") else "TLE" if run["timed_out"] else "INFRA" if code == 125 else
                        "PASS" if code == 0 else "RE")
