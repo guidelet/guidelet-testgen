@@ -19,22 +19,22 @@ from typing import Any, get_args, get_origin
 
 from pydantic import BaseModel, ValidationError
 
-from ...input_recipe import (
+from testgen.input_recipe import (
     COMPACT_RETRY_INSTRUCTION,
     COMPACT_WITNESS_RETRY_INSTRUCTION,
     REPAIR_WITNESS_OUTPUT_CONTRACT,
     SEMANTIC_PROBE_JSON_REMINDER,
     SEMANTIC_PROBE_RECIPE_INSTRUCTION,
 )
-from ...llm_contract import (
+from testgen.llm_contract import (
     SHAPES,
     LLMRequest,
     LLMResponseError,
     TaskType,
 )
-from ...progress import ConsoleProgress
-from ...structured_output import dump_validated_response
-from ...throttle import endpoint_request_gate
+from testgen.progress import ConsoleProgress
+from testgen.structured_output import dump_validated_response
+from testgen.throttle import endpoint_request_gate
 
 LOG = logging.getLogger(__name__)
 

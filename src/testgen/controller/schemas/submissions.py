@@ -6,7 +6,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...model.entities import Submission
+from testgen.model.entities import Submission
 
 
 class CreateSubmissionRequest(BaseModel):

@@ -1,6 +1,6 @@
 """Repair orchestration; certification itself has no LLM dependency."""
 
-from ..suite import case_record
+from testgen.suite import case_record
 
 
 class CaseProposalRunner:

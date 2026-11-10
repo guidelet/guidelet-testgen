@@ -6,9 +6,9 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from ...model.use_cases import SuitePublicationService, TestSuiteNotFoundError
-from ...model.use_cases.chats import request_owner
-from ..schemas import TestSuiteResponse
+from testgen.controller.schemas import TestSuiteResponse
+from testgen.model.use_cases import SuitePublicationService, TestSuiteNotFoundError
+from testgen.model.use_cases.chats import request_owner
 
 
 def create_suite_router(

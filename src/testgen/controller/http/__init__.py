@@ -1,9 +1,9 @@
 """FastAPI controller factories."""
 
-from .chats import create_chat_router
-from .generation import create_generation_router, format_sse_event
-from .submissions import create_submission_router
-from .suites import create_suite_router
+from testgen.controller.http.chats import create_chat_router
+from testgen.controller.http.generation import create_generation_router, format_sse_event
+from testgen.controller.http.submissions import create_submission_router
+from testgen.controller.http.suites import create_suite_router
 
 __all__ = [
     "create_chat_router",

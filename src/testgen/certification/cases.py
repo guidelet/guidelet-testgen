@@ -5,9 +5,9 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 
-from ..coverage import evidenced_coverage_tags
-from ..domain import Case, Result, Solution
-from ..suite import merge_certified_coverage
+from testgen.coverage import evidenced_coverage_tags
+from testgen.domain import Case, Result, Solution
+from testgen.suite import merge_certified_coverage
 
 
 @dataclass

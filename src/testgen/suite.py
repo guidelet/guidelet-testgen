@@ -4,7 +4,7 @@ import hashlib
 import json
 from dataclasses import replace
 
-from .domain import Case
+from testgen.domain import Case
 
 
 def suite_lock(cases: list[Case]) -> dict:

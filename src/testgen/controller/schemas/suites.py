@@ -6,7 +6,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from ...model.entities import TestSuite
+from testgen.model.entities import TestSuite
 
 
 class TestSuiteResponse(BaseModel):

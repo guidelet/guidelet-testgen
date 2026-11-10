@@ -9,8 +9,8 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from ...api.judge_operations import IdempotencyConflict, JudgeOperationManager
-from ...model.online_judge import OnlineJudgePort
+from testgen.api.judge_operations import IdempotencyConflict, JudgeOperationManager
+from testgen.model.online_judge import OnlineJudgePort
 
 
 class JudgeCase(BaseModel):

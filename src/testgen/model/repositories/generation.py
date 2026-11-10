@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from ..entities import (
+from testgen.model.entities import (
     GenerationJob,
     GenerationJobStatus,
     ProgressEvent,

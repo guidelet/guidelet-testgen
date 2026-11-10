@@ -5,20 +5,21 @@ from __future__ import annotations
 import json
 import re
 
-from ..coverage import (
+from testgen.coverage import (
     evidenced_coverage_tags,
     input_fact_summary,
     verified_input_fact,
 )
-from ..domain import CaseGenerator
-from ..input_recipe import (
+from testgen.domain import CaseGenerator
+from testgen.generation.test_model import build_test_model
+from testgen.input_recipe import (
     INPUT_RECIPE_INSTRUCTION,
     MAX_CASE_EXPLANATION_CHARS,
     MAX_LITERAL_INPUT_CHARS,
     MAX_PREDICTED_OUTPUT_CHARS,
     expand_input,
 )
-from ..llm_contract import (
+from testgen.llm_contract import (
     FailurePolicy,
     LLMClient,
     LLMResponseError,
@@ -26,7 +27,6 @@ from ..llm_contract import (
     TaskType,
     ask_json,
 )
-from .test_model import build_test_model
 
 
 class CaseGenerationService(CaseGenerator):

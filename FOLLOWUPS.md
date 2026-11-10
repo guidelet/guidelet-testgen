@@ -25,10 +25,7 @@ trong đợt refactor ngày 11/11/2026 (nhánh `testgen-refactor`).
   khởi động.
 - **A7**: `progress.py`, `api/jobs.py` và `experiment/factory.py` đọc biến môi
   trường bên trong lớp. Nên chuyển lên composition root.
-- **A1**: 17 module phẳng ở gốc gói (`claude.py`, `chatgpt.py`,
-  `docker_judge.py`, `native_judge.py`, `remote_judge.py`, `codenet.py`…) là
-  adapter, nên chuyển vào `infrastructure/`. Việc này đổi đường dẫn import mà
-  test và script đang dùng, nên cần giữ module cũ làm shim.
+- **A1**: đã chuyển 7 adapter vào `infrastructure/` (giữ alias ở đường dẫn cũ). Còn `fallback.py`, `task_router.py` và `throttle.py` ở gốc gói.
 - **A3**: `checkers/generated_python.py` gọi `subprocess` ngoài tầng adapter.
 - **P11**: `generation/solutions.py` (1.736 dòng), `infrastructure/llm/ollama.py`
   (1.229), `generation/cases.py` (1.139) và `application/run_pipeline.py` (948)

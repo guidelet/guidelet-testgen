@@ -1,5 +1,5 @@
 """Concrete product persistence adapters."""
 
-from .sqlite_chats import SqliteChatRepository
+from testgen.infrastructure.persistence.sqlite_chats import SqliteChatRepository
 
 __all__ = ["SqliteChatRepository"]

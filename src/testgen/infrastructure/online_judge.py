@@ -5,12 +5,12 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from ..api.judge_operations import JudgeCanceled
-from ..checker import checker_from_profile
-from ..docker_judge import DockerJudge
-from ..domain import Solution
-from ..model.online_judge import OnlineJudgePort
-from ..runtime import RuntimeCatalog
+from testgen.api.judge_operations import JudgeCanceled
+from testgen.checker import checker_from_profile
+from testgen.domain import Solution
+from testgen.infrastructure.judges.docker_judge import DockerJudge
+from testgen.model.online_judge import OnlineJudgePort
+from testgen.runtime import RuntimeCatalog
 
 
 class DockerOnlineJudge(OnlineJudgePort):

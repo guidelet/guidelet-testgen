@@ -1,14 +1,20 @@
 """Public transport schemas."""
 
-from .chats import ChatDetailResponse, ChatMessageResponse, ChatResponse, CreateChatRequest, StartChatRequest
-from .generation import (
+from testgen.controller.schemas.chats import (
+    ChatDetailResponse,
+    ChatMessageResponse,
+    ChatResponse,
+    CreateChatRequest,
+    StartChatRequest,
+)
+from testgen.controller.schemas.generation import (
     CreateGenerationJobRequest,
     GenerationJobResponse,
     ProductGenerationOptions,
     ProgressEventResponse,
 )
-from .submissions import CreateSubmissionRequest, SubmissionResponse
-from .suites import TestSuiteResponse
+from testgen.controller.schemas.submissions import CreateSubmissionRequest, SubmissionResponse
+from testgen.controller.schemas.suites import TestSuiteResponse
 
 __all__ = [
     "ChatResponse",

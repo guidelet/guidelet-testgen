@@ -1,7 +1,7 @@
 """Build adaptive feedback exclusively from development executions."""
 
-from ..domain import Case, Result, Solution
-from ..suite import case_record
+from testgen.domain import Case, Result, Solution
+from testgen.suite import case_record
 
 
 def candidate_context(solution: Solution, certification: dict, source_code: str) -> dict:

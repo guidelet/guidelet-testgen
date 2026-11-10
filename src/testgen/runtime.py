@@ -6,8 +6,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from .domain import Solution
-from .project_paths import CONFIG_DIR
+from testgen.domain import Solution
+from testgen.project_paths import CONFIG_DIR
 
 DEFAULT_CATALOG = CONFIG_DIR / "runtimes.json"
 

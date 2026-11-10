@@ -7,23 +7,22 @@ import subprocess
 import time
 from pathlib import Path
 
-from testgen.chatgpt import ChatGPTClient
-from testgen.claude import ClaudeClient
-from testgen.codenet import LocalCodeNetSource, SSHCodeNetSource
-from testgen.docker_judge import DockerJudge
+from testgen.application.run_pipeline import RunPipeline
 from testgen.domain import Judge
 from testgen.fallback import FallbackLLMClient
+from testgen.generation.cases import CaseGenerationService
+from testgen.generation.solutions import SolutionGenerationService
+from testgen.infrastructure.file_run_store import FileRunStore
+from testgen.infrastructure.judges.docker_judge import DockerJudge
+from testgen.infrastructure.judges.native_judge import NativeJudge
+from testgen.infrastructure.judges.remote_judge import RemoteDockerJudge
+from testgen.infrastructure.judges.retrying_judge import RetryingJudge, retry_setup
+from testgen.infrastructure.llm.chatgpt import ChatGPTClient
+from testgen.infrastructure.llm.claude import ClaudeClient
+from testgen.infrastructure.llm.ollama import OllamaClient
+from testgen.infrastructure.oracle.codenet import LocalCodeNetSource, SSHCodeNetSource
 from testgen.llm_contract import LLMClient
-from testgen.native_judge import NativeJudge
-from testgen.remote_judge import RemoteDockerJudge
-from testgen.retrying_judge import RetryingJudge, retry_setup
 from testgen.task_router import FINETUNED_TESTGEN_TASKS, TaskRoutingLLMClient
-
-from ..generation.cases import CaseGenerationService
-from ..generation.solutions import SolutionGenerationService
-from ..infrastructure.file_run_store import FileRunStore
-from ..infrastructure.llm.ollama import OllamaClient
-from .run_pipeline import RunPipeline
 
 
 def ensure_image(tag: str, dockerfile: Path, root: Path) -> None:

@@ -10,16 +10,21 @@ from collections.abc import Callable
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 
-from ...model.entities import Chat
-from ...model.use_cases import ChatNotFoundError, ChatService, ConversationService
-from ..schemas import (
+from testgen.controller.schemas import (
     ChatDetailResponse,
     ChatMessageResponse,
     ChatResponse,
     CreateChatRequest,
     StartChatRequest,
 )
-from ..schemas.chats import ProblemVersionResponse, RenameChatRequest, ReviseStatementRequest, SendMessageRequest
+from testgen.controller.schemas.chats import (
+    ProblemVersionResponse,
+    RenameChatRequest,
+    ReviseStatementRequest,
+    SendMessageRequest,
+)
+from testgen.model.entities import Chat
+from testgen.model.use_cases import ChatNotFoundError, ChatService, ConversationService
 
 LOG = logging.getLogger(__name__)
 

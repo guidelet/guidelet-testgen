@@ -9,9 +9,9 @@ from contextvars import ContextVar
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from ..entities import Chat, ChatStatus, GenerationJobStatus, ProblemVersion
-from ..policies import normalize_statement, statement_title
-from ..repositories import ChatRepository
+from testgen.model.entities import Chat, ChatStatus, GenerationJobStatus, ProblemVersion
+from testgen.model.policies import normalize_statement, statement_title
+from testgen.model.repositories import ChatRepository
 
 SAFE_PROBLEM_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 request_owner: ContextVar[str] = ContextVar("request_owner", default="legacy")

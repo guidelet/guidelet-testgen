@@ -6,14 +6,14 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from ...model.entities import Submission
-from ...model.use_cases import (
+from testgen.controller.schemas import CreateSubmissionRequest, SubmissionResponse
+from testgen.model.entities import Submission
+from testgen.model.use_cases import (
     SubmissionNotFoundError,
     SubmissionService,
     SuiteNotReadyForSubmissionError,
 )
-from ...model.use_cases.chats import request_owner
-from ..schemas import CreateSubmissionRequest, SubmissionResponse
+from testgen.model.use_cases.chats import request_owner
 
 
 def create_submission_router(

@@ -8,17 +8,17 @@ from collections.abc import Callable
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 
-from ...model.entities import Chat
-from ...model.use_cases import (
+from testgen.controller.schemas import (
+    CreateGenerationJobRequest,
+    GenerationJobResponse,
+    ProgressEventResponse,
+)
+from testgen.model.entities import Chat
+from testgen.model.use_cases import (
     ChatNotFoundError,
     ChatService,
     GenerationJobNotFoundError,
     GenerationProgressService,
-)
-from ..schemas import (
-    CreateGenerationJobRequest,
-    GenerationJobResponse,
-    ProgressEventResponse,
 )
 
 

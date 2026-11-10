@@ -4,7 +4,7 @@ import hashlib
 import time
 from typing import Any
 
-from ..domain import Result, Solution
+from testgen.domain import Result, Solution
 
 
 class MutantCertification:

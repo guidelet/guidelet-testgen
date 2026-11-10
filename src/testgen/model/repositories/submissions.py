@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from ..entities import Submission
+from testgen.model.entities import Submission
 
 
 class SubmissionRepository(Protocol):

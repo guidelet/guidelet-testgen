@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from ..domain import Case
-from ..suite import case_record, suite_lock
+from testgen.domain import Case
+from testgen.suite import case_record, suite_lock
 
 
 class ResumeRun:

@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from ..entities import (
+from testgen.model.entities import (
     ChatStatus,
     GenerationJob,
     GenerationJobStatus,
     ProgressEvent,
     ProgressEventType,
 )
-from ..repositories import GenerationJobRepository
-from .chats import ChatService
+from testgen.model.repositories import GenerationJobRepository
+from testgen.model.use_cases.chats import ChatService
 
 
 class GenerationJobNotFoundError(LookupError):

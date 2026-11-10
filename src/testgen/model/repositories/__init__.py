@@ -1,10 +1,10 @@
 """Repository ports owned by the product model."""
 
-from .chats import ChatRepository
-from .conversations import ConversationRepository, StatementComposer
-from .generation import GenerationJobRepository, ProgressEventPort
-from .submissions import SubmissionRepository
-from .suites import TestSuiteRepository
+from testgen.model.repositories.chats import ChatRepository
+from testgen.model.repositories.conversations import ConversationRepository, StatementComposer
+from testgen.model.repositories.generation import GenerationJobRepository, ProgressEventPort
+from testgen.model.repositories.submissions import SubmissionRepository
+from testgen.model.repositories.suites import TestSuiteRepository
 
 __all__ = [
     "ChatRepository",

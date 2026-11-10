@@ -8,19 +8,19 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from ..checker import checker_from_profile
-from ..docker_judge import DockerJudge
-from ..domain import Case, Judge, Solution
-from ..model.entities import (
+from testgen.checker import checker_from_profile
+from testgen.domain import Case, Judge, Solution
+from testgen.infrastructure.file_run_store import FileRunStore
+from testgen.infrastructure.judges.docker_judge import DockerJudge
+from testgen.model.entities import (
     Submission,
     SubmissionCaseResult,
     SubmissionVerdict,
 )
-from ..model.repositories import TestSuiteRepository
-from ..model.use_cases import SubmissionService
-from ..runtime import RuntimeCatalog
-from ..suite import suite_lock
-from .file_run_store import FileRunStore
+from testgen.model.repositories import TestSuiteRepository
+from testgen.model.use_cases import SubmissionService
+from testgen.runtime import RuntimeCatalog
+from testgen.suite import suite_lock
 
 LOG = logging.getLogger(__name__)
 

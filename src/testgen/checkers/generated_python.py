@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from ..checker import Checker, register_checker
+from testgen.checker import Checker, register_checker
 
 
 class GeneratedCheckerSafetyError(ValueError):

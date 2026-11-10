@@ -7,13 +7,13 @@ import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from ..entities import (
+from testgen.model.entities import (
     Submission,
     SubmissionCaseResult,
     SubmissionStatus,
     SubmissionVerdict,
 )
-from ..repositories import ChatRepository, SubmissionRepository, TestSuiteRepository
+from testgen.model.repositories import ChatRepository, SubmissionRepository, TestSuiteRepository
 
 
 class SuiteNotReadyForSubmissionError(RuntimeError):

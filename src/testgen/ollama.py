@@ -2,9 +2,9 @@
 
 import urllib.request
 
-from .generation.cases import CaseGenerationService as OllamaCaseGenerator
-from .generation.solutions import SolutionGenerationService as OllamaSolutionGenerator
-from .infrastructure.llm.ollama import (
+from testgen.generation.cases import CaseGenerationService as OllamaCaseGenerator
+from testgen.generation.solutions import SolutionGenerationService as OllamaSolutionGenerator
+from testgen.infrastructure.llm.ollama import (
     OllamaClient,
     _escape_json_string_controls,
     _json_candidates,

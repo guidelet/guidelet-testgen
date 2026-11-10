@@ -1,7 +1,7 @@
 """Pure product policies."""
 
-from .statement import normalize_statement, statement_title
-from .suite import SuiteNotReadyError, validate_suite_report
+from testgen.model.policies.statement import normalize_statement, statement_title
+from testgen.model.policies.suite import SuiteNotReadyError, validate_suite_report
 
 __all__ = [
     "normalize_statement",

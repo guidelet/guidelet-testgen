@@ -6,7 +6,7 @@ from typing import Protocol
 
 from pydantic import BaseModel
 
-from .structured_output import response_model_for_task
+from testgen.structured_output import response_model_for_task
 
 
 class TaskType(str, Enum):

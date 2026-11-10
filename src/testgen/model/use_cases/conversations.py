@@ -7,9 +7,9 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
-from ..entities import Chat, ChatMessage, ChatRole
-from ..repositories import ConversationRepository, StatementComposer
-from .chats import ChatService
+from testgen.model.entities import Chat, ChatMessage, ChatRole
+from testgen.model.repositories import ConversationRepository, StatementComposer
+from testgen.model.use_cases.chats import ChatService
 
 LOG = logging.getLogger(__name__)
 

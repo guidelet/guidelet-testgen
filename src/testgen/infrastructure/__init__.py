@@ -1,3 +1,3 @@
-from .submissions import SubmissionManager
+from testgen.infrastructure.submissions import SubmissionManager
 
 __all__ = ["SubmissionManager"]

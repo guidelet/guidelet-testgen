@@ -5,10 +5,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from ..infrastructure.llm.ollama import OllamaClient
-from .config import DecodingConfig, ExperimentArm, ExperimentConfigError, ProviderSpec
-from .frozen import FrozenResponseStore
-from .router import ExperimentRouter
+from testgen.experiment.config import DecodingConfig, ExperimentArm, ExperimentConfigError, ProviderSpec
+from testgen.experiment.frozen import FrozenResponseStore
+from testgen.experiment.router import ExperimentRouter
+from testgen.infrastructure.llm.ollama import OllamaClient
 
 
 def _client(spec: ProviderSpec, decoding: DecodingConfig, raw_dir: Path, progress):

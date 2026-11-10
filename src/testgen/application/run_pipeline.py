@@ -5,22 +5,20 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from testgen.persistence import RunCheckpoint, RunStore, default_run_store
-
-from ..application.refinement import RefinementPolicy, RefinementRunner
-from ..application.resume_run import ResumeRun
-from ..certification.mutant_pool import MutantPoolBuilder, MutantPoolPolicy
-from ..certification.mutants import MutantCertification
-from ..certification.reference_pool import ReferencePoolBuilder
-from ..certification.references import ReferenceCertification
-from ..checker import Checker, checker_from_profile
-from ..checkers.generated_python import (
+from testgen.application.refinement import RefinementPolicy, RefinementRunner
+from testgen.application.resume_run import ResumeRun
+from testgen.certification.mutant_pool import MutantPoolBuilder, MutantPoolPolicy
+from testgen.certification.mutants import MutantCertification
+from testgen.certification.reference_pool import ReferencePoolBuilder
+from testgen.certification.references import ReferenceCertification
+from testgen.checker import Checker, checker_from_profile
+from testgen.checkers.generated_python import (
     GeneratedCheckerSafetyError,
     strip_unused_imports,
     validate_generated_checker_source,
 )
-from ..coverage import coverage_summary, normalize_test_model
-from ..domain import (
+from testgen.coverage import coverage_summary, normalize_test_model
+from testgen.domain import (
     Case,
     CaseGenerator,
     Judge,
@@ -29,18 +27,19 @@ from ..domain import (
     Solution,
     SolutionGenerator,
 )
-from ..evaluation.execution import ExecutionService
-from ..evaluation.external import ExternalEvaluator
-from ..evaluation.holdout import HoldoutEvaluator
-from ..evaluation.metrics import metrics
-from ..generation.solutions import GenerationIncompleteError
-from ..generation.test_model import _statement_sandbox_limits
-from ..llm_contract import LLMResponseError, LLMTransportError
-from ..problem import _has_sample_section, requires_input_aware_checker, samples
-from ..progress import ConsoleProgress
-from ..reporting.report_builder import build_report
-from ..suite import case_record, suite_lock
-from ..throttle import EndpointBusyError
+from testgen.evaluation.execution import ExecutionService
+from testgen.evaluation.external import ExternalEvaluator
+from testgen.evaluation.holdout import HoldoutEvaluator
+from testgen.evaluation.metrics import metrics
+from testgen.generation.solutions import GenerationIncompleteError
+from testgen.generation.test_model import _statement_sandbox_limits
+from testgen.llm_contract import LLMResponseError, LLMTransportError
+from testgen.persistence import RunCheckpoint, RunStore, default_run_store
+from testgen.problem import _has_sample_section, requires_input_aware_checker, samples
+from testgen.progress import ConsoleProgress
+from testgen.reporting.report_builder import build_report
+from testgen.suite import case_record, suite_lock
+from testgen.throttle import EndpointBusyError
 
 DEGRADABLE_PIPELINE_ERRORS = (
     LLMTransportError,

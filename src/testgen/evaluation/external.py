@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
-from ..domain import Case
-from ..suite import suite_lock
-from .metrics import metrics
+from testgen.domain import Case
+from testgen.evaluation.metrics import metrics
+from testgen.suite import suite_lock
 
 
 class ExternalEvaluator:

@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from .domain import Case
+from testgen.domain import Case
 
 _PRIORITIES = {"critical", "normal"}
 _CATEGORIES = {

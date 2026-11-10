@@ -2,8 +2,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import ClassVar
 
-from ..checker import Checker, register_checker, require_expected
-from .formatting import valid_numeric_layout
+from testgen.checker import Checker, register_checker, require_expected
+from testgen.checkers.formatting import valid_numeric_layout
 
 
 @register_checker

@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...model.entities import GenerationJob, ProgressEvent
+from testgen.model.entities import GenerationJob, ProgressEvent
 
 
 class ProductGenerationOptions(BaseModel):

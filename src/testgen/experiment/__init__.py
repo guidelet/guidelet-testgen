@@ -1,6 +1,6 @@
 """Controlled model-comparison runs (CH2): fixed code model, variable test model."""
 
-from .config import (
+from testgen.experiment.config import (
     DEFAULT_CODE_TASKS,
     DEFAULT_TEST_TASKS,
     BudgetConfig,
@@ -11,9 +11,9 @@ from .config import (
     arm_from_dict,
     load_arm,
 )
-from .factory import build_experiment_router
-from .frozen import FrozenResponseStore
-from .router import ExperimentRouter
+from testgen.experiment.factory import build_experiment_router
+from testgen.experiment.frozen import FrozenResponseStore
+from testgen.experiment.router import ExperimentRouter
 
 __all__ = [
     "BudgetConfig",

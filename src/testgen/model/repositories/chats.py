@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from ..entities import Chat, ProblemVersion
+from testgen.model.entities import Chat, ProblemVersion
 
 
 class ChatRepository(Protocol):

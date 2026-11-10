@@ -1,21 +1,21 @@
 """Immutable product entities."""
 
-from .chat import Chat, ChatStatus, ProblemVersion
-from .conversation import ChatMessage, ChatRole, StatementDraft
-from .generation import (
+from testgen.model.entities.chat import Chat, ChatStatus, ProblemVersion
+from testgen.model.entities.conversation import ChatMessage, ChatRole, StatementDraft
+from testgen.model.entities.generation import (
     TERMINAL_JOB_STATUSES,
     GenerationJob,
     GenerationJobStatus,
     ProgressEvent,
     ProgressEventType,
 )
-from .submission import (
+from testgen.model.entities.submission import (
     Submission,
     SubmissionCaseResult,
     SubmissionStatus,
     SubmissionVerdict,
 )
-from .suite import TestSuite, TestSuiteStatus
+from testgen.model.entities.suite import TestSuite, TestSuiteStatus
 
 __all__ = [
     "Chat",

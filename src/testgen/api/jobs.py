@@ -17,11 +17,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
+from testgen.api.models import CreateBatchRequest, GenerationOptions
 from testgen.infrastructure.file_run_store import FileRunStore
 from testgen.model.entities import GenerationJobStatus
 from testgen.model.repositories import ProgressEventPort
-
-from .models import CreateBatchRequest, GenerationOptions
 
 LOG = logging.getLogger(__name__)
 

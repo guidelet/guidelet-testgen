@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from .domain import Case
+from testgen.domain import Case
 
 
 @dataclass(frozen=True)

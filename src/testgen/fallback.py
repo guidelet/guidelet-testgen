@@ -1,6 +1,6 @@
 """Ordered provider fallback for explicitly optional typed tasks."""
 
-from .llm_contract import (
+from testgen.llm_contract import (
     FailurePolicy,
     LLMContractError,
     LLMRequest,
@@ -9,7 +9,7 @@ from .llm_contract import (
     TaskType,
     ask_json,
 )
-from .throttle import EndpointBusyError
+from testgen.throttle import EndpointBusyError
 
 
 def neutral_result(task: TaskType) -> dict:

@@ -14,40 +14,40 @@ from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 
-from ..controller.http import (
-    create_chat_router,
-    create_generation_router,
-    create_submission_router,
-    create_suite_router,
-)
-from ..controller.http.online_judge import create_online_judge_router
-from ..controller.schemas.chats import ChatDetailResponse, ChatResponse
-from ..infrastructure.conversation_responder import OllamaConversationResponder
-from ..infrastructure.llm.ollama import OllamaClient
-from ..infrastructure.online_judge import DockerOnlineJudge
-from ..infrastructure.persistence import SqliteChatRepository
-from ..infrastructure.statements import OllamaStatementComposer
-from ..infrastructure.submissions import SubmissionManager
-from ..model.entities import Chat
-from ..model.repositories import StatementComposer
-from ..model.use_cases import (
-    ChatService,
-    ConversationService,
-    GenerationProgressService,
-    SubmissionService,
-    SuitePublicationService,
-)
-from ..model.use_cases.chats import request_owner
-from ..project_paths import PROJECT_ROOT
-from .jobs import JobManager
-from .judge_operations import JudgeOperationManager
-from .models import (
+from testgen.api.jobs import JobManager
+from testgen.api.judge_operations import JudgeOperationManager
+from testgen.api.models import (
     CreateBatchRequest,
     CreateJobRequest,
     GenerationOptions,
     JobStatus,
     ProblemSubmission,
 )
+from testgen.controller.http import (
+    create_chat_router,
+    create_generation_router,
+    create_submission_router,
+    create_suite_router,
+)
+from testgen.controller.http.online_judge import create_online_judge_router
+from testgen.controller.schemas.chats import ChatDetailResponse, ChatResponse
+from testgen.infrastructure.conversation_responder import OllamaConversationResponder
+from testgen.infrastructure.llm.ollama import OllamaClient
+from testgen.infrastructure.online_judge import DockerOnlineJudge
+from testgen.infrastructure.persistence import SqliteChatRepository
+from testgen.infrastructure.statements import OllamaStatementComposer
+from testgen.infrastructure.submissions import SubmissionManager
+from testgen.model.entities import Chat
+from testgen.model.repositories import StatementComposer
+from testgen.model.use_cases import (
+    ChatService,
+    ConversationService,
+    GenerationProgressService,
+    SubmissionService,
+    SuitePublicationService,
+)
+from testgen.model.use_cases.chats import request_owner
+from testgen.project_paths import PROJECT_ROOT
 
 ROOT = PROJECT_ROOT
 

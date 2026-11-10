@@ -1,7 +1,7 @@
 """Pure assembly of the existing report schema from completed stage results."""
 
-from ..evaluation.metrics import metrics
-from ..suite import case_record
+from testgen.evaluation.metrics import metrics
+from testgen.suite import case_record
 
 
 def build_report(

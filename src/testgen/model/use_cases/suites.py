@@ -5,9 +5,9 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from ..entities import TestSuite, TestSuiteStatus
-from ..policies import validate_suite_report
-from ..repositories import TestSuiteRepository
+from testgen.model.entities import TestSuite, TestSuiteStatus
+from testgen.model.policies import validate_suite_report
+from testgen.model.repositories import TestSuiteRepository
 
 
 class TestSuiteNotFoundError(LookupError):

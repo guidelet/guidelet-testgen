@@ -20,16 +20,16 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ..fallback import neutral_result
-from ..llm_contract import (
+from testgen.experiment.config import ExperimentArm
+from testgen.fallback import neutral_result
+from testgen.llm_contract import (
     FailurePolicy,
     LLMContractError,
     LLMRequest,
     LLMResponseError,
     LLMTransportError,
 )
-from ..throttle import EndpointBusyError
-from .config import ExperimentArm
+from testgen.throttle import EndpointBusyError
 
 CALL_ERRORS = (LLMTransportError, LLMResponseError, EndpointBusyError, TimeoutError, OSError)
 

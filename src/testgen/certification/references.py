@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from ..domain import Result, Solution
+from testgen.domain import Result, Solution
 
 
 class ReferenceCertification:

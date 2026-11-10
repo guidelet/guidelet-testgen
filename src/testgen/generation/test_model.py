@@ -2,8 +2,8 @@
 
 import re
 
-from ..coverage import TestModelResponse, normalize_test_model
-from ..llm_contract import FailurePolicy, LLMClient, TaskType, ask_json
+from testgen.coverage import TestModelResponse, normalize_test_model
+from testgen.llm_contract import FailurePolicy, LLMClient, TaskType, ask_json
 
 
 def _statement_sandbox_limits(statement: str) -> dict:

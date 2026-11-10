@@ -14,10 +14,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from testgen.persistence import RunStore, default_run_store
-
-from ..domain import Solution, SolutionGenerator
-from ..input_recipe import (
+from testgen.domain import Solution, SolutionGenerator
+from testgen.input_recipe import (
     MUTANT_WITNESS_RECIPE_INSTRUCTION,
     REPAIR_WITNESS_OUTPUT_CONTRACT,
     SEMANTIC_PROBE_JSON_REMINDER,
@@ -26,9 +24,10 @@ from ..input_recipe import (
     expand_input,
     expand_input_field,
 )
-from ..llm_contract import LLMClient, LLMResponseError, LLMTransportError, TaskType, ask_json
-from ..runtime import RuntimeCatalog
-from ..source_edits import apply_source_edits
+from testgen.llm_contract import LLMClient, LLMResponseError, LLMTransportError, TaskType, ask_json
+from testgen.persistence import RunStore, default_run_store
+from testgen.runtime import RuntimeCatalog
+from testgen.source_edits import apply_source_edits
 
 
 class GenerationIncompleteError(RuntimeError):

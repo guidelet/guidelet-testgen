@@ -6,8 +6,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...model.entities import Chat, ChatMessage
-from .generation import ProductGenerationOptions
+from testgen.controller.schemas.generation import ProductGenerationOptions
+from testgen.model.entities import Chat, ChatMessage
 
 
 class CreateChatRequest(BaseModel):

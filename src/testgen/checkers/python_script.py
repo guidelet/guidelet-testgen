@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
-from ..checker import Checker, register_checker
+from testgen.checker import Checker, register_checker
 
 
 @register_checker

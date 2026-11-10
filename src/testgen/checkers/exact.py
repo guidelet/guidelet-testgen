@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import ClassVar
 
-from ..checker import Checker, register_checker, require_expected
+from testgen.checker import Checker, register_checker, require_expected
 
 
 @register_checker

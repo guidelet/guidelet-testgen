@@ -5,7 +5,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-from ..domain import Result, Solution
+from testgen.domain import Result, Solution
 
 
 @dataclass(frozen=True)

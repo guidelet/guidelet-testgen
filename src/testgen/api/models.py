@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ..model.policies import normalize_statement
+from testgen.model.policies import normalize_statement
 
 
 class StrictModel(BaseModel):

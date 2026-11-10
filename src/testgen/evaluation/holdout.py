@@ -2,9 +2,9 @@
 
 from dataclasses import dataclass
 
-from ..domain import Result
-from ..suite import suite_lock
-from .metrics import metrics
+from testgen.domain import Result
+from testgen.evaluation.metrics import metrics
+from testgen.suite import suite_lock
 
 
 @dataclass(frozen=True)

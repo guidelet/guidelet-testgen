@@ -21,8 +21,8 @@ import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ..llm_contract import LLMRequest, LLMTransportError
-from .config import ExperimentConfigError
+from testgen.experiment.config import ExperimentConfigError
+from testgen.llm_contract import LLMRequest, LLMTransportError
 
 STORE_VERSION = 1
 

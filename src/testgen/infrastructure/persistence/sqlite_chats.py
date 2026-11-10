@@ -10,7 +10,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from ...model.entities import (
+from testgen.model.entities import (
     TERMINAL_JOB_STATUSES,
     Chat,
     ChatMessage,

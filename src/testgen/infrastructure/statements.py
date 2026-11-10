@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import json
 
-from ..llm_contract import TaskType
-from ..model.entities import StatementDraft
-from ..problem import samples
-from ..structured_output import StatementDraftResponse
-from .llm.ollama import OllamaClient
+from testgen.infrastructure.llm.ollama import OllamaClient
+from testgen.llm_contract import TaskType
+from testgen.model.entities import StatementDraft
+from testgen.problem import samples
+from testgen.structured_output import StatementDraftResponse
 
 STATEMENT_PROMPT = """You are the statement curator inside an AI programming-problem harness.
 Turn the user's message into one complete, internally consistent programming problem statement.

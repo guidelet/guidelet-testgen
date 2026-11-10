@@ -7,9 +7,9 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from ..domain import Case
-from ..persistence import RunCheckpoint
-from ..suite import suite_lock
+from testgen.domain import Case
+from testgen.persistence import RunCheckpoint
+from testgen.suite import suite_lock
 
 
 class FileRunStore:

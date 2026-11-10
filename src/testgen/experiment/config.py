@@ -13,7 +13,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from ..llm_contract import TaskType
+from testgen.llm_contract import TaskType
 
 # Default split.  The "code" side is the *fixed* side: it holds every task
 # that produces programs or that can change which programs form the mutant

@@ -10,18 +10,17 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from testgen.application.batch_runner import run_batch
+from testgen.application.bootstrap import build_pipeline
 from testgen.checker import checker_from_profile
-from testgen.codenet import find_local_oracle_bundle, validate_codenet_request
+from testgen.infrastructure.file_run_store import FileRunStore
+from testgen.infrastructure.judges.retrying_judge import InfrastructureError
+from testgen.infrastructure.oracle.codenet import find_local_oracle_bundle, validate_codenet_request
 from testgen.progress import ConsoleProgress
+from testgen.project_paths import PROJECT_ROOT
+from testgen.reporting.provenance import capture_provenance
 from testgen.resource_limits import metadata_limits
-from testgen.retrying_judge import InfrastructureError
 from testgen.runtime import RuntimeCatalog
-
-from ..infrastructure.file_run_store import FileRunStore
-from ..project_paths import PROJECT_ROOT
-from ..reporting.provenance import capture_provenance
-from .batch_runner import run_batch
-from .bootstrap import build_pipeline
 
 ROOT = PROJECT_ROOT
 SAFE_PROBLEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")

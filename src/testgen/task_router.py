@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from .fallback import neutral_result
-from .llm_contract import (
+from testgen.fallback import neutral_result
+from testgen.llm_contract import (
     FailurePolicy,
     LLMClient,
     LLMRequest,
@@ -13,7 +13,7 @@ from .llm_contract import (
     LLMTransportError,
     TaskType,
 )
-from .throttle import EndpointBusyError
+from testgen.throttle import EndpointBusyError
 
 FINETUNED_TESTGEN_TASKS = frozenset(
     {

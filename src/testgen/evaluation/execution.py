@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import replace
 
-from ..domain import Case, Result, Solution
+from testgen.domain import Case, Result, Solution
 
 
 class ExecutionService:

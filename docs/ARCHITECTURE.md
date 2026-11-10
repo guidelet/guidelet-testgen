@@ -28,12 +28,12 @@ và các điểm mở rộng. Luồng nghiệp vụ chi tiết nằm ở [docs/R
              └──────────────────────────────────────────────┘
 
   adapter (cài port):
-    infrastructure/llm/ollama.py, claude.py, chatgpt.py   → LLMClient
-    docker_judge.py, remote_judge.py, native_judge.py     → Judge
-    retrying_judge.py, fallback.py, task_router.py        → bọc Judge / LLMClient
+    infrastructure/llm/{ollama,claude,chatgpt}.py         → LLMClient
+    infrastructure/judges/{docker,remote,native}_judge.py → Judge
+    infrastructure/judges/retrying_judge.py, fallback.py, task_router.py → bọc Judge / LLMClient
     infrastructure/persistence/sqlite_chats.py            → các repository
     infrastructure/file_run_store.py                      → RunStore
-    codenet.py                                            → OracleSource
+    infrastructure/oracle/codenet.py                      → OracleSource
 ```
 
 ## Chiều phụ thuộc
@@ -67,3 +67,7 @@ Các chỗ còn lệch khỏi sơ đồ được ghi ở [FOLLOWUPS.md](../FOLLO
 Oracle CodeNet chỉ được tải và chấm sau khi bộ test đã khóa hash trong
 `test-suite.lock.json`. Kết quả oracle không đi ngược vào prompt hay feedback.
 Mọi thay đổi ở `evaluation/` phải giữ ranh giới này (X2, X5).
+
+Các module cũ ở gốc gói (`testgen.claude`, `testgen.docker_judge`, …) chỉ là
+alias trỏ tới module mới qua `sys.modules`, giữ cho script và test cũ chạy
+nguyên. Code mới import từ `testgen.infrastructure.*`.
