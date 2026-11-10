@@ -26,9 +26,9 @@ trong đợt refactor ngày 11/11/2026 (nhánh `testgen-refactor`).
 - **A7**: `progress.py` đọc biến môi trường trong lớp (đã ghi ngoại lệ chờ duyệt). `experiment/factory.py` đọc secret theo tên khai báo trong config (C2 cho phép); `api/jobs.py` dựng tham số cho process con ở tầng API. Không còn chỗ nào khác.
 - **A1**: đã chuyển 7 adapter vào `infrastructure/` (giữ alias ở đường dẫn cũ). Còn `fallback.py`, `task_router.py` và `throttle.py` ở gốc gói.
 - **A3**: `checkers/generated_python.py` gọi `subprocess` ngoài tầng adapter.
-- **P11**: `generation/solutions.py` (1.736 dòng), `infrastructure/llm/ollama.py`
+- **P11** (mức NÊN): đã tách 13 hàm tĩnh của `generation/solutions.py` sang `generation/solution_helpers.py` (1.736 → 1.468 dòng). Còn `solutions.py`, `infrastructure/llm/ollama.py`
   (1.229), `generation/cases.py` (1.139) và `application/run_pipeline.py` (948)
-  cần tách nhỏ.
+  dài, và `SolutionGenerationService.generate` khoảng 360 dòng. Lý do chưa tách tiếp: các hàm này giữ nguyên prompt gửi LLM (`prompt_version`, X1), tách sâu cần test so sánh prompt trước.
 - **T3**: cảnh báo thread `judge-operations` không mở được SQLite trong test
   (`api/judge_operations.py`). Test vẫn qua, nhưng worker còn chạy sau khi
   thư mục tạm bị xóa.
