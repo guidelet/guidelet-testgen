@@ -40,6 +40,7 @@ from collect_certified_dataset import (  # noqa: E402
     HOLDOUT_PATH, TRAIN_EXCLUSIONS_PATH, Rejection, _assign_splits, _normalize_statement, _read_json,
     _sha256_text, _write_jsonl, train_excluded_ids,
 )
+from eval_isolation import IsolationGuard  # noqa: E402
 from serving_prompts import adaptive_messages, baseline_messages  # noqa: E402
 from testgen.infrastructure.llm.ollama import _parse_json_locally  # noqa: E402
 from testgen.input_recipe import expand_input  # noqa: E402
@@ -248,6 +249,7 @@ def build_dataset(args: argparse.Namespace) -> dict:
     holdout_hashes = {row["statement_sha256"] for row in holdout["problems"]}
     run_dirs = sorted({path.parent for root in args.output_root for path in root.rglob("report.json")})
     samples, rejections = [], []
+    isolation = IsolationGuard()
     groups: dict[str, set[str]] = defaultdict(set)
     for run_dir in run_dirs:
         statement = run_dir / "statement.md"
@@ -256,6 +258,9 @@ def build_dataset(args: argparse.Namespace) -> dict:
         report_id = (_read_json(run_dir / "report.json") or {}).get("problem_id")
         if report_id in holdout_ids or statement_hash in holdout_hashes:
             rejections.append(Rejection("evaluation_holdout", str(run_dir), str(report_id)))
+            continue
+        if statement.is_file() and isolation.match(statement.read_text(encoding="utf-8")):
+            rejections.append(Rejection("evaluation_near_duplicate", str(run_dir), str(report_id)))
             continue
         run_samples, run_rejections, group = collect_run(
             run_dir, baseline_subsets=args.baseline_subsets,
