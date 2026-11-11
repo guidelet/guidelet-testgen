@@ -17,7 +17,6 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 STANDALONE_EXCLUSIONS = {"batches", "codenet-additional20-validation", "pilot20-20261007", "experiments"}
 COHORT_FILE = ROOT / "config" / "experiments" / "report-cohort-20261013.json"
@@ -29,13 +28,14 @@ def read_json(path: Path) -> dict | list:
 
 def git_provenance() -> dict:
     """Return commit, branch and dirty flag of the working tree (None if not a repo)."""
+
     def git(*args: str) -> str | None:
         try:
-            done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True,
-                                  text=True, timeout=15, check=True)
+            done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=15, check=True)
         except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             return None
         return done.stdout.strip()
+
     status = git("status", "--porcelain", "--untracked-files=no")
     return {
         "commit": git("rev-parse", "HEAD"),
@@ -59,11 +59,19 @@ def selected_reports(output_root: Path, *, refresh: bool = False) -> dict[str, P
 
 def freeze_cohort(reports: dict[str, Path]) -> None:
     COHORT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    COHORT_FILE.write_text(json.dumps({
-        "description": "Latest successful locked run per problem used in the 2026-10-13 thesis report",
-        "frozen_at": datetime.now().astimezone().isoformat(),
-        "reports": {problem: path.relative_to(ROOT).as_posix() for problem, path in sorted(reports.items())},
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    COHORT_FILE.write_text(
+        json.dumps(
+            {
+                "description": "Latest successful locked run per problem used in the 2026-10-13 thesis report",
+                "frozen_at": datetime.now().astimezone().isoformat(),
+                "reports": {problem: path.relative_to(ROOT).as_posix() for problem, path in sorted(reports.items())},
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 def _scan_latest_reports(output_root: Path) -> dict[str, Path]:
@@ -150,17 +158,26 @@ def reconstruct(report_path: Path, case_ids: set[str]) -> dict:
 
 def unavailable_metric() -> dict:
     return {
-        "positive_pass": 0, "positive_evaluable": 0,
-        "negative_killed_logic": 0, "negative_evaluable": 0,
-        "tpr": None, "tnr": None,
-        "ce_infra_positive": 0, "ce_infra_negative": 0,
+        "positive_pass": 0,
+        "positive_evaluable": 0,
+        "negative_killed_logic": 0,
+        "negative_evaluable": 0,
+        "tpr": None,
+        "tnr": None,
+        "ce_infra_positive": 0,
+        "ce_infra_negative": 0,
     }
 
 
 def aggregate(rows: list[dict], variant: str) -> dict:
-    eligible = [row[variant] for row in rows
-                if row["final"]["tpr"] is not None and row["final"]["tnr"] is not None
-                and row[variant]["tpr"] is not None and row[variant]["tnr"] is not None]
+    eligible = [
+        row[variant]
+        for row in rows
+        if row["final"]["tpr"] is not None
+        and row["final"]["tnr"] is not None
+        and row[variant]["tpr"] is not None
+        and row[variant]["tnr"] is not None
+    ]
     if not eligible:
         return {"problems": 0}
     tpr = [row["tpr"] for row in eligible]
@@ -170,15 +187,21 @@ def aggregate(rows: list[dict], variant: str) -> dict:
         "macro_tpr": sum(tpr) / len(tpr),
         "macro_tnr": sum(tnr) / len(tnr),
         "micro_tpr": sum(row["positive_pass"] for row in eligible) / sum(row["positive_evaluable"] for row in eligible),
-        "micro_tnr": sum(row["negative_killed_logic"] for row in eligible) / sum(row["negative_evaluable"] for row in eligible),
-        "both_at_least_0_8": sum(row["tpr"] >= .8 and row["tnr"] >= .8 for row in eligible),
+        "micro_tnr": sum(row["negative_killed_logic"] for row in eligible)
+        / sum(row["negative_evaluable"] for row in eligible),
+        "both_at_least_0_8": sum(row["tpr"] >= 0.8 and row["tnr"] >= 0.8 for row in eligible),
     }
 
 
 def paired_bootstrap(rows: list[dict], first: str, second: str, field: str, *, seed: int = 20261013) -> dict:
-    pairs = [(row[first][field], row[second][field]) for row in rows
-             if row["final"]["tpr"] is not None and row["final"]["tnr"] is not None
-             and row[first][field] is not None and row[second][field] is not None]
+    pairs = [
+        (row[first][field], row[second][field])
+        for row in rows
+        if row["final"]["tpr"] is not None
+        and row["final"]["tnr"] is not None
+        and row[first][field] is not None
+        and row[second][field] is not None
+    ]
     deltas = [after - before for before, after in pairs]
     rng = random.Random(seed)
     samples = sorted(sum(rng.choices(deltas, k=len(deltas))) / len(deltas) for _ in range(10_000))
@@ -202,25 +225,27 @@ def run(output: Path) -> dict:
         round0_ids = {case["id"] for case in cases if case.get("iteration") == 0}
         if not round0_ids:
             raise RuntimeError(f"{problem_id}: missing iteration-0 cases")
-        rows.append({
-            "problem_id": problem_id,
-            "report": str(report_path.relative_to(ROOT)),
-            "sample_cases": len(sample_ids),
-            "round0_cases": len(round0_ids),
-            "final_cases": len(cases),
-            "sample": reconstruct(report_path, sample_ids) if sample_ids else unavailable_metric(),
-            "round0": reconstruct(report_path, round0_ids),
-            "final": {
-                "positive_pass": report["oracle_metrics"]["positive_pass"],
-                "positive_evaluable": report["oracle_metrics"]["positive_evaluable"],
-                "negative_killed_logic": report["oracle_metrics"]["negative_killed_logic"],
-                "negative_evaluable": report["oracle_metrics"]["negative_evaluable"],
-                "tpr": report["oracle_metrics"]["tpr_label_based"],
-                "tnr": report["oracle_metrics"]["tnr_label_based"],
-                "ce_infra_positive": report["oracle_metrics"]["ce_infra"]["positive"],
-                "ce_infra_negative": report["oracle_metrics"]["ce_infra"]["negative"],
-            },
-        })
+        rows.append(
+            {
+                "problem_id": problem_id,
+                "report": str(report_path.relative_to(ROOT)),
+                "sample_cases": len(sample_ids),
+                "round0_cases": len(round0_ids),
+                "final_cases": len(cases),
+                "sample": reconstruct(report_path, sample_ids) if sample_ids else unavailable_metric(),
+                "round0": reconstruct(report_path, round0_ids),
+                "final": {
+                    "positive_pass": report["oracle_metrics"]["positive_pass"],
+                    "positive_evaluable": report["oracle_metrics"]["positive_evaluable"],
+                    "negative_killed_logic": report["oracle_metrics"]["negative_killed_logic"],
+                    "negative_evaluable": report["oracle_metrics"]["negative_evaluable"],
+                    "tpr": report["oracle_metrics"]["tpr_label_based"],
+                    "tnr": report["oracle_metrics"]["tnr_label_based"],
+                    "ce_infra_positive": report["oracle_metrics"]["ce_infra"]["positive"],
+                    "ce_infra_negative": report["oracle_metrics"]["ce_infra"]["negative"],
+                },
+            }
+        )
     summary = {
         "created_at": datetime.now().astimezone().isoformat(),
         "provenance": git_provenance(),
@@ -246,26 +271,67 @@ def run(output: Path) -> dict:
     (output / "results.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     with (output / "per-problem.csv").open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["problem_id", "sample_cases", "round0_cases", "final_cases",
-                         "sample_tpr", "sample_tnr", "round0_tpr", "round0_tnr", "final_tpr", "final_tnr", "report"])
+        writer.writerow(
+            [
+                "problem_id",
+                "sample_cases",
+                "round0_cases",
+                "final_cases",
+                "sample_tpr",
+                "sample_tnr",
+                "round0_tpr",
+                "round0_tnr",
+                "final_tpr",
+                "final_tnr",
+                "report",
+            ]
+        )
         for row in rows:
-            writer.writerow([row["problem_id"], row["sample_cases"], row["round0_cases"], row["final_cases"],
-                             row["sample"]["tpr"], row["sample"]["tnr"], row["round0"]["tpr"], row["round0"]["tnr"],
-                             row["final"]["tpr"], row["final"]["tnr"], row["report"]])
-    lines = ["# Existing-run baselines", "", summary["protocol"], "",
-             "| Variant | Problems | Macro TPR | Macro TNR | Micro TPR | Micro TNR | Both ≥ 0.8 |",
-             "|---|---:|---:|---:|---:|---:|---:|"]
-    for name, label in (("sample", "Official samples only"), ("round0", "After iteration 1"), ("final", "After iteration 2")):
+            writer.writerow(
+                [
+                    row["problem_id"],
+                    row["sample_cases"],
+                    row["round0_cases"],
+                    row["final_cases"],
+                    row["sample"]["tpr"],
+                    row["sample"]["tnr"],
+                    row["round0"]["tpr"],
+                    row["round0"]["tnr"],
+                    row["final"]["tpr"],
+                    row["final"]["tnr"],
+                    row["report"],
+                ]
+            )
+    lines = [
+        "# Existing-run baselines",
+        "",
+        summary["protocol"],
+        "",
+        "| Variant | Problems | Macro TPR | Macro TNR | Micro TPR | Micro TNR | Both ≥ 0.8 |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for name, label in (
+        ("sample", "Official samples only"),
+        ("round0", "After iteration 1"),
+        ("final", "After iteration 2"),
+    ):
         item = summary["variants"][name]
-        lines.append(f"| {label} | {item['problems']} | {item['macro_tpr']:.2%} | {item['macro_tnr']:.2%} | {item['micro_tpr']:.2%} | {item['micro_tnr']:.2%} | {item['both_at_least_0_8']} |")
-    lines += ["", "## Paired change from iteration 1 to iteration 2", "",
-              "| Metric | Mean change | Bootstrap 95% CI | Improved | Same | Worsened |",
-              "|---|---:|---:|---:|---:|---:|"]
+        lines.append(
+            f"| {label} | {item['problems']} | {item['macro_tpr']:.2%} | {item['macro_tnr']:.2%} | {item['micro_tpr']:.2%} | {item['micro_tnr']:.2%} | {item['both_at_least_0_8']} |"
+        )
+    lines += [
+        "",
+        "## Paired change from iteration 1 to iteration 2",
+        "",
+        "| Metric | Mean change | Bootstrap 95% CI | Improved | Same | Worsened |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
     for key in ("tpr", "tnr"):
         item = summary["round0_to_final"][key]
-        lines.append(f"| {key.upper()} | {item['mean_delta']:+.2%} | {item['bootstrap_95_ci'][0]:+.2%} to {item['bootstrap_95_ci'][1]:+.2%} | {item['improved']} | {item['unchanged']} | {item['worsened']} |")
-    lines += ["", "## Official hidden-test inventory", "",
-              summary["official_hidden_tests"]["note"]]
+        lines.append(
+            f"| {key.upper()} | {item['mean_delta']:+.2%} | {item['bootstrap_95_ci'][0]:+.2%} to {item['bootstrap_95_ci'][1]:+.2%} | {item['improved']} | {item['unchanged']} | {item['worsened']} |"
+        )
+    lines += ["", "## Official hidden-test inventory", "", summary["official_hidden_tests"]["note"]]
     (output / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return summary
 
@@ -273,14 +339,26 @@ def run(output: Path) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=ROOT / "output" / "experiments" / "existing-baselines-20261013")
-    parser.add_argument("--freeze-cohort", action="store_true",
-                        help="Rescan output/ for the latest successful locked runs and rewrite the tracked cohort file")
+    parser.add_argument(
+        "--freeze-cohort",
+        action="store_true",
+        help="Rescan output/ for the latest successful locked runs and rewrite the tracked cohort file",
+    )
     args = parser.parse_args()
     if args.freeze_cohort:
         freeze_cohort(selected_reports(ROOT / "output", refresh=True))
     summary = run(args.output)
-    print(json.dumps({"output": str(args.output), "variants": summary["variants"],
-                      "round0_to_final": summary["round0_to_final"]}, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            {
+                "output": str(args.output),
+                "variants": summary["variants"],
+                "round0_to_final": summary["round0_to_final"],
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

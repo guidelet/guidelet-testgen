@@ -1,49 +1,96 @@
 # Final Testcase Generator
 
-## TestProduct v1.0 — chạy toàn bộ sản phẩm local
+Repo theo [quy tắc code chung của org](docs/QUY-TAC-CODE.md). Quy ước riêng và
+ngoại lệ ghi ở [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
 
-Repository này chứa đủ ba phần của sản phẩm:
+## Mục đích
 
-- `testgen/` và `scripts/serve_api.py`: pipeline sinh/chứng nhận testcase (`:8000`);
-- `apps/platform/`: account, problem, submission và judge worker KtoxzJudge (`:8080`);
-- `apps/web/`: giao diện KtoxzJudge cùng AI Testcase Harness tại `/chat` (`:3000`).
+Sinh và chứng nhận bộ testcase cho bài lập trình thi đấu: LLM đề xuất code
+AC/WA và input, reference độc lập tính expected output, Docker chấm ứng viên,
+rồi đo TPR/TNR trên pool nhãn và (tùy chọn) oracle CodeNet. Repo còn có API
+máy chấm dùng chung và ứng dụng local trong `apps/`.
 
-Yêu cầu: Python 3.12, Node.js 22.13+, Docker Linux engine và Ollama. Chuẩn bị
-môi trường sau khi clone:
+## Chạy local
+
+Yêu cầu Python 3.12, Docker Linux engine và Ollama (chi tiết ở mục
+[Yêu cầu](#yêu-cầu)). Môi trường được khóa trong `uv.lock`:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-cd apps\platform
-npm ci
-cd ..\web
-npm ci
-cd ..\..
+uv sync --extra dev
+uv run python main.py --problem p00004
+uv run python scripts/serve_api.py --host 127.0.0.1 --port 8000
 ```
 
-Trên Windows, chạy toàn bộ stack bằng một lệnh:
+Không dùng uv thì cài bằng pip:
+`python -m pip install -e ".[dev]"`.
+
+## Chạy test
+
+```powershell
+uv run ruff check
+uv run ruff format --check
+uv run mypy
+uv run pytest -q -m "not docker and not gpu and not native"
+```
+
+Đây cũng là các bước CI chạy (`.github/workflows/ci.yml`). Test cần Docker,
+GPU hoặc process thật trên host được đánh dấu `docker`, `gpu`, `native` và
+không chạy trong job mặc định.
+
+## Cấu trúc và quy ước
+
+- `src/testgen/`: mã nguồn gói; `tests/`: test, thư mục con phản chiếu `src/testgen/`; `scripts/`: script chạy một
+  lần, không được import vào `src/`.
+- `config/`: cấu hình JSON; `schemas/llm/`: JSON Schema xuất từ Pydantic.
+- `apps/web`, `apps/platform`: ứng dụng Node, xem README riêng của từng app.
+- Sơ đồ tầng và chiều phụ thuộc: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- Kế hoạch refactor: [docs/REFACTOR_PLAN.md](docs/REFACTOR_PLAN.md); việc
+  còn để lại: [FOLLOWUPS.md](FOLLOWUPS.md).
+
+## TestcaseGenerator service
+
+Repository này chứa pipeline sinh/chứng nhận testcase, máy chấm dùng chung và
+bản ứng dụng local trong `apps/web` + `apps/platform`. Chat tại `/chat` dùng
+tài khoản Platform và dữ liệu bền vững trong `output/api/product.db`.
+KtoxzJudge ở `D:/Github/KtoxzJudge` vẫn có thể chạy độc lập qua HTTP.
+
+Để mở lại ứng dụng local trên Windows, cài dependency Python và Node theo
+`apps/web/README.md`, `apps/platform/README.md`, rồi chạy:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/start_product_windows.ps1
 ```
 
-Nếu các cổng mặc định đang được dùng, có thể chọn cổng khác mà không sửa code:
+Giao diện ở `http://localhost:3000`; dừng bằng
+`scripts/stop_product_windows.ps1`. Database Platform ở
+`apps/platform/data/ktoxzjudge.db`; không xóa thư mục này khi cài lại.
+
+Yêu cầu: Python 3.12, Docker Linux engine và Ollama. Chuẩn bị môi trường:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/start_product_windows.ps1 `
-  -WebPort 3100 -ApiPort 8100 -PlatformPort 8180 -LlmPort 8182
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
 
-Dừng đúng các process do script trên tạo:
+Khởi động service:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/stop_product_windows.ps1
+$env:TESTGEN_API_KEY = '<private-service-key>'
+.\.venv\Scripts\python.exe scripts/serve_api.py --host 127.0.0.1 --port 8000
 ```
 
-Các log runtime và PID nằm trong `tmp/product-dev/` và không được commit. Lần
-chạy đầu KtoxzJudge tạo tài khoản local `admin`; nếu chưa đặt biến môi trường,
-mật khẩu tạm là `admin12345`. Không dùng mật khẩu mặc định khi mở service ra
-ngoài localhost.
+Đặt `TESTGEN_API_URL=http://127.0.0.1:8000` và cùng `TESTGEN_API_KEY` ở
+KtoxzJudge. Website khởi động độc lập theo README của repo đó.
+
+Máy chấm có hai endpoint bảo vệ bằng `X-API-Key`:
+
+- `GET /v1/judge/languages`: runtime IDs lấy từ `config/runtimes.json`.
+- `POST /v1/judge/evaluate`: source, language, tests, limits và `mode: ONLINE_JUDGE`.
+
+Image `testgen-judge:local` phải có sẵn: `docker build -t testgen-judge:local docker`.
+C/C++ được compile với `-DONLINE_JUDGE`; mọi container có `ONLINE_JUDGE=1`.
+API không nhận lệnh compile, Docker command hay đường dẫn source từ client.
+Một request chấm đồng thời; khi bận trả `503` cùng `Retry-After`.
 
 Kiểm tra trước khi gửi pull request:
 
@@ -52,7 +99,6 @@ $testTemp = (New-Item -ItemType Directory -Force .test-tmp).FullName
 $env:TEMP = $testTemp
 $env:TMP = $testTemp
 .\.venv\Scripts\python.exe -m pytest -q --basetemp .test-tmp\pytest
-cd apps\platform; npm test; cd ..\web; npm test; cd ..\..
 ```
 
 Model GGUF, output pipeline, database SQLite, node_modules và workspace Docker
@@ -124,6 +170,8 @@ Swagger UI: `http://127.0.0.1:8000/docs`. Chế độ Docker ở trên mặc đ�
 đặt `TESTGEN_API_KEY`, nên không cần gửi key. Khi chạy thủ công, có thể chủ động
 đặt biến này để bắt buộc header `X-API-Key`. `TESTGEN_API_WORKERS` đổi số job
 nặng chạy đồng thời (mặc định `1`).
+`TESTGEN_SUBMISSION_WORKERS` đổi số bài nộp trong chat được chấm đồng thời
+(script khởi động Windows đặt là `8`).
 
 Tạo một job bằng cách POST cả đề:
 
@@ -280,7 +328,7 @@ Dùng `--model llama-server` để gọi API OpenAI-compatible tại `--llama-se
 
 Terminal hiển thị tiến độ theo giai đoạn, số code/test đã xử lý, verdict từng code và TPR/TNR sau mỗi vòng. Mỗi response nguyên văn của backend LLM cũng được in giữa marker `LLM OUTPUT BEGIN/END`, kèm tên tác vụ, model, lần thử JSON và số ký tự; response lỗi cú pháp trước khi retry cũng được in đầy đủ. Các bước lâu như inference, tải CodeNet và build image in nhịp trạng thái mỗi 15 giây. Mỗi công đoạn nhỏ còn có dòng `LATENCY` theo mili giây: từng request/parse/log output LLM, từng compile, batch chạy Docker, reference consensus, mutant certification, pool judge và từng bước SSH/export CodeNet. Toàn bộ tiến độ và output LLM ghi ra stderr, JSON tóm tắt cuối cùng vẫn ở stdout; không cần thêm cờ CLI.
 
-Với Ollama, response gốc của từng attempt còn được lưu trong `llm-raw/`. Mọi tác vụ có cấu trúc đều có contract Pydantic riêng trong `testgen/structured_output.py` và file JSON Schema tương ứng trong `schemas/llm/`. Ollama native dùng schema ở `format`; endpoint OpenAI-compatible/llama.cpp dùng `response_format=json_schema` với `strict=true`. Response vẫn phải qua Pydantic sau khi decode, nên provider hỗ trợ schema chưa đầy đủ cũng không thể đưa dữ liệu sai cấu trúc vào pipeline. Sinh lại các file đã commit bằng `python scripts/export_llm_schemas.py`; test sẽ báo lỗi nếu file và model runtime lệch nhau.
+Với Ollama, response gốc của từng attempt còn được lưu trong `llm-raw/`. Mọi tác vụ có cấu trúc đều có contract Pydantic riêng trong `src/testgen/structured_output.py` và file JSON Schema tương ứng trong `schemas/llm/`. Ollama native dùng schema ở `format`; endpoint OpenAI-compatible/llama.cpp dùng `response_format=json_schema` với `strict=true`. Response vẫn phải qua Pydantic sau khi decode, nên provider hỗ trợ schema chưa đầy đủ cũng không thể đưa dữ liệu sai cấu trúc vào pipeline. Sinh lại các file đã commit bằng `python scripts/export_llm_schemas.py`; test sẽ báo lỗi nếu file và model runtime lệch nhau.
 
 Trước khi gọi model sửa lại, parser vẫn có thể xử lý Markdown fence, phần giải thích thừa trước/sau JSON, control character chưa escape, trailing comma và root array cho backend không hỗ trợ constrained decoding. Chỉ lỗi không thể sửa cục bộ mới tiêu tốn thêm một request repair với temperature 0; tổng cộng tối đa hai attempt JSON trên mỗi backend.
 
@@ -312,7 +360,7 @@ Lệnh `fetch_oracle.py` tải source qua SSH từ VPS, có thể chạy lại c
 Chạy kiểm thử không cần LLM/Docker:
 
 ```powershell
-python -m unittest discover -s tests -v
+uv run pytest -q -m "not docker and not gpu and not native"
 ```
 
 ## Cấu hình và mở rộng
@@ -325,7 +373,7 @@ python -m unittest discover -s tests -v
 - `config/runtimes.json`: image, Dockerfile, đuôi file, dialect, lệnh compile/chạy và danh sách ngôn ngữ cho Ollama. `config/sandbox.json`: tài nguyên/timeout.
 - `data/problems/<id>/checker.json`: profile checker riêng cho từng bài. Nếu không có, dùng `default_checker` của `config/pipeline.json`.
 
-Thêm kiểu chấm mới: tạo một module trong `testgen/checkers/` có class kế thừa `Checker`, định nghĩa `kind` và `accepts()`, gắn `@register_checker`. Plugin được tự phát hiện; không sửa `main.py`, `pipeline.py` hoặc chuỗi nhánh trong `checker.py`. Ví dụ profile: `{"kind":"FLOAT","epsilon":0.0005,"decimal_places":3,"values_per_line":2}`. Thêm dialect/ngôn ngữ: thêm một entry vào `config/runtimes.json` và bảo đảm Dockerfile của image có compiler/runtime đó; generator, judge và exporter cùng đọc catalog. Có thể chọn file khác bằng `--runtime-config`.
+Thêm kiểu chấm mới: tạo một module trong `src/testgen/checkers/` có class kế thừa `Checker`, định nghĩa `kind` và `accepts()`, gắn `@register_checker`. Plugin được tự phát hiện; không sửa `main.py`, `pipeline.py` hoặc chuỗi nhánh trong `checker.py`. Ví dụ profile: `{"kind":"FLOAT","epsilon":0.0005,"decimal_places":3,"values_per_line":2}`. Thêm dialect/ngôn ngữ: thêm một entry vào `config/runtimes.json` và bảo đảm Dockerfile của image có compiler/runtime đó; generator, judge và exporter cùng đọc catalog. Có thể chọn file khác bằng `--runtime-config`.
 
 ## Kết quả
 

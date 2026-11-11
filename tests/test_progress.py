@@ -12,23 +12,15 @@ from testgen.progress import ConsoleProgress
 
 class ProgressLatencyTests(unittest.TestCase):
     def test_latency_events_are_logged_and_summarized(self):
-        with tempfile.TemporaryDirectory(
-            dir=Path(__file__).resolve().parents[1]
-        ) as directory:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as directory:
             path = Path(directory) / "latency.jsonl"
             progress = ConsoleProgress(interval_seconds=60)
             progress.bind_latency_log(path)
             with redirect_stderr(io.StringIO()):
-                progress.latency(
-                    "judge.compile", 0.125, solution_id="s1", verdict="PASS"
-                )
-                progress.latency(
-                    "judge.compile", 0.375, solution_id="s2", verdict="PASS"
-                )
+                progress.latency("judge.compile", 0.125, solution_id="s1", verdict="PASS")
+                progress.latency("judge.compile", 0.375, solution_id="s2", verdict="PASS")
 
-            rows = [json.loads(line) for line in path.read_text(
-                encoding="utf-8"
-            ).splitlines()]
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
             self.assertEqual([row["duration_ms"] for row in rows], [125.0, 375.0])
             summary = progress.latency_summary()["components"]["judge.compile"]
             self.assertEqual(summary["count"], 2)
@@ -49,21 +41,14 @@ class ProgressLatencyTests(unittest.TestCase):
         self.assertEqual(summary["test.bad"]["count"], 1)
 
     def test_waiting_emits_typed_machine_readable_events(self):
-        with tempfile.TemporaryDirectory(
-            dir=Path(__file__).resolve().parents[1]
-        ) as directory:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as directory:
             path = Path(directory) / "progress.jsonl"
             with patch.dict("os.environ", {"TESTGEN_PROGRESS_EVENTS": str(path)}):
                 progress = ConsoleProgress(interval_seconds=60)
                 with redirect_stderr(io.StringIO()):
-                    with progress.waiting(
-                        "Build test model", component="generation.test_model"
-                    ):
+                    with progress.waiting("Build test model", component="generation.test_model"):
                         pass
-            events = [
-                json.loads(line)
-                for line in path.read_text(encoding="utf-8").splitlines()
-            ]
+            events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
             self.assertEqual(
                 [event["type"] for event in events],
                 ["stage_started", "stage_completed"],

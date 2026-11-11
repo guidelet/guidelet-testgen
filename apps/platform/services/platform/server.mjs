@@ -295,7 +295,7 @@ async function route(req, res) {
       positiveInt(body.timeLimitMs, 1000, 50, 30_000, "timeLimitMs"),
       positiveInt(body.memoryLimitMb, 256, 16, 2048, "memoryLimitMb"),
       body.checkerType === "exact" ? "exact" : "token",
-      JSON.stringify(body.allowedLanguages || ["python3", "cpp20"]),
+      JSON.stringify(body.allowedLanguages || ["python3", "cpp20", "c", "java"]),
       now,
       now,
     );

@@ -41,7 +41,7 @@ export function GenerationProgress({
       </div>
       <div className="generation-meta">
         <span>{job.completed_units}/{job.total_units} bài</span>
-        <span>SSE · {connection === "live" ? "trực tiếp" : connection}</span>
+        <span>{["succeeded", "failed", "canceled"].includes(job.status) ? "Đã kết thúc" : connection === "live" ? "Cập nhật trực tiếp" : "Đang kết nối…"}</span>
       </div>
       {job.error ? <p className="generation-error">{job.error}</p> : null}
     </section>

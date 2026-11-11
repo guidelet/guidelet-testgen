@@ -27,10 +27,6 @@ def run(request):
     with tempfile.TemporaryDirectory(prefix='ktoxzjudge-docker-', dir=workspace) as tmp:
         work = Path(tmp)
         catalog_data = json.loads((root / 'config/runtimes.json').read_text(encoding='utf-8'))
-        # Keep the public C++20 contract, using the same compiler image.
-        cpp = dict(next(r for r in catalog_data['runtimes'] if r['id'] == 'cpp17'))
-        cpp.update(id='cpp20', dialects=['C++20'], compile=cpp['compile'].replace('gnu++17', 'gnu++20'))
-        catalog_data['runtimes'].append(cpp)
         (work / 'runtimes.json').write_text(json.dumps(catalog_data), encoding='utf-8')
         catalog = RuntimeCatalog(work / 'runtimes.json')
         limits = json.loads((root / 'config/sandbox.json').read_text(encoding='utf-8'))
@@ -56,11 +52,18 @@ def run(request):
             backend.ensure_images([image], root / 'docker')
         judge = RetryingJudge(backend, max_attempts=settings['infra_max_attempts'], delay_seconds=settings['infra_retry_delay_seconds'])
         language = request['language']
-        if language not in ('cpp20', 'python3'):
+        languages = {
+            'cpp20': ('main.cpp', 'C++', 'C++20'),
+            'python3': ('main.py', 'Python', 'Python3'),
+            'c': ('main.c', 'C', ''),
+            'java': ('Main.java', 'Java', 'Java'),
+        }
+        if language not in languages:
             raise ValueError('Unsupported submission language')
-        source = work / ('main.cpp' if language == 'cpp20' else 'main.py')
+        filename, solution_language, dialect = languages[language]
+        source = work / filename
         source.write_text(request['source'], encoding='utf-8')
-        solution = Solution('submission', '', 'C++' if language == 'cpp20' else 'Python', source, dialect='C++20' if language == 'cpp20' else 'Python3')
+        solution = Solution('submission', '', solution_language, source, dialect=dialect)
         compiled = judge.compile(solution)
         if compiled.verdict == 'CE':
             return {'compileError': compiled.stderr, 'results': []}

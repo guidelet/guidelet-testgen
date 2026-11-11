@@ -21,6 +21,8 @@ export type Chat = {
   submission_block_reason: string | null;
   created_at: string;
   updated_at: string;
+  archived_at?: string | null;
+  deleted_at?: string | null;
   messages?: ChatMessage[];
 };
 
@@ -66,11 +68,13 @@ export type CreateChatPayload = {
   generate_testcases?: boolean;
 };
 
+export type SubmissionLanguage = "python3" | "cpp20" | "c" | "java";
+
 export type Submission = {
   id: string;
   chat_id: string;
   suite_id: string;
-  language: "python3" | "cpp20";
+  language: SubmissionLanguage;
   source_sha256: string;
   status: "queued" | "running" | "completed";
   verdict: "AC" | "WA" | "CE" | "RE" | "TLE" | "INFRA" | null;

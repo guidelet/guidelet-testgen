@@ -35,10 +35,11 @@ function persistResult(db, submissionId, test, result, verdict) {
     INSERT INTO test_results (
       id, submission_id, testcase_id, ordinal, verdict, elapsed_ms,
       memory_kb, stdout_preview, stderr_preview, points_awarded, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(submission_id, testcase_id) DO UPDATE SET
       verdict = excluded.verdict,
       elapsed_ms = excluded.elapsed_ms,
+      memory_kb = excluded.memory_kb,
       stdout_preview = excluded.stdout_preview,
       stderr_preview = excluded.stderr_preview,
       points_awarded = excluded.points_awarded,
@@ -50,6 +51,7 @@ function persistResult(db, submissionId, test, result, verdict) {
     test.ordinal,
     verdict,
     result.elapsedMs,
+    result.memoryKb ?? null,
     result.stdout.slice(0, 2048),
     result.stderr.slice(0, 2048),
     verdict === "AC" ? test.points : 0,

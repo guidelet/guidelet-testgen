@@ -8,6 +8,16 @@
       "positive_pass": 2,
       "positive_evaluable": 2,
       "negative_killed_logic": 4,
+      "negative_killed_resource": 0,
+      "positive_resource_failures": 0,
+      "verdict_counts": {
+        "positive": {
+          "PASS": 2
+        },
+        "negative": {
+          "WA": 4
+        }
+      },
       "negative_evaluable": 4,
       "tpr_label_based": 1.0,
       "tnr_label_based": 1.0,
@@ -23,6 +33,16 @@
       "positive_pass": 2,
       "positive_evaluable": 2,
       "negative_killed_logic": 1,
+      "negative_killed_resource": 0,
+      "positive_resource_failures": 0,
+      "verdict_counts": {
+        "positive": {
+          "PASS": 2
+        },
+        "negative": {
+          "WA": 1
+        }
+      },
       "negative_evaluable": 1,
       "tpr_label_based": 1.0,
       "tnr_label_based": 1.0,
@@ -49,42 +69,48 @@
         "verdict": "PASS",
         "case_id": null,
         "actual": "",
-        "stderr": ""
+        "stderr": "",
+        "memory_kb": null
       },
       "ac2": {
         "solution_id": "ac2",
         "verdict": "PASS",
         "case_id": null,
         "actual": "",
-        "stderr": ""
+        "stderr": "",
+        "memory_kb": null
       },
       "wa1": {
         "solution_id": "wa1",
         "verdict": "WA",
         "case_id": "fixture_i0_001",
         "actual": "2.000\n",
-        "stderr": ""
+        "stderr": "",
+        "memory_kb": null
       },
       "wa2": {
         "solution_id": "wa2",
         "verdict": "WA",
         "case_id": "fixture_i0_001",
         "actual": "2.000\n",
-        "stderr": ""
+        "stderr": "",
+        "memory_kb": null
       },
       "wa3": {
         "solution_id": "wa3",
         "verdict": "WA",
         "case_id": "fixture_i0_001",
         "actual": "2.000\n",
-        "stderr": ""
+        "stderr": "",
+        "memory_kb": null
       },
       "wa4": {
         "solution_id": "wa4",
         "verdict": "WA",
         "case_id": "fixture_i0_001",
         "actual": "2.000\n",
-        "stderr": ""
+        "stderr": "",
+        "memory_kb": null
       }
     },
     "llm_holdout_verdicts": {
@@ -93,22 +119,12 @@
         "verdict": "WA",
         "case_id": "fixture_i0_001",
         "actual": "2.000\n",
-        "stderr": ""
+        "stderr": "",
+        "memory_kb": null
       }
     },
     "test_model": {
       "model_version": 1,
-      "input_grammar": "",
-      "constraints": [],
-      "variables": [],
-      "relations": [],
-      "output_partitions": [],
-      "sequences": [],
-      "fault_model": [],
-      "coverage_obligations": [],
-      "warnings": [
-        "Test-model generation is unsupported by this generator."
-      ],
       "checker": {
         "kind": "TOKEN",
         "epsilon": null,
@@ -120,7 +136,18 @@
         "time_limit_seconds": 5.0,
         "memory_limit_mb": 512,
         "reasoning": ""
-      }
+      },
+      "input_grammar": "",
+      "constraints": [],
+      "variables": [],
+      "relations": [],
+      "output_partitions": [],
+      "sequences": [],
+      "fault_model": [],
+      "coverage_obligations": [],
+      "warnings": [
+        "Test-model generation is unsupported by this generator."
+      ]
     },
     "coverage": {
       "obligations": 0,
@@ -1025,7 +1052,8 @@
         "expected": "1.000\n",
         "actual": "2.000\n",
         "stderr": "",
-        "verdict": "WA"
+        "verdict": "WA",
+        "memory_kb": null
       }
     ],
     "executions-llm.jsonl": [
@@ -1037,7 +1065,8 @@
         "expected": "1.000\n",
         "actual": "1.000\n",
         "stderr": "",
-        "verdict": "PASS"
+        "verdict": "PASS",
+        "memory_kb": null
       },
       {
         "solution_id": "ac2",
@@ -1047,7 +1076,8 @@
         "expected": "1.000\n",
         "actual": "1.000\n",
         "stderr": "",
-        "verdict": "PASS"
+        "verdict": "PASS",
+        "memory_kb": null
       },
       {
         "solution_id": "wa1",
@@ -1057,7 +1087,8 @@
         "expected": "1.000\n",
         "actual": "2.000\n",
         "stderr": "",
-        "verdict": "WA"
+        "verdict": "WA",
+        "memory_kb": null
       },
       {
         "solution_id": "wa2",
@@ -1067,7 +1098,8 @@
         "expected": "1.000\n",
         "actual": "2.000\n",
         "stderr": "",
-        "verdict": "WA"
+        "verdict": "WA",
+        "memory_kb": null
       },
       {
         "solution_id": "wa3",
@@ -1077,7 +1109,8 @@
         "expected": "1.000\n",
         "actual": "2.000\n",
         "stderr": "",
-        "verdict": "WA"
+        "verdict": "WA",
+        "memory_kb": null
       },
       {
         "solution_id": "wa4",
@@ -1087,7 +1120,8 @@
         "expected": "1.000\n",
         "actual": "2.000\n",
         "stderr": "",
-        "verdict": "WA"
+        "verdict": "WA",
+        "memory_kb": null
       }
     ],
     "generated/mutant-certification.json": {
@@ -1356,6 +1390,16 @@
         "positive_pass": 2,
         "positive_evaluable": 2,
         "negative_killed_logic": 4,
+        "negative_killed_resource": 0,
+        "positive_resource_failures": 0,
+        "verdict_counts": {
+          "positive": {
+            "PASS": 2
+          },
+          "negative": {
+            "WA": 4
+          }
+        },
         "negative_evaluable": 4,
         "tpr_label_based": 1.0,
         "tnr_label_based": 1.0,
@@ -1394,6 +1438,7 @@
         "generated": 1,
         "accepted": 1,
         "top_up_rounds": 2,
+        "fixed": false,
         "basis": {
           "survivors": 4,
           "previous_tnr": null,
@@ -1417,42 +1462,48 @@
           "verdict": "PASS",
           "case_id": null,
           "actual": "",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         },
         "ac2": {
           "solution_id": "ac2",
           "verdict": "PASS",
           "case_id": null,
           "actual": "",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         },
         "wa1": {
           "solution_id": "wa1",
           "verdict": "WA",
           "case_id": "fixture_i0_001",
           "actual": "2.000\n",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         },
         "wa2": {
           "solution_id": "wa2",
           "verdict": "WA",
           "case_id": "fixture_i0_001",
           "actual": "2.000\n",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         },
         "wa3": {
           "solution_id": "wa3",
           "verdict": "WA",
           "case_id": "fixture_i0_001",
           "actual": "2.000\n",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         },
         "wa4": {
           "solution_id": "wa4",
           "verdict": "WA",
           "case_id": "fixture_i0_001",
           "actual": "2.000\n",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         }
       }
     },
@@ -1494,17 +1545,6 @@
       "generation_mode": "adaptive_fault_and_coverage",
       "test_model": {
         "model_version": 1,
-        "input_grammar": "",
-        "constraints": [],
-        "variables": [],
-        "relations": [],
-        "output_partitions": [],
-        "sequences": [],
-        "fault_model": [],
-        "coverage_obligations": [],
-        "warnings": [
-          "Test-model generation is unsupported by this generator."
-        ],
         "checker": {
           "kind": "TOKEN",
           "epsilon": null,
@@ -1516,7 +1556,18 @@
           "time_limit_seconds": 5.0,
           "memory_limit_mb": 512,
           "reasoning": ""
-        }
+        },
+        "input_grammar": "",
+        "constraints": [],
+        "variables": [],
+        "relations": [],
+        "output_partitions": [],
+        "sequences": [],
+        "fault_model": [],
+        "coverage_obligations": [],
+        "warnings": [
+          "Test-model generation is unsupported by this generator."
+        ]
       },
       "coverage": {
         "obligations": 0,
@@ -1777,6 +1828,16 @@
         "positive_pass": 2,
         "positive_evaluable": 2,
         "negative_killed_logic": 4,
+        "negative_killed_resource": 0,
+        "positive_resource_failures": 0,
+        "verdict_counts": {
+          "positive": {
+            "PASS": 2
+          },
+          "negative": {
+            "WA": 4
+          }
+        },
         "negative_evaluable": 4,
         "tpr_label_based": 1.0,
         "tnr_label_based": 1.0,
@@ -1792,6 +1853,16 @@
         "positive_pass": 2,
         "positive_evaluable": 2,
         "negative_killed_logic": 1,
+        "negative_killed_resource": 0,
+        "positive_resource_failures": 0,
+        "verdict_counts": {
+          "positive": {
+            "PASS": 2
+          },
+          "negative": {
+            "WA": 1
+          }
+        },
         "negative_evaluable": 1,
         "tpr_label_based": 1.0,
         "tnr_label_based": 1.0,
@@ -1818,42 +1889,48 @@
           "verdict": "PASS",
           "case_id": null,
           "actual": "",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         },
         "ac2": {
           "solution_id": "ac2",
           "verdict": "PASS",
           "case_id": null,
           "actual": "",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         },
         "wa1": {
           "solution_id": "wa1",
           "verdict": "WA",
           "case_id": "fixture_i0_001",
           "actual": "2.000\n",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         },
         "wa2": {
           "solution_id": "wa2",
           "verdict": "WA",
           "case_id": "fixture_i0_001",
           "actual": "2.000\n",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         },
         "wa3": {
           "solution_id": "wa3",
           "verdict": "WA",
           "case_id": "fixture_i0_001",
           "actual": "2.000\n",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         },
         "wa4": {
           "solution_id": "wa4",
           "verdict": "WA",
           "case_id": "fixture_i0_001",
           "actual": "2.000\n",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         }
       },
       "llm_holdout_verdicts": {
@@ -1862,22 +1939,12 @@
           "verdict": "WA",
           "case_id": "fixture_i0_001",
           "actual": "2.000\n",
-          "stderr": ""
+          "stderr": "",
+          "memory_kb": null
         }
       },
       "test_model": {
         "model_version": 1,
-        "input_grammar": "",
-        "constraints": [],
-        "variables": [],
-        "relations": [],
-        "output_partitions": [],
-        "sequences": [],
-        "fault_model": [],
-        "coverage_obligations": [],
-        "warnings": [
-          "Test-model generation is unsupported by this generator."
-        ],
         "checker": {
           "kind": "TOKEN",
           "epsilon": null,
@@ -1889,7 +1956,18 @@
           "time_limit_seconds": 5.0,
           "memory_limit_mb": 512,
           "reasoning": ""
-        }
+        },
+        "input_grammar": "",
+        "constraints": [],
+        "variables": [],
+        "relations": [],
+        "output_partitions": [],
+        "sequences": [],
+        "fault_model": [],
+        "coverage_obligations": [],
+        "warnings": [
+          "Test-model generation is unsupported by this generator."
+        ]
       },
       "coverage": {
         "obligations": 0,
@@ -2490,17 +2568,6 @@
     },
     "test-model.json": {
       "model_version": 1,
-      "input_grammar": "",
-      "constraints": [],
-      "variables": [],
-      "relations": [],
-      "output_partitions": [],
-      "sequences": [],
-      "fault_model": [],
-      "coverage_obligations": [],
-      "warnings": [
-        "Test-model generation is unsupported by this generator."
-      ],
       "checker": {
         "kind": "TOKEN",
         "epsilon": null,
@@ -2512,7 +2579,18 @@
         "time_limit_seconds": 5.0,
         "memory_limit_mb": 512,
         "reasoning": ""
-      }
+      },
+      "input_grammar": "",
+      "constraints": [],
+      "variables": [],
+      "relations": [],
+      "output_partitions": [],
+      "sequences": [],
+      "fault_model": [],
+      "coverage_obligations": [],
+      "warnings": [
+        "Test-model generation is unsupported by this generator."
+      ]
     },
     "test-suite.lock.json": {
       "sha256": "e5d18f635db3a6340ff57e46f89d259051e702408e2d14a8e61ba27cb69d5ff8",

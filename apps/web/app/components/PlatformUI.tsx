@@ -4,9 +4,10 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { readJsonResponse } from "@/shared/api/readJsonResponse";
 
-const API = process.env.NEXT_PUBLIC_PLATFORM_API_URL || (typeof window === "undefined" ? "http://localhost:8080" : `${window.location.protocol}//${window.location.hostname}:8080`);
+const API = process.env.NEXT_PUBLIC_PLATFORM_API_URL || "";
 const terminalStatuses = new Set(["AC", "WA", "CE", "RE", "TLE", "MLE", "OLE", "IE", "CANCELLED"]);
 
 type Testcase = {
@@ -65,8 +66,14 @@ type User = {
 };
 
 const sourceTemplates = {
-  python3: `a, b = map(int, input().split())
-print(a + b)
+  python3: `import sys
+
+def main():
+    # Đọc dữ liệu từ stdin và in kết quả ra stdout.
+    data = sys.stdin.read().split()
+
+if __name__ == "__main__":
+    main()
 `,
   cpp20: `#include <bits/stdc++.h>
 using namespace std;
@@ -74,13 +81,34 @@ using namespace std;
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
-    long long a, b;
-    cin >> a >> b;
-    cout << a + b << '\\n';
+    // Đọc dữ liệu từ cin và in kết quả ra cout.
     return 0;
 }
 `,
+  c: `#include <stdio.h>
+
+int main(void) {
+    /* Đọc dữ liệu từ stdin và in kết quả ra stdout. */
+    return 0;
+}
+`,
+  java: `import java.io.*;
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) throws Exception {
+        // Đọc dữ liệu từ System.in và in kết quả ra System.out.
+    }
+}
+`,
 };
+type SourceLanguage = keyof typeof sourceTemplates;
+const languageOptions: { id: SourceLanguage; label: string; file: string }[] = [
+  { id: "python3", label: "Python 3", file: "main.py" },
+  { id: "cpp20", label: "C++20", file: "main.cpp" },
+  { id: "c", label: "C", file: "main.c" },
+  { id: "java", label: "Java", file: "Main.java" },
+];
 
 function verdictClass(verdict?: string | null) {
   if (verdict === "AC") return "verdict verdict--ok";
@@ -94,9 +122,7 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
     headers.set("content-type", "application/json");
   }
   const response = await fetch(`${API}${path}`, { credentials: "include", ...init, headers });
-  const payload = (await response.json()) as T & { error?: { message?: string } };
-  if (!response.ok) throw new Error(payload?.error?.message || "Yêu cầu thất bại");
-  return payload;
+  return readJsonResponse<T>(response, path);
 }
 
 function useCurrentUser() {
@@ -114,6 +140,7 @@ function useCurrentUser() {
     let active = true;
     apiRequest<{ user: User | null }>("/api/v1/auth/me")
       .then((data) => { if (active) setUser(data.user); })
+      .catch(() => { if (active) setUser(null); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
@@ -169,7 +196,7 @@ export function HomeDashboard() {
     <main className="site-main">
       <section className="hero">
         <div>
-          <p className="eyebrow"><span>OJ</span> Python 3 · C++20</p>
+          <p className="eyebrow"><span>OJ</span> Python 3 · C++20 · C · Java</p>
           <h1>Viết code.<br />Nhận kết quả.</h1>
           <p className="hero-copy">Máy chấm gọn cho bài toán stdin/stdout, có điểm theo testcase và lịch sử chấm rõ ràng.</p>
           <div className="hero-actions">
@@ -210,8 +237,11 @@ export function HomeDashboard() {
 export function ProblemWorkspace({ problemId }: { problemId: string }) {
   const { user, loading: authLoading } = useCurrentUser();
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [language, setLanguage] = useState<"python3" | "cpp20">("python3");
-  const [source, setSource] = useState(sourceTemplates.python3);
+  const [language, setLanguage] = useState<SourceLanguage>("python3");
+  const [sources, setSources] = useState<Record<SourceLanguage, string>>({ ...sourceTemplates });
+  const source = sources[language];
+  const [split, setSplit] = useState(45);
+  const pageRef = useRef<HTMLElement>(null);
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [judgeOpen, setJudgeOpen] = useState(false);
@@ -220,7 +250,11 @@ export function ProblemWorkspace({ problemId }: { problemId: string }) {
 
   useEffect(() => {
     apiRequest<{ problem: Problem }>(`/api/v1/problems/${problemId}`)
-      .then((data) => setProblem(data.problem))
+      .then((data) => {
+        setProblem(data.problem);
+        const firstLanguage = languageOptions.find((option) => data.problem.allowedLanguages.includes(option.id));
+        if (firstLanguage) setLanguage(firstLanguage.id);
+      })
       .catch((requestError) => setError(requestError instanceof Error ? requestError.message : "Không tải được bài toán"));
   }, [problemId]);
 
@@ -239,11 +273,21 @@ export function ProblemWorkspace({ problemId }: { problemId: string }) {
     return () => window.clearInterval(timer);
   }, [submission]);
 
-  function changeLanguage(next: "python3" | "cpp20") {
+  function changeLanguage(next: SourceLanguage) {
     setLanguage(next);
-    setSource(sourceTemplates[next]);
     setSubmission(null);
     setJudgeOpen(false);
+  }
+
+  function resizeFromClientX(clientX: number) {
+    const bounds = pageRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    setSplit(Math.min(70, Math.max(30, ((clientX - bounds.left) / bounds.width) * 100)));
+  }
+
+  function startResize(event: React.PointerEvent<HTMLDivElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizeFromClientX(event.clientX);
   }
 
   async function submitCode() {
@@ -277,7 +321,7 @@ export function ProblemWorkspace({ problemId }: { problemId: string }) {
   if (!problem) return <main className="site-main"><p className="muted">Đang tải bài toán…</p></main>;
 
   return (
-    <main className="problem-page">
+    <main className="problem-page" ref={pageRef} style={{ "--problem-split": `${split}%` } as React.CSSProperties}>
       {error ? <div className="error-banner">{error}</div> : null}
       <section className="problem-document">
         <div className="problem-kicker"><span>Bài tập</span><button type="button" onClick={copyLink}>{copied ? "Đã sao chép" : "Chia sẻ link"}</button></div>
@@ -294,17 +338,18 @@ export function ProblemWorkspace({ problemId }: { problemId: string }) {
         ))}
       </section>
 
+      <div className="problem-resizer" role="separator" aria-label="Điều chỉnh độ rộng đề bài và khung code" aria-orientation="vertical" aria-valuenow={split} aria-valuemin={30} aria-valuemax={70} tabIndex={0} onPointerDown={startResize} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) resizeFromClientX(event.clientX); }} onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); setSplit((value) => Math.min(70, Math.max(30, value + (event.key === "ArrowRight" ? 2 : -2)))); } }} />
+
       <section className="code-workspace">
         <div className="workspace-head">
           <p className="eyebrow"><span>CODE</span> Solution</p>
           <div className="language-tabs">
-            <button className={language === "python3" ? "active" : ""} onClick={() => changeLanguage("python3")}>Python 3</button>
-            <button className={language === "cpp20" ? "active" : ""} onClick={() => changeLanguage("cpp20")}>C++20</button>
+            {languageOptions.filter((option) => problem.allowedLanguages.includes(option.id)).map((option) => <button key={option.id} className={language === option.id ? "active" : ""} onClick={() => changeLanguage(option.id)}>{option.label}</button>)}
           </div>
         </div>
         <div className="editor-wrap">
-          <div className="editor-bar"><span>main.{language === "python3" ? "py" : "cpp"}</span><span>UTF-8 · stdin/stdout</span></div>
-          <textarea aria-label="Mã nguồn" spellCheck={false} value={source} onChange={(event) => setSource(event.target.value)} />
+          <div className="editor-bar"><span>{languageOptions.find((option) => option.id === language)?.file}</span><span>UTF-8 · stdin/stdout</span></div>
+          <textarea aria-label="Mã nguồn" spellCheck={false} value={source} onChange={(event) => setSources((current) => ({ ...current, [language]: event.target.value }))} />
         </div>
         <div className="submit-row">
           <p>{user ? `Nộp với tài khoản ${user.username}.` : "Đăng nhập để nộp bài và lưu lịch sử."}</p>
@@ -737,7 +782,7 @@ export function SubmissionsPage({ queueOnly = false }: { queueOnly?: boolean }) 
 
 function SubmissionTable({ submissions, empty }: { submissions: Submission[]; empty: string }) {
   if (!submissions.length) return <div className="empty-result"><span>⌁</span><p>{empty}</p></div>;
-  return <div className="submission-table">{submissions.map((submission) => <div className="submission-row" key={submission.id}><a href={`/submissions/${submission.id}`}>{submission.problemTitle || submission.problemId}<small>#{submission.id.slice(-6)}</small></a><span>{submission.username ? `${submission.username} · ` : ""}{submission.language === "cpp20" ? "C++20" : "Python 3"}</span><strong>{submission.score} / {submission.maxScore}</strong><b className={verdictClass(submission.verdict || submission.status)}>{submission.verdict || submission.status}</b><time>{new Date(submission.createdAt).toLocaleString("vi-VN")}</time></div>)}</div>;
+  return <div className="submission-table">{submissions.map((submission) => <div className="submission-row" key={submission.id}><a href={`/submissions/${submission.id}`}>{submission.problemTitle || submission.problemId}<small>#{submission.id.slice(-6)}</small></a><span>{submission.username ? `${submission.username} · ` : ""}{languageOptions.find((option) => option.id === submission.language)?.label || submission.language}</span><strong>{submission.score} / {submission.maxScore}</strong><b className={verdictClass(submission.verdict || submission.status)}>{submission.verdict || submission.status}</b><time>{new Date(submission.createdAt).toLocaleString("vi-VN")}</time></div>)}</div>;
 }
 
 function AuthGate({ title, message }: { title: string; message: string }) {

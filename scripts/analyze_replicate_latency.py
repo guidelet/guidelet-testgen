@@ -15,9 +15,11 @@ def read_json(path: Path):
 
 def successful_segment(events: list[dict]) -> list[dict]:
     end = next(
-        (index for index in range(len(events) - 1, -1, -1)
-         if events[index].get("component") == "pipeline.total"
-         and events[index].get("status") == "ok"),
+        (
+            index
+            for index in range(len(events) - 1, -1, -1)
+            if events[index].get("component") == "pipeline.total" and events[index].get("status") == "ok"
+        ),
         None,
     )
     if end is None:
@@ -33,7 +35,7 @@ def successful_segment(events: list[dict]) -> list[dict]:
         if events[index].get("component") == "pipeline.total":
             start = index + 1
             break
-    return events[start:end + 1]
+    return events[start : end + 1]
 
 
 def phase_name(event: dict) -> str:
@@ -69,8 +71,7 @@ def main() -> None:
             if not report_path.is_file() or not latency_path.is_file():
                 continue
             events = [
-                json.loads(line) for line in latency_path.read_text(encoding="utf-8").splitlines()
-                if line.strip()
+                json.loads(line) for line in latency_path.read_text(encoding="utf-8").splitlines() if line.strip()
             ]
             segment = successful_segment(events)
             if not segment:
@@ -78,54 +79,53 @@ def main() -> None:
             report = read_json(report_path)
             oracle = report.get("oracle_metrics") or {}
             pipeline_ms = next(
-                event["duration_ms"] for event in reversed(segment)
-                if event.get("component") == "pipeline.total"
+                event["duration_ms"] for event in reversed(segment) if event.get("component") == "pipeline.total"
             )
             phase_events = [
-                event for event in segment
-                if event.get("component") in {
-                    "stage", "judge.pool", "judge.compile_pool",
-                    "claude.request", "ollama.request",
+                event
+                for event in segment
+                if event.get("component")
+                in {
+                    "stage",
+                    "judge.pool",
+                    "judge.compile_pool",
+                    "claude.request",
+                    "ollama.request",
                 }
             ]
             longest = max(phase_events, key=lambda event: event["duration_ms"])
-            llm_events = [
-                event for event in segment
-                if event.get("component") in {"claude.request", "ollama.request"}
-            ]
+            llm_events = [event for event in segment if event.get("component") in {"claude.request", "ollama.request"}]
             oracle_pool = [
-                event for event in segment
-                if event.get("component") == "judge.pool"
-                and event.get("stage") == "CodeNet"
+                event for event in segment if event.get("component") == "judge.pool" and event.get("stage") == "CodeNet"
             ]
             matching_attempts = [
-                attempt for attempt in attempts
-                if attempt.get("replicate") == replicate
-                and attempt.get("problem_id") == problem_root.name
+                attempt
+                for attempt in attempts
+                if attempt.get("replicate") == replicate and attempt.get("problem_id") == problem_root.name
             ]
-            rows.append({
-                "replicate": replicate,
-                "problem_id": problem_root.name,
-                "pipeline_seconds": round(pipeline_ms / 1000, 3),
-                "longest_phase": phase_name(longest),
-                "longest_phase_seconds": round(longest["duration_ms"] / 1000, 3),
-                "llm_request_seconds_sum": round(
-                    sum(event["duration_ms"] for event in llm_events) / 1000, 3
-                ),
-                "llm_request_count": len(llm_events),
-                "oracle_pool_seconds": round(
-                    max((event["duration_ms"] for event in oracle_pool), default=0) / 1000,
-                    3,
-                ),
-                "recorded_attempts": len(matching_attempts),
-                "failed_attempts": sum(attempt.get("exit_code") != 0 for attempt in matching_attempts),
-                "attempt_wall_seconds_sum": round(
-                    sum(float(attempt.get("duration_seconds", 0)) for attempt in matching_attempts), 3
-                ),
-                "cases": len(report.get("cases", [])),
-                "tpr": oracle.get("tpr_label_based"),
-                "tnr": oracle.get("tnr_label_based"),
-            })
+            rows.append(
+                {
+                    "replicate": replicate,
+                    "problem_id": problem_root.name,
+                    "pipeline_seconds": round(pipeline_ms / 1000, 3),
+                    "longest_phase": phase_name(longest),
+                    "longest_phase_seconds": round(longest["duration_ms"] / 1000, 3),
+                    "llm_request_seconds_sum": round(sum(event["duration_ms"] for event in llm_events) / 1000, 3),
+                    "llm_request_count": len(llm_events),
+                    "oracle_pool_seconds": round(
+                        max((event["duration_ms"] for event in oracle_pool), default=0) / 1000,
+                        3,
+                    ),
+                    "recorded_attempts": len(matching_attempts),
+                    "failed_attempts": sum(attempt.get("exit_code") != 0 for attempt in matching_attempts),
+                    "attempt_wall_seconds_sum": round(
+                        sum(float(attempt.get("duration_seconds", 0)) for attempt in matching_attempts), 3
+                    ),
+                    "cases": len(report.get("cases", [])),
+                    "tpr": oracle.get("tpr_label_based"),
+                    "tnr": oracle.get("tnr_label_based"),
+                }
+            )
 
     output_json = args.root / "replicate-1-2-latency-analysis.json"
     output_csv = args.root / "replicate-1-2-latency-analysis.csv"
@@ -142,12 +142,12 @@ def main() -> None:
         summary[str(replicate)] = {
             "completed": len(subset),
             "pipeline_seconds_sum": round(sum(row["pipeline_seconds"] for row in subset), 3),
-            "pipeline_seconds_mean": round(
-                sum(row["pipeline_seconds"] for row in subset) / len(subset), 3
-            ) if subset else None,
+            "pipeline_seconds_mean": round(sum(row["pipeline_seconds"] for row in subset) / len(subset), 3)
+            if subset
+            else None,
             "macro_tpr": sum(row["tpr"] for row in subset) / len(subset) if subset else None,
             "macro_tnr": sum(row["tnr"] for row in subset) / len(subset) if subset else None,
-            "both_at_least_08": sum(row["tpr"] >= .8 and row["tnr"] >= .8 for row in subset),
+            "both_at_least_08": sum(row["tpr"] >= 0.8 and row["tnr"] >= 0.8 for row in subset),
             "longest_phase_counts": Counter(row["longest_phase"].split(":", 1)[0] for row in subset),
         }
     print(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=2))

@@ -235,17 +235,22 @@ select:focus, input:focus, textarea:focus { border-color: var(--violet); box-sha
 .problem-row strong { font-size: 19px; }
 .problem-row b { font-size: 24px; text-align: right; }
 .history-section { padding-bottom: 50px; }
-.problem-page { display: grid; grid-template-columns: minmax(350px, .9fr) minmax(500px, 1.1fr); min-height: calc(100vh - 77px); }
-.problem-document { padding: clamp(34px, 5vw, 76px); border-right: 1px solid var(--ink); background: rgba(251,250,245,.96); min-width: 0; }
+.problem-page { display: grid; grid-template-columns: minmax(0, var(--problem-split, 45%)) 10px minmax(0, 1fr); min-height: calc(100vh - 77px); }
+.problem-document { padding: clamp(28px, 4vw, 60px); background: rgba(251,250,245,.96); min-width: 0; }
+.problem-resizer { position: relative; background: var(--ink); cursor: col-resize; touch-action: none; }
+.problem-resizer::after { content: "⋮"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 22px; height: 42px; border: 1px solid var(--ink); background: var(--lime); font: 800 24px/1 ui-monospace, monospace; }
+.problem-resizer:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; z-index: 1; }
 .problem-kicker { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font: 11px ui-monospace, monospace; text-transform: uppercase; }
 .problem-kicker button { border: 0; background: transparent; color: var(--violet); font-weight: 900; text-decoration: underline; }
-.problem-document > h1 { margin: 30px 0 22px; font-size: clamp(48px, 6vw, 84px); line-height: .9; letter-spacing: -.07em; }
+.problem-document > h1 { margin: 28px 0 20px; font-size: clamp(30px, 3.2vw, 52px); line-height: 1.08; letter-spacing: -.05em; overflow-wrap: anywhere; }
 .markdown-body { margin-top: 42px; color: #3f413d; font-size: 15px; line-height: 1.75; overflow-wrap: anywhere; }
 .markdown-body h1 { font-size: 30px; letter-spacing: -.04em; }
 .markdown-body h2 { margin-top: 30px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 19px; }
 .markdown-body pre, .sample-card pre { margin: 0; white-space: pre-wrap; font: 13px/1.6 ui-monospace, monospace; }
 .markdown-body code { padding: 2px 5px; background: #e6e3d8; font: 13px ui-monospace, monospace; }
-.code-workspace { padding: clamp(34px, 5vw, 70px); min-width: 0; }
+.code-workspace { padding: clamp(28px, 4vw, 60px); min-width: 0; }
+.code-workspace .workspace-head { flex-wrap: wrap; }
+.code-workspace .language-tabs { flex-wrap: wrap; }
 .score-verdict { display: flex; align-items: center; gap: 14px; }
 .score-verdict > strong { font: 800 14px ui-monospace, monospace; }
 .site-footer { min-height: 100px; padding: 28px clamp(18px, 3vw, 46px); display: flex; justify-content: space-between; align-items: center; gap: 24px; border-top: 1px solid var(--ink); background: var(--ink); color: white; }
@@ -301,6 +306,25 @@ select:focus, input:focus, textarea:focus { border-color: var(--violet); box-sha
 .user-row .text-action { border: 0; background: transparent; text-align: left; }
 
 .tree-admin-shell { min-height: calc(100vh - 77px); display: grid; grid-template-columns: 320px minmax(0, 1fr); background: #ebe9e0; }
+.ai-archive-switch { margin: 12px; padding: 12px; border: 1px solid #5c6255; background: #30352b; color: #d5ff69; text-align: left; font-size: 12px; font-weight: 800; cursor: pointer; }
+.ai-archive-item { display: flex; width: 100%; flex-direction: column; gap: 5px; padding: 12px; border: 0; border-bottom: 1px solid #363b33; background: transparent; color: #f3f3ea; text-align: left; cursor: pointer; }
+.ai-archive-item.active, .ai-archive-item:hover { background: #343c29; }
+.ai-archive-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.ai-archive-item small { color: #aeb4a5; font-size: 10px; }
+.ai-archive-content { max-width: 1200px; padding: 26px clamp(18px, 4vw, 58px) 80px; }
+.ai-archive-meta { display: flex; flex-wrap: wrap; gap: 8px 24px; color: #64685f; font-size: 12px; }
+.ai-archive-tabs { display: flex; gap: 8px; margin: 24px 0; border-bottom: 1px solid #bfc0b6; }
+.ai-archive-tabs button { padding: 11px 14px; border: 0; border-bottom: 3px solid transparent; background: transparent; font-weight: 800; cursor: pointer; }
+.ai-archive-tabs button.active { border-color: #785dff; }
+.ai-archive-statement { min-height: 280px; padding: 24px; border: 1px solid #c4c5ba; background: #fff; font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; }
+.ai-archive-test, .ai-archive-message { margin-bottom: 14px; border: 1px solid #c4c5ba; background: #fff; }
+.ai-archive-test summary { padding: 15px; font-weight: 800; cursor: pointer; }
+.ai-archive-test .test-data-grid { padding: 14px; margin: 0; }
+.ai-archive-test pre { min-height: 90px; padding: 14px; overflow: auto; background: #181b18; color: #f7f7f0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-archive-message { padding: 16px 20px; }
+.ai-archive-message header { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #e2e3da; padding-bottom: 9px; font-size: 12px; }
+.ai-archive-message time { color: #70756a; }
+.ai-archive-message-body { font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
 .tree-admin-loading { min-height: 60vh; display: grid; place-items: center; color: var(--muted); }
 .problem-tree-sidebar { min-height: calc(100vh - 77px); display: flex; flex-direction: column; border-right: 1px solid var(--ink); background: #1c1e1b; color: #eef0e8; }
 .tree-sidebar-head { min-height: 76px; padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid #393c37; }
@@ -434,7 +458,8 @@ select:focus, input:focus, textarea:focus { border-color: var(--violet); box-sha
   .hero { grid-template-columns: 1fr; padding: 70px 0; }
   .hero-verdict { min-height: 220px; }
   .problem-page { grid-template-columns: 1fr; }
-  .problem-document { border-right: 0; border-bottom: 1px solid var(--ink); }
+  .problem-document { border-bottom: 1px solid var(--ink); }
+  .problem-resizer { display: none; }
   .admin-columns, .testcase-tools { grid-template-columns: 1fr; }
   .submission-row { grid-template-columns: 1fr 90px 80px 80px; }
   .submission-row time { display: none; }

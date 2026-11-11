@@ -12,7 +12,7 @@ def accepts(input_text: str, actual: str, expected: str) -> bool:
             return False
         graph = [[] for _ in range(n)]
         for i in range(1, len(data), 3):
-            u, v, w = data[i:i + 3]
+            u, v, w = data[i : i + 3]
             if not (1 <= u <= n and 1 <= v <= n and w > 0):
                 return False
             graph[u - 1].append((v - 1, w & 1))
@@ -29,7 +29,7 @@ def accepts(input_text: str, actual: str, expected: str) -> bool:
             return False
         # When all distances are even, BOTH colors may be used arbitrarily.
         seen = {}
-        for color, value in zip(colors, parity):
+        for color, value in zip(colors, parity, strict=False):
             if seen.setdefault(color, value) != value:
                 return False
         return True

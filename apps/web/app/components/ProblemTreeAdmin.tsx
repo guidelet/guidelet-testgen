@@ -5,8 +5,10 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
+import { readJsonResponse } from "@/shared/api/readJsonResponse";
+import { AiProblemArchive } from "./AiProblemArchive";
 
-const API = process.env.NEXT_PUBLIC_PLATFORM_API_URL || (typeof window === "undefined" ? "http://localhost:8080" : `${window.location.protocol}//${window.location.hostname}:8080`);
+const API = process.env.NEXT_PUBLIC_PLATFORM_API_URL || "";
 
 type User = { username: string; role: "ADMIN" | "USER" };
 type Problem = {
@@ -23,12 +25,11 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (init?.body && !headers.has("content-type")) headers.set("content-type", "application/json");
   const response = await fetch(`${API}${path}`, { credentials: "include", ...init, headers });
-  const payload = await response.json() as T & { error?: { message?: string } };
-  if (!response.ok) throw new Error(payload.error?.message || "Yêu cầu thất bại");
-  return payload;
+  return readJsonResponse<T>(response, path);
 }
 
 export function ProblemTreeAdmin() {
+  const [archiveView, setArchiveView] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [problems, setProblems] = useState<Problem[]>([]);
@@ -192,13 +193,16 @@ export function ProblemTreeAdmin() {
   if (!user) return <main className="auth-gate"><div className="auth-card"><h1>Cần đăng nhập.</h1><p>Đăng nhập bằng account admin để quản lý đề.</p><a className="primary-action" href="/login">Đăng nhập</a></div></main>;
   if (user.role !== "ADMIN") return <main className="auth-gate"><div className="auth-card"><h1>Không đủ quyền.</h1><p>Trang này chỉ dành cho ADMIN.</p></div></main>;
 
+  if (archiveView) return <AiProblemArchive onBack={() => setArchiveView(false)} />;
+
   return (
     <main className="tree-admin-shell">
       <aside className="problem-tree-sidebar">
         <div className="tree-sidebar-head">
-          <div><span className="tree-caption">PROBLEM EXPLORER</span><strong>Kho đề</strong></div>
+          <div><span className="tree-caption">PROBLEM EXPLORER</span><strong>Kho đề chung</strong></div>
           <button type="button" title="Tạo bài mới" onClick={() => setSelectedNode("new-problem")}>＋</button>
         </div>
+        <button className="ai-archive-switch" type="button" onClick={() => setArchiveView(true)}>Đề và chat từ AI của người dùng →</button>
         <input className="tree-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm bài toán…" aria-label="Tìm bài toán" />
         <nav className="problem-tree" aria-label="Cây bài toán">
           {visibleProblems.map((problem) => {

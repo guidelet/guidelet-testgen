@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 type HeaderUser = { username: string; role: "ADMIN" | "USER"; mustChangePassword: boolean };
 
 function apiUrl(path: string) {
-  const base = process.env.NEXT_PUBLIC_PLATFORM_API_URL || `${window.location.protocol}//${window.location.hostname}:8080`;
+  const base = process.env.NEXT_PUBLIC_PLATFORM_API_URL || "";
   return `${base}${path}`;
 }
 
@@ -44,5 +44,5 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
-  return <footer className="site-footer"><strong>KtoxzJudge</strong><span>Python 3 · C++20 · stdin/stdout</span><span>AI Testcase Harness</span></footer>;
+  return <footer className="site-footer"><strong>KtoxzJudge</strong><span>Python 3 · C++20 · C · Java · stdin/stdout</span><span>AI Testcase Harness</span></footer>;
 }

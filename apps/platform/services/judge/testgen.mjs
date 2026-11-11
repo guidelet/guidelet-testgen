@@ -17,7 +17,7 @@ export async function judgeWithTestgen(submission, tests) {
   let payload;
   try { payload = JSON.parse(result.stdout); } catch { throw new Error(`Invalid Docker bridge response: ${result.stderr.slice(0, 2048)}`); }
   if (result.code !== 0 || payload.error) throw new Error(payload.error || result.stderr);
-  if (typeof payload.compileError !== 'string' && (!Array.isArray(payload.results) || payload.results.length !== tests.length || payload.results.some((row, i) => row.id !== tests[i].id || !['AC', 'WA', 'RE', 'TLE'].includes(row.verdict)))) {
+  if (typeof payload.compileError !== 'string' && (!Array.isArray(payload.results) || payload.results.length !== tests.length || payload.results.some((row, i) => row.id !== tests[i].id || !['AC', 'WA', 'RE', 'TLE', 'MLE'].includes(row.verdict)))) {
     throw new Error('Incomplete or invalid Docker judge results');
   }
   return payload;

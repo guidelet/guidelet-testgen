@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS problems (
   time_limit_ms INTEGER NOT NULL DEFAULT 1000,
   memory_limit_mb INTEGER NOT NULL DEFAULT 256,
   checker_type TEXT NOT NULL DEFAULT 'token',
-  allowed_languages TEXT NOT NULL DEFAULT '["python3","cpp20"]',
+  allowed_languages TEXT NOT NULL DEFAULT '["python3","cpp20","c","java"]',
   status TEXT NOT NULL DEFAULT 'published',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -138,6 +138,8 @@ export function openDb(options = {}) {
   ensureColumn(db, "submissions", "score", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "submissions", "max_score", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "test_results", "points_awarded", "INTEGER NOT NULL DEFAULT 0");
+  db.prepare("UPDATE problems SET allowed_languages = ? WHERE allowed_languages = ?")
+    .run('["python3","cpp20","c","java"]', '["python3","cpp20"]');
   const admin = seedAdmin(db);
   db.prepare("UPDATE submissions SET user_id = ? WHERE user_id IS NULL").run(admin.id);
   db.exec(`
@@ -198,7 +200,7 @@ export function seedDatabase(db) {
     1000,
     256,
     "token",
-    JSON.stringify(["python3", "cpp20"]),
+    JSON.stringify(["python3", "cpp20", "c", "java"]),
     "published",
     createdAt,
     createdAt,

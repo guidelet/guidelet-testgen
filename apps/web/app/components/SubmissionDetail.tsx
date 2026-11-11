@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const API = process.env.NEXT_PUBLIC_PLATFORM_API_URL || (typeof window === "undefined" ? "http://localhost:8080" : `${window.location.protocol}//${window.location.hostname}:8080`);
+const API = process.env.NEXT_PUBLIC_PLATFORM_API_URL || "";
 const terminal = new Set(["AC", "WA", "CE", "RE", "TLE", "MLE", "OLE", "IE", "CANCELLED"]);
 
 type TestResult = { ordinal: number; verdict: string; elapsedMs: number; memoryKb: number | null; pointsAwarded: number };
@@ -53,8 +53,14 @@ export function SubmissionDetail({ submissionId }: { submissionId: string }) {
   if (error) return <main className="site-main"><div className="error-banner">{error}</div><a className="text-action" href="/submissions">← Quay lại lịch sử</a></main>;
   if (!submission) return <main className="site-main"><p className="muted">Đang tải lần nộp…</p></main>;
 
-  const languageLabel = submission.language === "cpp20" ? "C++20" : "Python 3";
-  const extension = submission.language === "cpp20" ? "cpp" : "py";
+  const languageDetails: Record<string, { label: string; file: string }> = {
+    python3: { label: "Python 3", file: "main.py" },
+    cpp20: { label: "C++20", file: "main.cpp" },
+    c: { label: "C", file: "main.c" },
+    java: { label: "Java", file: "Main.java" },
+  };
+  const languageLabel = languageDetails[submission.language]?.label || submission.language;
+  const sourceFile = languageDetails[submission.language]?.file || "source";
   return (
     <main className="submission-detail-page">
       <aside className="submission-summary">
@@ -71,7 +77,7 @@ export function SubmissionDetail({ submissionId }: { submissionId: string }) {
         <a className="secondary-action problem-detail-link" href={`/problems/${submission.problemId}`}>Mở đề bài ↗</a>
       </aside>
       <section className="submission-detail-content">
-        <div className="submission-code-head"><div><span>SOURCE</span><strong>main.{extension}</strong></div><small>Đã lưu cùng lần nộp · chỉ đọc</small></div>
+        <div className="submission-code-head"><div><span>SOURCE</span><strong>{sourceFile}</strong></div><small>Đã lưu cùng lần nộp · chỉ đọc</small></div>
         <pre className="saved-source"><code>{submission.source}</code></pre>
         {submission.compileOutput ? <section className="submission-compile"><h2>Compiler output</h2><pre>{submission.compileOutput}</pre></section> : null}
         <section className="submission-tests-detail">

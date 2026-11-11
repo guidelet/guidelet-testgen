@@ -3,7 +3,8 @@ param(
     [ValidateRange(1, 65535)][int]$WebPort = 3000,
     [ValidateRange(1, 65535)][int]$ApiPort = 8000,
     [ValidateRange(1, 65535)][int]$PlatformPort = 8080,
-    [ValidateRange(1, 65535)][int]$LlmPort = 8082
+    [ValidateRange(1, 65535)][int]$LlmPort = 8082,
+    [ValidateRange(1, 32)][int]$JudgeWorkers = 8
 )
 
 $ErrorActionPreference = "Stop"
@@ -47,9 +48,12 @@ $env:PYTHON_BIN = $python
 $env:TESTGEN_API_KEY = if ($env:TESTGEN_API_KEY) { $env:TESTGEN_API_KEY } else { "dev-local-change-me" }
 $env:TESTGEN_API_URL = "http://127.0.0.1:$ApiPort"
 $env:PLATFORM_PORT = "$PlatformPort"
+$env:PLATFORM_JUDGE_WORKERS = "$JudgeWorkers"
+$env:TESTGEN_SUBMISSION_WORKERS = "$JudgeWorkers"
 $env:LLM_PORT = "$LlmPort"
 $env:WEB_ORIGIN = "http://127.0.0.1:$WebPort,http://localhost:$WebPort"
-$env:NEXT_PUBLIC_PLATFORM_API_URL = "http://127.0.0.1:$PlatformPort"
+$env:NEXT_PUBLIC_PLATFORM_API_URL = ""
+$env:NEXT_PUBLIC_PLATFORM_PORT = "$PlatformPort"
 
 $processes = @()
 try {
@@ -107,4 +111,5 @@ Write-Host "Product stack is ready:"
 Write-Host "  Web:      http://localhost:$WebPort"
 Write-Host "  TestGen:  http://127.0.0.1:$ApiPort/docs"
 Write-Host "  Platform: http://127.0.0.1:$PlatformPort/healthz"
+Write-Host "  Judge workers: $JudgeWorkers per submission queue"
 Write-Host "Stop with: powershell -ExecutionPolicy Bypass -File scripts/stop_product_windows.ps1"

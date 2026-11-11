@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "src"))
 
 
 def main() -> None:
@@ -17,9 +17,13 @@ def main() -> None:
     parser.add_argument("--reload", action="store_true")
     args = parser.parse_args()
     import uvicorn
+
     uvicorn.run(
-        "testgen.api.app:app", host=args.host, port=args.port,
-        reload=args.reload, app_dir=str(ROOT),
+        "testgen.api.app:app",
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+        app_dir=str(ROOT),
     )
 
 

@@ -1,0 +1,64 @@
+{
+  "$comment": "Same-hardware arm (A6000, llama-server --jinja, Q8_0). Serve finetune/gguf/qwen2.5-coder-7b-ft-q8_0.gguf with --alias local-qwen2.5-coder-7b-ft. Base + the sft-v2 adapter selected in finetune/artifacts/sft-v2/selection.json; identical to the base arm except the weights.",
+  "arm_id": "local-qwen2.5-coder-7b-ft",
+  "description": "Qwen/Qwen2.5-Coder-7B-Instruct + sft-v2 QLoRA adapter",
+  "locked_code_model": "gemma4:31b-cloud",
+  "frozen_code_dir": "output/experiments/frozen-code/gemma4-31b-cloud",
+  "budget": {
+    "iterations": 2,
+    "cases_per_round": 10,
+    "top_up_rounds": 1,
+    "input_repair_attempts": 1,
+    "mutant_replacement_rounds": 4,
+    "fixed_case_quota": true,
+    "early_stop": false
+  },
+  "code_provider": {
+    "name": "gemma4-31b-cloud",
+    "backend": "ollama",
+    "url": "http://127.0.0.1:11434",
+    "model": "gemma4:31b-cloud",
+    "max_output_tokens": 32768,
+    "timeout_seconds": 120,
+    "post_request_cooldown_seconds": 1,
+    "timeout_cooldown_seconds": 10,
+    "parameters_b": 31,
+    "hardware": "Ollama cloud"
+  },
+  "code_decoding": {
+    "temperature": 0.0,
+    "source_temperature": 0.15,
+    "top_p": 0.9,
+    "repeat_penalty": 1.12,
+    "repeat_last_n": 256,
+    "num_ctx": null,
+    "seed": 42,
+    "per_task_defaults": true
+  },
+  "fallback": false,
+  "test_provider": {
+    "name": "local-qwen2.5-coder-7b-ft",
+    "backend": "openai",
+    "url": "http://127.0.0.1:8080",
+    "model": "local-qwen2.5-coder-7b-ft",
+    "max_output_tokens": 16384,
+    "timeout_seconds": 300,
+    "timeout_cooldown_seconds": 10,
+    "parameters_b": 7,
+    "quantization": "Q8_0",
+    "hardware": "NVIDIA RTX A6000 48GB, llama-server (llama.cpp commit: <ghi khi chạy>)",
+    "finetuned_from": "Qwen/Qwen2.5-Coder-7B-Instruct",
+    "adapter": "finetune/artifacts/sft-v2/selection.json#qwen2.5-coder-7b"
+  },
+  "test_decoding": {
+    "temperature": 0.0,
+    "source_temperature": 0.15,
+    "top_p": 0.9,
+    "repeat_penalty": 1.12,
+    "repeat_last_n": 256,
+    "num_ctx": 16384,
+    "seed": 42,
+    "per_task_defaults": true
+  },
+  "frozen_mode": "replay"
+}

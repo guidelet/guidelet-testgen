@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "Class diagram - Testcase Generator",
+    "subtitle": "Mô hình lớp khái niệm dựa trên dữ liệu Problem, Approach, ReferenceImpl, TestCase và quy trình sinh/kiểm chứng testcase",
+    "locale": "vi",
+    "output": ".archify/class-testcase-generator-20261027-120000/testcase-generator.html",
+    "quality_profile": "showcase"
+  },
+  "layout": { "mode": "grid", "typeW": 245, "typeMaxW": 320, "gapX": 80, "gapY": 92 },
+  "types": [
+    {"id":"problem","label":"Problem","kind":"class","row":0,"col":0,"attributes":[{"name":"id","type":"String","visibility":"private"},{"name":"statement","type":"String","visibility":"private"},{"name":"minLevel","type":"Level","visibility":"private"},{"name":"maxLevel","type":"Level","visibility":"private"}],"methods":[{"name":"addApproach","parameters":"approach: Approach","returns":"boolean"},{"name":"addTestCase","parameters":"testCase: TestCase","returns":"boolean"}]},
+    {"id":"approach","label":"Approach","kind":"class","row":0,"col":1,"attributes":[{"name":"id","type":"String","visibility":"private"},{"name":"ideaSummary","type":"String","visibility":"private"},{"name":"timeTypical","type":"Complexity","visibility":"private"},{"name":"verificationStatus","type":"VerificationStatus","visibility":"private"}],"methods":[{"name":"computeComplexity","returns":"void"}]},
+    {"id":"reference","label":"ReferenceImpl","kind":"class","row":0,"col":2,"attributes":[{"name":"id","type":"String","visibility":"private"},{"name":"language","type":"Language","visibility":"private"},{"name":"code","type":"String","visibility":"private"},{"name":"fidelityCheck","type":"FidelityCheck","visibility":"private"}],"methods":[{"name":"validate","returns":"boolean"}]},
+    {"id":"test_model","label":"TestModel","kind":"class","row":1,"col":0,"attributes":[{"name":"inputGrammar","type":"String","visibility":"private"},{"name":"constraints","type":"List<String>","visibility":"private"},{"name":"outputPartitions","type":"List<String>","visibility":"private"},{"name":"faultModel","type":"List<String>","visibility":"private"}],"methods":[{"name":"coverageSummary","returns":"Map"}]},
+    {"id":"obligation","label":"CoverageObligation","kind":"class","row":2,"col":0,"attributes":[{"name":"id","type":"String","visibility":"private"},{"name":"category","type":"String","visibility":"private"},{"name":"description","type":"String","visibility":"private"},{"name":"priority","type":"String","visibility":"private"},{"name":"required","type":"boolean","visibility":"private"}]},
+    {"id":"generator","label":"CaseGenerator","kind":"abstract","row":1,"col":1,"methods":[{"name":"buildTestModel","parameters":"statement: String","returns":"TestModel","abstract":true},{"name":"generateBaseline","parameters":"model: TestModel","returns":"List<CaseProposal>","abstract":true},{"name":"generateAdaptive","parameters":"feedback: Map","returns":"List<CaseProposal>","abstract":true},{"name":"repair","parameters":"rejected: CaseProposal","returns":"CaseProposal"}]},
+    {"id":"proposal","label":"CaseProposal","kind":"record","row":2,"col":1,"attributes":[{"name":"inputParts","type":"List<InputPart>","visibility":"public"},{"name":"family","type":"String","visibility":"public"},{"name":"coverageTags","type":"List<String>","visibility":"public"},{"name":"rationale","type":"String","visibility":"public"}]},
+    {"id":"certifier","label":"CaseCertification","kind":"class","row":1,"col":2,"attributes":[{"name":"validator","type":"Solution","visibility":"private"},{"name":"references","type":"List<ReferenceImpl>","visibility":"private"}],"methods":[{"name":"validateInput","parameters":"proposal: CaseProposal","returns":"boolean"},{"name":"checkConsensus","parameters":"proposal: CaseProposal","returns":"Result"},{"name":"acceptValidated","parameters":"proposal: CaseProposal","returns":"TestCase"}]},
+    {"id":"case","label":"TestCase","kind":"class","row":2,"col":2,"attributes":[{"name":"id","type":"String","visibility":"private"},{"name":"input","type":"String","visibility":"private"},{"name":"expectedOutput","type":"String","visibility":"private"},{"name":"kind","type":"TestKind","visibility":"private"},{"name":"origin","type":"TestOrigin","visibility":"private"},{"name":"coverageTags","type":"List<String>","visibility":"private"}]},
+    {"id":"suite","label":"TestSuite","kind":"class","row":3,"col":2,"attributes":[{"name":"problemId","type":"String","visibility":"private"},{"name":"cases","type":"List<TestCase>","visibility":"private"},{"name":"coverage","type":"Map","visibility":"private"}],"methods":[{"name":"addCertified","parameters":"testCase: TestCase","returns":"void"},{"name":"publish","returns":"void"}]}
+  ],
+  "relationships": [
+    {"from":"problem","to":"approach","kind":"composition","label":"sở hữu"},
+    {"from":"approach","to":"reference","kind":"association","label":"cài đặt (0..1)"},
+    {"from":"problem","to":"test_model","kind":"dependency","label":"xây mô hình"},
+    {"from":"test_model","to":"obligation","kind":"composition","label":"gồm"},
+    {"from":"generator","to":"test_model","kind":"dependency","label":"đọc ràng buộc"},
+    {"from":"generator","to":"proposal","kind":"dependency","label":"sinh"},
+    {"from":"certifier","to":"generator","kind":"dependency","label":"nhận đề xuất"},
+    {"from":"certifier","to":"reference","kind":"association","label":"đối chiếu"},
+    {"from":"certifier","to":"case","kind":"dependency","label":"chấp nhận"},
+    {"from":"case","to":"proposal","kind":"dependency","label":"chứng nhận"},
+    {"from":"problem","to":"case","kind":"association","label":"có"},
+    {"from":"suite","to":"case","kind":"composition","label":"gồm"}
+  ]
+}

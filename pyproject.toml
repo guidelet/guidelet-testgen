@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "testgen"
+version = "0.1.0"
+description = "Pipeline sinh và chứng nhận testcase cho bài lập trình thi đấu"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic>=2.12,<3",
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.32,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<10",
+    "ruff==0.14.14",
+    "mypy==1.18.2",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+testgen = ["**/*.json"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["src", "tests", "scripts"]
+extend-exclude = ["data", "reports", "output", "output-gemma4", "apps", "finetune", "kaggle", ".worktrees", ".workspace-archive", "_to_delete", "DEMO1_", ".archify", "tmp"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+# Why: the judges run inside Linux containers (prlimit, killpg); type-check against that platform.
+platform = "linux"
+files = ["src/testgen"]
+mypy_path = "src"
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+check_untyped_defs = true
+no_implicit_optional = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+markers = [
+    "docker: cần Docker engine thật, không chạy trong job CI mặc định",
+    "gpu: cần GPU thật, không chạy trong job CI mặc định",
+    "native: chạy compiler và process thật trên host Linux, không chạy trong job CI mặc định",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Why: one-off scripts insert src/ into sys.path before importing testgen (S8 keeps them outside the package).
+"scripts/*.py" = ["E402"]

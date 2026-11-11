@@ -6,6 +6,8 @@ set -eu
 cp -a /opt/testgen/. /workspace/
 mkdir -p /workspace/output/api/jobs
 cd /workspace
+# Why: the package lives in src/ and must be imported from the shared workspace copy.
+export PYTHONPATH="/workspace/src${PYTHONPATH:+:$PYTHONPATH}"
 
 echo "Waiting for the judge Docker daemon..."
 until docker info >/dev/null 2>&1; do
