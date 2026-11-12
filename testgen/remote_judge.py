@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import os
 import json
 import subprocess
 import threading
@@ -41,12 +42,14 @@ class RemoteDockerJudge(DockerJudge):
         self._synced: set[str] = set()
         self._compile_context = threading.local()
         self.remote_worker = _remote_worker_name()
+        # "python" suits the Windows OpenSSH judge; Linux hosts often only ship python3.
+        self.remote_interpreter = os.environ.get("TESTGEN_REMOTE_PYTHON", "python")
 
         def remote_python(code: str) -> subprocess.CompletedProcess:
             # The snippet travels on stdin: Windows OpenSSH re-parses argv
             # through cmd.exe, which mangles quoted ``python -c`` code.
             return subprocess.run(
-                ["ssh", *SSH_OPTIONS, host, "python", "-"], input=code,
+                ["ssh", *SSH_OPTIONS, host, self.remote_interpreter, "-"], input=code,
                 capture_output=True, text=True, timeout=30, check=False)
 
         installed = f"import os, sys\nsys.exit(0 if os.path.isfile({self.remote_worker!r}) else 3)\n"
@@ -77,7 +80,7 @@ class RemoteDockerJudge(DockerJudge):
         payload = {**payload, "run_id": self.run_id}
         try:
             proc = subprocess.run(
-                ["ssh", *SSH_OPTIONS, self.host, "python", self.remote_worker],
+                ["ssh", *SSH_OPTIONS, self.host, self.remote_interpreter, self.remote_worker],
                 input=json.dumps(payload), capture_output=True, text=True,
                 encoding="utf-8", errors="replace", timeout=timeout, check=False)
         except (OSError, subprocess.TimeoutExpired) as exc:

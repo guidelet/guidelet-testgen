@@ -258,3 +258,32 @@ class WorkerTransportTests(TestCase):
             self.assertEqual(worker.main(), 0)
         stdout.flush()
         self.assertEqual(json.loads(stdout.buffer.getvalue())["out"], "\ufffd\u00e9")
+
+
+class RemoteInterpreterTests(TestCase):
+    def _ssh_commands(self, env):
+        calls = []
+
+        def fake_run(args, **kwargs):
+            calls.append(args)
+            from subprocess import CompletedProcess
+            return CompletedProcess(args, 0, "", "")
+
+        with TemporaryDirectory() as directory, patch.dict("os.environ", env, clear=False), \
+                patch("testgen.remote_judge.subprocess.run", side_effect=fake_run):
+            try:
+                RemoteDockerJudge(Path(directory) / "build", "judge@host")
+            except Exception:
+                pass
+        return [args for args in calls if args and args[0] == "ssh"]
+
+    def test_default_interpreter_is_python_for_windows_judges(self):
+        import os
+        env = {k: v for k, v in os.environ.items() if k != "TESTGEN_REMOTE_PYTHON"}
+        with patch.dict("os.environ", env, clear=True):
+            commands = self._ssh_commands({})
+        self.assertTrue(commands and commands[0][-2] == "python")
+
+    def test_interpreter_override_reaches_ssh(self):
+        commands = self._ssh_commands({"TESTGEN_REMOTE_PYTHON": "python3"})
+        self.assertTrue(commands and commands[0][-2] == "python3")
