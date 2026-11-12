@@ -30,7 +30,11 @@
   "models": [
     {
       "name": "gemma4-e4b",
-      "model_id": "google/gemma-4-E4B-it"
+      "model_id": "google/gemma-4-E4B-it",
+      "overrides": {
+        "max_length": 6144
+      },
+      "$comment": "262k-token vocabulary: the 7.9k-token sample OOMs on 48 GB at 8192; 6144 drops 2 of 550 train samples."
     },
     {
       "name": "qwen2.5-coder-7b",

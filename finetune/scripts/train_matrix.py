@@ -30,7 +30,8 @@ def jobs(matrix: dict):
                     "--validation-file", str(ROOT / paths["validation_file"]),
                     "--output-dir", str(out), "--model-id", model["model_id"],
                     "--learning-rate", str(lr)]
-            for key, value in shared.items():
+            # Per-model overrides (e.g. a shorter max_length for a large-vocabulary model).
+            for key, value in {**shared, **model.get("overrides", {})}.items():
                 args += [f"--{key.replace('_', '-')}", str(value)]
             yield model["name"], lr, out, args
 
