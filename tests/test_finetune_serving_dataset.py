@@ -183,3 +183,42 @@ def test_repo_train_exclusions_cover_eval50_v4():
         assert (row.get("problem_id") or row.get("id")) in ids
     assert set(selection["additional_train_exclusions"]) <= ids
     assert data["count"] == len(ids)
+
+
+def test_fallback_client_sends_brevity_once():
+    from testgen.fallback import FallbackLLMClient
+    from testgen.llm_contract import BRIEF_EXPLANATIONS_INSTRUCTION, TaskType, ask_json
+
+    class Capture:
+        prompts = []
+
+        def ask_json(self, prompt, **kwargs):
+            self.prompts.append(prompt)
+            return {"requested_count": 0, "rationale": "", "cases": []}
+
+    inner = Capture()
+    ask_json(FallbackLLMClient([("a", inner)]), TaskType.GENERATE_BASELINE_CASES, "p")
+    assert inner.prompts == ["p" + BRIEF_EXPLANATIONS_INSTRUCTION]
+
+
+def test_collector_accepts_request_with_doubled_brevity(tmp_path):
+    """Runs before the fix sent the brevity rule twice through FallbackLLMClient."""
+    run = tmp_path / "run1"
+    run.mkdir()
+    run_pipeline_baseline(run, ["1 1\n"])
+    for sidecar in (run / "llm-raw").rglob("*.request.json"):
+        meta = json.loads(sidecar.read_text(encoding="utf-8"))
+        meta["messages"][-1]["content"] += collector.BRIEF_EXPLANATIONS_INSTRUCTION
+        sidecar.write_text(json.dumps(meta), encoding="utf-8")
+    write_report(run, ["1 1\n"])
+    samples, rejections, _ = collector.collect_run(run)
+    assert [r.reason for r in rejections] == []
+    sample, = samples
+    assert sample["prompt"] == baseline_messages(STATEMENT, TEST_MODEL, 1)
+
+
+def test_tag_keyed_evidence_becomes_verified_list():
+    evidence = {"min": {"input_excerpt": "1 1", "rationale": "smallest"},
+                "max": {"input_excerpt": "99 99", "rationale": "not in input"}}
+    assert collector._canonical_evidence(evidence, "1 1\n") == [
+        {"tag": "min", "rationale": "smallest", "input_excerpt": "1 1"}]

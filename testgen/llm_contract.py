@@ -117,7 +117,9 @@ _VERBOSE_TASKS = {"generic", "generate_statement"}
 def ask_json(client, task_type, prompt, label="LLM", response_model=None,
              failure_policy=None):
     """Bridge existing third-party/fake ask_json clients without inferring task from labels."""
-    if getattr(task_type, "value", task_type) not in _VERBOSE_TASKS:
+    # Idempotent: FallbackLLMClient re-enters ask_json with the already-suffixed prompt.
+    if (getattr(task_type, "value", task_type) not in _VERBOSE_TASKS
+            and not prompt.endswith(BRIEF_EXPLANATIONS_INSTRUCTION)):
         prompt = prompt + BRIEF_EXPLANATIONS_INSTRUCTION
     if failure_policy is None:
         failure_policy = (FailurePolicy.REQUIRED if task_type in {
