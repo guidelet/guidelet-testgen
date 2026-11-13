@@ -222,6 +222,9 @@ class JudgeOperationManager:
             "progress": json.loads(row["progress_json"] or "[]"),
         }
 
-    def shutdown(self):
+    def shutdown(self, timeout: float = 5.0):
         self._stop.set()
         self._wake.set()
+        # Join so callers may delete the database directory afterwards (Windows locks open files).
+        if self._thread.is_alive() and self._thread is not threading.current_thread():
+            self._thread.join(timeout)

@@ -85,6 +85,7 @@ type PlatformSubmission = {
   startedAt: string | null;
   completedAt: string | null;
   tests: { ordinal: number; verdict: string }[];
+  hint?: Submission["hint"];
 };
 
 function fromPlatform(chatId: string, row: PlatformSubmission): Submission {
@@ -105,5 +106,6 @@ function fromPlatform(chatId: string, row: PlatformSubmission): Submission {
     started_at: row.startedAt,
     finished_at: row.completedAt,
     results: row.tests.map((test) => ({ ordinal: test.ordinal, verdict: test.verdict })),
+    hint: row.hint ?? null,
   };
 }

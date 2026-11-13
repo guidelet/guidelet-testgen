@@ -143,6 +143,8 @@ class ApiModelTests(unittest.TestCase):
             request_schema = schema["components"]["schemas"]["CreateJobRequest"]
             self.assertEqual(set(request_schema["required"]), {"problem_id", "statement"})
             app.state.jobs.shutdown()
+            # Stop the operations thread before the temp directory holding its SQLite file is removed.
+            app.state.judge_operations.shutdown()
 
 
 class JobManagerTests(unittest.TestCase):

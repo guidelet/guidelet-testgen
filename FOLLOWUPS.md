@@ -17,6 +17,12 @@ trong đợt refactor ngày 11/11/2026 (nhánh `testgen-refactor`).
 
 ## Kỹ thuật
 
+- **KtoxzJudge hai bản**: `apps/` (bản đang chạy) và repo riêng
+  `D:/Github/KtoxzJudge` (dừng ở 25/10). Nhánh `claude_refactor` chỉ sửa
+  `apps/`; cần quyết định lưu trữ bản kia.
+- **Chat cũ**: luồng `/v1/chats/{id}/submissions` của Testcase API vẫn còn nhưng
+  web không gọi nữa (đã chuyển sang Platform). Xóa sau khi xác nhận.
+
 - **C1, P7** (một phần): `pipeline`, `judge`, `sandbox`, `oracle` đã được kiểm
   bằng Pydantic qua `testgen.settings`; file sai thì dừng khi khởi động.
   `runtimes.json` và `config/experiment*/` vẫn dùng bộ kiểm riêng của chúng.

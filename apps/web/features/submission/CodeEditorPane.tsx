@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { hintPending } from "./HintPanel";
 import type { Chat } from "@/shared/api/types";
 import type { Submission, SubmissionLanguage } from "@/shared/api/types";
 import { productApi } from "@/shared/api/client";
@@ -39,14 +40,14 @@ export function CodeEditorPane({ chat }: { chat: Chat | null }) {
     setRequesting(false);
   }, [chat?.id]);
   useEffect(() => {
-    if (!submission || submission.status === "completed") return;
+    if (!submission || (submission.status === "completed" && !hintPending(submission.hint))) return;
     const timer = window.setInterval(() => {
       void productApi.getSubmission(submission.id, submission.chat_id)
         .then(setSubmission)
         .catch((error) => setSubmitError(error instanceof Error ? error.message : "Không đọc được kết quả"));
     }, 700);
     return () => window.clearInterval(timer);
-  }, [submission?.id, submission?.status]);
+  }, [submission?.id, submission?.status, submission?.hint?.status]);
 
   async function submitCode() {
     if (!chat?.submission_enabled || submitting) return;

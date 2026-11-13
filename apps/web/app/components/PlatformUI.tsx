@@ -1,6 +1,7 @@
 "use client";
 
 import ReactMarkdown from "react-markdown";
+import { HintPanel, hintPending, type SubmissionHint } from "@/features/submission/HintPanel";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -53,6 +54,7 @@ type Submission = {
   compileOutput: string | null;
   createdAt: string;
   tests: TestResult[];
+  hint?: SubmissionHint;
 };
 
 type User = {
@@ -259,7 +261,7 @@ export function ProblemWorkspace({ problemId }: { problemId: string }) {
   }, [problemId]);
 
   useEffect(() => {
-    if (!submission || terminalStatuses.has(submission.status)) return;
+    if (!submission || (terminalStatuses.has(submission.status) && !hintPending(submission.hint))) return;
     const timer = window.setInterval(async () => {
       try {
         const data = await apiRequest<{ submission: Submission }>(`/api/v1/submissions/${submission.id}`);
@@ -375,6 +377,7 @@ function ResultPanel({ submission, onOpen }: { submission: Submission | null; on
         {submission ? <div className="score-verdict"><strong>{submission.score} / {submission.maxScore}</strong><span className={verdictClass(submission.verdict || submission.status)}>{submission.verdict || submission.status}</span><button className="result-open-button" type="button" onClick={onOpen}>Mở bảng chấm</button></div> : <span className="muted">Chưa có lượt chấm</span>}
       </div>
       {submission?.compileOutput ? <pre className="compile-output">{submission.compileOutput}</pre> : null}
+      {submission && terminalStatuses.has(submission.status) ? <HintPanel hint={submission.hint} /> : null}
       {!submission ? <div className="empty-result"><span>⌁</span><p>Kết quả từng testcase sẽ xuất hiện ở bảng chấm trực tiếp.</p></div> : null}
     </section>
   );

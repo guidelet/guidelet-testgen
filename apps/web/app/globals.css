@@ -483,3 +483,9 @@ select:focus, input:focus, textarea:focus { border-color: var(--violet); box-sha
   .user-row { grid-template-columns: 1fr 110px; }
   .user-row .status-action, .user-row .text-action { grid-column: auto; }
 }
+
+/* Hint shown after judging (features/submission/HintPanel.tsx) */
+.hint-panel { margin: 14px 0 0; padding: 12px 14px; border-left: 3px solid var(--violet); background: var(--panel); color: var(--ink); }
+.hint-panel small { display: block; margin-bottom: 4px; color: var(--violet); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.hint-panel p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.hint-panel--pending, .hint-panel--muted { border-left-color: var(--line); color: var(--muted); }

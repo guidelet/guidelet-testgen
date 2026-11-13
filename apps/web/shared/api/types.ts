@@ -85,4 +85,5 @@ export type Submission = {
   started_at: string | null;
   finished_at: string | null;
   results: { ordinal: number; verdict: string }[];
+  hint?: { status: string; level: number | null; text: string | null } | null;
 };

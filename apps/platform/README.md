@@ -29,3 +29,27 @@ Chạy contract tests:
 ```powershell
 npm test
 ```
+
+## Luồng chấm và gợi ý
+
+```text
+web → platform :8080 (submissions, judge_jobs)
+    → judge worker → Testcase API :8000 POST /v1/judge/operations, poll tiến độ từng test
+    → ghi test_results ngay khi có verdict → verdict cuối
+    → bài không AC: hint_interactions PENDING → LLM service :8082 soạn gợi ý
+```
+
+- Worker cần `TESTGEN_API_URL` và `TESTGEN_API_KEY` (giống Testcase API).
+  Lỗi hạ tầng được thử lại `JUDGE_MAX_ATTEMPTS` lần (mặc định 3) trước khi
+  thành `IE`.
+- Bài sinh từ chat AI được nộp qua `POST /api/v1/chats/{chatId}/submissions`.
+  Platform kiểm quyền sở hữu chat, lấy suite đã chứng nhận từ
+  `/v1/chats/{id}/suite/export` và tạo một problem ẩn (`status = 'chat'`) cho
+  mỗi hash suite.
+- Gợi ý: đặt `HINT_MODEL` (model Ollama, `HINT_OLLAMA_URL` mặc định
+  `http://127.0.0.1:11434`) cho LLM service; không đặt thì gợi ý ở trạng thái
+  `DISABLED`. `HINT_POLICY_URL` (tùy chọn) là endpoint chính sách RL nhận
+  `{state}` và trả `{level: 1|2|3, policy}`; lỗi thì dùng chính sách luật.
+  Prompt chỉ chứa verdict từng test, không chứa dữ liệu test ẩn. Gợi ý chứa code
+  bị chặn (`BLOCKED`). Bảng `hint_interactions` lưu cấp, chính sách, trạng thái
+  người học, hash prompt và độ trễ để đánh giá.

@@ -214,6 +214,7 @@ def create_app(
     app.state.suite_publication = suite_publication
     app.state.submissions = submission_service
     app.state.submission_manager = submission_manager
+    app.state.judge_operations = judge_operations
 
     @app.middleware("http")
     async def bind_product_account(request: Request, call_next):

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { Submission } from "@/shared/api/types";
+import { HintPanel } from "./HintPanel";
 
 const verdictLabels: Record<string, string> = {
   AC: "Đúng", WA: "Sai đáp án", CE: "Lỗi biên dịch",
@@ -67,6 +68,7 @@ export function SubmissionLiveDialog({ open, submission, error, onClose }: {
             })}
           </div> : !error ? <p className="submission-live-wait">Đang gửi bài và tải danh sách testcase…</p> : null}
           {submission?.error || error ? <p className="submission-live-error" role="alert">{submission?.error || error}</p> : null}
+          {completed ? <HintPanel hint={submission.hint} /> : null}
         </div>
         <footer className="submission-live-foot"><span>Test ẩn chỉ hiển thị verdict.</span><button type="button" onClick={onClose}>{completed ? "Đóng" : "Tiếp tục trong nền"}</button></footer>
       </section>
