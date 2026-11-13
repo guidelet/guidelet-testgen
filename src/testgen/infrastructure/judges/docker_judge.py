@@ -14,6 +14,9 @@ from testgen.runtime import RuntimeCatalog
 from testgen.settings import load_sandbox_settings
 
 
+OUTPUT_LIMIT_MESSAGE = "output limit exceeded"
+
+
 class DockerJudge(Judge):
     def __init__(self, build_root: Path, catalog: RuntimeCatalog | None = None, sandbox_config: Path | None = None):
         self.build_root = build_root.resolve()
@@ -136,7 +139,8 @@ class DockerJudge(Judge):
         stderr = proc.stderr.decode("utf-8", errors="replace")
         return (
             proc.returncode,
-            stdout[: self.limits["stdout_limit_bytes"]],
+            # One extra character lets execute() detect overflow instead of judging a prefix.
+            stdout[: self.limits["stdout_limit_bytes"] + 1],
             stderr[: self.limits["stderr_limit_bytes"]],
             proc.returncode == 124,
             oom_killed,
@@ -183,4 +187,7 @@ class DockerJudge(Judge):
             return Result(solution.id, "TLE", case_id, out, err, memory_kb)
         if code == 125:
             return Result(solution.id, "INFRA", case_id, out, err, memory_kb)
+        if len(out) > self.limits["stdout_limit_bytes"]:
+            # Comparing a truncated prefix would accept wrong output (and store wrong expected output).
+            return Result(solution.id, "RE", case_id, "", OUTPUT_LIMIT_MESSAGE, memory_kb)
         return Result(solution.id, "PASS" if code == 0 else "RE", case_id, out, err, memory_kb)

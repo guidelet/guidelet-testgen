@@ -251,7 +251,7 @@ class NativeJudge(Judge):
                         pass
                     process.wait(timeout=2)
                 return_code = process.returncode
-            stdout = stdout_path.read_text(encoding="utf-8", errors="replace")[: self.limits["stdout_limit_bytes"]]
+            stdout = stdout_path.read_text(encoding="utf-8", errors="replace")[: self.limits["stdout_limit_bytes"] + 1]
             stderr = stderr_path.read_text(encoding="utf-8", errors="replace")[: self.limits["stderr_limit_bytes"]]
         except (OSError, subprocess.SubprocessError, ValueError) as error:
             return Result(solution.id, "INFRA", case_id, stderr=str(error))
@@ -259,6 +259,9 @@ class NativeJudge(Judge):
             shutil.rmtree(run_root, ignore_errors=True)
         if timed_out:
             return Result(solution.id, "TLE", case_id, stdout, stderr)
+        if len(stdout) >= self.limits["stdout_limit_bytes"]:
+            # The file-size rlimit stops writes at the limit; never judge a truncated prefix.
+            return Result(solution.id, "RE", case_id, "", "output limit exceeded")
         return Result(
             solution.id,
             "PASS" if return_code == 0 else "RE",

@@ -7,6 +7,6 @@
   "run_timeout_seconds": 5,
   "docker_startup_grace_seconds": 30,
   "container_cleanup_timeout_seconds": 15,
-  "stdout_limit_bytes": 65536,
+  "stdout_limit_bytes": 67108864,
   "stderr_limit_bytes": 8192
 }
