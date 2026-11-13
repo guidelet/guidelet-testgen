@@ -8,6 +8,7 @@ import math
 import re
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -361,29 +362,41 @@ class SolutionGenerationService(SolutionGenerator):
             validator_before = bool(payload["validator_python"].strip())
 
             round_feedback: list[str] = []
-            if missing_ac > 0:
-                tag = f"ac-batch-r{round_number}"
-                try:
-                    batch = ask_json(
+            # The AC batch and the validator are independent requests (the
+            # validator prompt only sees earlier rounds' feedback), so they are
+            # issued concurrently; merging stays sequential and in the original
+            # order so the payload is identical to a serial run.
+            ac_future = validator_future = None
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                if missing_ac > 0:
+                    ac_future = pool.submit(
+                        ask_json,
                         self.client,
                         TaskType.GENERATE_SOLUTIONS,
                         ac_batch_prompt(round_number, missing_ac),
                         label=f"sinh code AC/WA ({missing_ac} item) vòng {round_number}",
                     )
+                if not payload["validator_python"].strip():
+                    validator_future = pool.submit(
+                        ask_json,
+                        self.analysis_client,
+                        TaskType.GENERATE_VALIDATOR,
+                        validator_prompt(round_number),
+                        label=f"sinh validator vòng {round_number}",
+                    )
+            if ac_future is not None:
+                tag = f"ac-batch-r{round_number}"
+                try:
+                    batch = ac_future.result()
                 except (LLMTransportError, LLMResponseError, TimeoutError) as error:
                     round_feedback.append(f"{tag}: inference failed: {type(error).__name__}: {error}")
                 else:
                     self.store.write_json(output / (f"generation-round-{round_number:02d}-{tag}.json"), batch)
                     round_feedback.extend(merge_batch(batch, round_number, tag, True))
 
-            if not payload["validator_python"].strip():
+            if validator_future is not None:
                 try:
-                    batch = ask_json(
-                        self.analysis_client,
-                        TaskType.GENERATE_VALIDATOR,
-                        validator_prompt(round_number),
-                        label=f"sinh validator vòng {round_number}",
-                    )
+                    batch = validator_future.result()
                 except (LLMTransportError, LLMResponseError, TimeoutError) as error:
                     round_feedback.append(f"validator: inference failed: {type(error).__name__}: {error}")
                 else:
@@ -1302,7 +1315,8 @@ class SolutionGenerationService(SolutionGenerator):
             batches.extend(
                 group[index : index + witness_batch_size] for index in range(0, len(group), witness_batch_size)
             )
-        for batch_number, batch in enumerate(batches):
+
+        def run_batch(batch_number: int, batch: list[Solution]) -> None:
             batch_index = batch_number * witness_batch_size
             solution = batch[0]
             item_evidence = evidence.get(solution.id, {})
@@ -1430,7 +1444,7 @@ class SolutionGenerationService(SolutionGenerator):
             self.store.write_json(artifact, result)
             rows = result.get("witnesses", []) if isinstance(result, dict) else []
             if not isinstance(rows, list) or not rows:
-                continue
+                return
             batch_ids = {solution.id for solution in batch}
             for row in rows:
                 if not isinstance(row, dict) or row.get("solution_id") not in batch_ids:
@@ -1465,4 +1479,10 @@ class SolutionGenerationService(SolutionGenerator):
                     accepted.append(normalized + "\n")
                     if len(accepted) >= requested_candidates:
                         break
+
+        # Batches cover disjoint mutants and write disjoint artifacts, so their
+        # repair requests run concurrently; each merges only its own ids.
+        with ThreadPoolExecutor(max_workers=max(1, min(len(batches), 3))) as pool:
+            for future in [pool.submit(run_batch, number, batch) for number, batch in enumerate(batches)]:
+                future.result()
         return {key: value for key, value in proposals.items() if value}

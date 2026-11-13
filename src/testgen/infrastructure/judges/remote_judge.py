@@ -5,7 +5,9 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import subprocess
+import threading
 from pathlib import Path
 
 from testgen.domain import Result, Solution
@@ -14,7 +16,31 @@ from testgen.project_paths import SCRIPTS_DIR
 from testgen.runtime import RuntimeCatalog
 
 WORKER = SCRIPTS_DIR / "remote_judge_worker.py"
-REMOTE_WORKER = ".testgen_remote_judge_worker.py"
+
+
+def _remote_worker_name() -> str:
+    # Content-addressed, so a staged copy is never rewritten while another
+    # judge process is executing it (Windows refuses to overwrite a file that
+    # is open: two parallel runs staging one fixed name failed with EACCES).
+    digest = hashlib.sha256(WORKER.read_bytes()).hexdigest()[:12]
+    return f".testgen_remote_judge_worker-{digest}.py"
+
+
+# Reuse one SSH connection for every judge request: a fresh handshake costs
+# ~1 s per call (measured over Tailscale), a multiplexed call ~0.2 s, and one
+# problem issues 100+ calls.
+SSH_OPTIONS = [
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectTimeout=10",
+    "-o",
+    "ControlMaster=auto",
+    "-o",
+    "ControlPath=/tmp/testgen-ssh-%C",
+    "-o",
+    "ControlPersist=300",
+]
 
 
 class RemoteDockerJudge(DockerJudge):
@@ -25,25 +51,57 @@ class RemoteDockerJudge(DockerJudge):
         self.host = host
         self.run_id = hashlib.sha256(str(self.build_root).encode()).hexdigest()[:20]
         self._synced: set[str] = set()
-        try:
-            staged = subprocess.run(
-                ["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", str(WORKER), f"{host}:{REMOTE_WORKER}"],
+        self._compile_context = threading.local()
+        self.remote_worker = _remote_worker_name()
+        # "python" suits the Windows OpenSSH judge; Linux hosts often only ship python3.
+        self.remote_interpreter = os.environ.get("TESTGEN_REMOTE_PYTHON", "python")
+
+        def remote_python(code: str) -> subprocess.CompletedProcess:
+            # The snippet travels on stdin: Windows OpenSSH re-parses argv
+            # through cmd.exe, which mangles quoted ``python -c`` code.
+            return subprocess.run(
+                ["ssh", *SSH_OPTIONS, host, self.remote_interpreter, "-"],
+                input=code,
                 capture_output=True,
                 text=True,
                 timeout=30,
                 check=False,
             )
-        except (OSError, subprocess.TimeoutExpired) as exc:
+
+        installed = f"import os, sys\nsys.exit(0 if os.path.isfile({self.remote_worker!r}) else 3)\n"
+        try:
+            if remote_python(installed).returncode:
+                # Upload under a private name and rename into place, so no run
+                # ever executes a partially written worker.
+                partial = f"{self.remote_worker}.{self.run_id}.part"
+                staged = subprocess.run(
+                    ["scp", "-q", *SSH_OPTIONS, str(WORKER), f"{host}:{partial}"],
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                    check=False,
+                )
+                if staged.returncode:
+                    raise RuntimeError(staged.stderr.strip())
+                placed = remote_python(
+                    "import os\n"
+                    f"try:\n    os.replace({partial!r}, {self.remote_worker!r})\n"
+                    "except OSError:\n"
+                    f"    os.remove({partial!r})\n"
+                )
+                # A failed replace means a concurrent run installed the same
+                # content-addressed worker first; only its absence is an error.
+                if placed.returncode and remote_python(installed).returncode:
+                    raise RuntimeError(placed.stderr.strip() or "worker rename failed")
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             raise RuntimeError(f"Cannot stage judge worker on {host}: {exc}") from exc
-        if staged.returncode:
-            raise RuntimeError(f"Cannot stage judge worker on {host}: {staged.stderr.strip()}")
         self._request({"action": "probe"}, timeout=20)
 
     def _request(self, payload: dict, *, timeout: int) -> dict:
         payload = {**payload, "run_id": self.run_id}
         try:
             proc = subprocess.run(
-                ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", self.host, "python", REMOTE_WORKER],
+                ["ssh", *SSH_OPTIONS, self.host, self.remote_interpreter, self.remote_worker],
                 input=json.dumps(payload),
                 capture_output=True,
                 text=True,
@@ -72,6 +130,16 @@ class RemoteDockerJudge(DockerJudge):
                 timeout=600,
             )
 
+    def compile(self, solution: Solution) -> Result:
+        # Mark the single _run issued by DockerJudge.compile so the worker may
+        # reuse an identical earlier compile (same source, image and command).
+        context = self.__dict__.setdefault("_compile_context", threading.local())
+        context.active = True
+        try:
+            return super().compile(solution)
+        finally:
+            context.active = False
+
     def _run(
         self, image: str, source: Path, work: Path, command: str, input_text: str = "", *, timeout: float
     ) -> tuple[int, str, str, bool, bool, int | None]:
@@ -85,6 +153,14 @@ class RemoteDockerJudge(DockerJudge):
             "timeout": timeout,
             "limits": self.limits,
         }
+        if getattr(getattr(self, "_compile_context", None), "active", False):
+            files = list(source.iterdir())
+            if len(files) == 1 and files[0].is_file():
+                digest = hashlib.sha256()
+                for part in (image, command, files[0].name):
+                    digest.update(part.encode("utf-8") + b"\0")
+                digest.update(files[0].read_bytes())
+                payload["compile_cache_key"] = digest.hexdigest()
         if work_key not in self._synced:
             files = list(source.iterdir())
             if len(files) != 1 or not files[0].is_file():

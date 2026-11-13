@@ -1,0 +1,12 @@
+{
+  "exported_at": "2026-11-06T05:31:32.391254+00:00",
+  "model_id": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "model_revision": null,
+  "model_family": "qwen2",
+  "adapter": null,
+  "adapter_sha256": null,
+  "outtype": "q8_0",
+  "llama_cpp_commit": "67107ac34f62882d8b53ea41ad68010ea635b9be",
+  "gguf": "finetune/gguf/qwen2.5-coder-7b-base-q8_0.gguf",
+  "gguf_sha256": "ee945b1ea2ad7e25d697f2238beece36e7693facd699818fcf733f03235640a9"
+}

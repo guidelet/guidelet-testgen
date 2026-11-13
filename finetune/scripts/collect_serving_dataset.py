@@ -37,17 +37,19 @@ for path in (ROOT, Path(__file__).resolve().parent):
 from pydantic import ValidationError  # noqa: E402
 
 from collect_certified_dataset import (  # noqa: E402
-    HOLDOUT_PATH, Rejection, _assign_splits, _normalize_statement, _read_json,
-    _sha256_text, _write_jsonl,
+    HOLDOUT_PATH, TRAIN_EXCLUSIONS_PATH, Rejection, _assign_splits, _normalize_statement, _read_json,
+    _sha256_text, _write_jsonl, train_excluded_ids,
 )
 from dataset_isolation import Isolation  # noqa: E402
+from eval_isolation import IsolationGuard  # noqa: E402
 from serving_prompts import adaptive_messages, baseline_messages  # noqa: E402
+from testgen.generation.cases import CaseGenerationService  # noqa: E402
 from testgen.infrastructure.llm.ollama import _parse_json_locally  # noqa: E402
 from testgen.input_recipe import expand_input  # noqa: E402
-from testgen.llm_contract import TaskType  # noqa: E402
+from testgen.llm_contract import BRIEF_EXPLANATIONS_INSTRUCTION, TaskType  # noqa: E402
 from testgen.structured_output import dump_validated_response, response_model_for_task  # noqa: E402
 
-DATASET_VERSION = "serving-sft-v2"
+DATASET_VERSION = "serving-sft-v3"
 TASKS = (TaskType.GENERATE_BASELINE_CASES, TaskType.GENERATE_ADAPTIVE_CASES)
 BASELINE_LABEL = re.compile(r"^sinh baseline theo coverage \((\d+) test\)$")
 ADAPTIVE_LABEL = re.compile(r"^sinh testcase vòng (\d+) \((\d+) test\)$")
@@ -98,8 +100,39 @@ def _kept_cases(task: TaskType, rows: list[dict], certified: set[str]) -> tuple[
             continue
         if expanded.strip() not in certified:
             continue
-        kept.append({key: value for key, value in row.items() if key in fields})
+        case = {key: value for key, value in row.items() if key in fields}
+        if "coverage_evidence" in case:
+            case["coverage_evidence"] = _canonical_evidence(case["coverage_evidence"], expanded)
+        kept.append(case)
     return kept, proposed
+
+
+def _canonical_evidence(evidence: Any, input_text: str) -> list[dict]:
+    """Teach only evidence the pipeline would accept, in its canonical list form.
+
+    Teachers often key evidence by tag ({"tag_id": {...}}); the pipeline drops
+    that shape. Keyed objects are turned into list items, then the pipeline's
+    own verifier keeps only excerpts/facts that hold on the expanded stdin.
+    """
+    if isinstance(evidence, dict):
+        evidence = [{"tag": tag, **item} for tag, item in evidence.items() if isinstance(item, dict)]
+    return CaseGenerationService._normalize_coverage_evidence(evidence, input_text)
+
+
+def _single_brevity(content: Any) -> Any:
+    """Collapse the brevity rule that FallbackLLMClient appended twice before the fix.
+
+    Requests sent through the fallback client carried the suffix twice; the
+    fixed pipeline sends it once, which is the prompt the adapter is served.
+    """
+    doubled = BRIEF_EXPLANATIONS_INSTRUCTION * 2
+    while isinstance(content, str) and content.endswith(doubled):
+        content = content[:-len(BRIEF_EXPLANATIONS_INSTRUCTION)]
+    return content
+
+
+def _normalize_sent(messages: list[dict]) -> list[dict]:
+    return [{**m, "content": _single_brevity(m.get("content"))} for m in messages]
 
 
 def _messages_equal(left: list[dict], right: list[dict]) -> bool:
@@ -149,7 +182,7 @@ def collect_run(run_dir: Path, *, baseline_subsets: int = 0, subset_size: int = 
         if task not in TASKS:
             continue
         where = str(sidecar)
-        sent = meta.get("messages") or []
+        sent = _normalize_sent(meta.get("messages") or [])
         if meta.get("attempt", 1) != 1 or len(sent) != 2:
             rejections.append(Rejection("not_first_attempt", where))
             continue
@@ -200,7 +233,12 @@ def collect_run(run_dir: Path, *, baseline_subsets: int = 0, subset_size: int = 
             variants += [(subset, "subset") for subset in _baseline_subsets(
                 kept, subset_size, baseline_subsets, f"{seed}:{sidecar.name}")]
         for cases, variant in variants:
-            messages = sent if len(cases) == requested else render(len(cases))
+            try:
+                messages = sent if len(cases) == requested else render(len(cases))
+            except Exception as error:  # noqa: BLE001 - reject the variant, never crash the batch
+                rejections.append(Rejection("render_failed", where,
+                                            f"{variant} count={len(cases)}: {type(error).__name__}: {error}"))
+                continue
             completion = {"rationale": rationale if isinstance(rationale, str) else "",
                           "requested_count": len(cases), "cases": cases}
             try:
@@ -240,11 +278,12 @@ def collect_run(run_dir: Path, *, baseline_subsets: int = 0, subset_size: int = 
 
 def build_dataset(args: argparse.Namespace) -> dict:
     holdout = _read_json(HOLDOUT_PATH)
-    holdout_ids = {row["problem_id"] for row in holdout["problems"]}
+    holdout_ids = {row["problem_id"] for row in holdout["problems"]} | train_excluded_ids()
     holdout_hashes = {row["statement_sha256"] for row in holdout["problems"]}
     isolation = Isolation.load(args.isolation)
     run_dirs = sorted({path.parent for root in args.output_root for path in root.rglob("report.json")})
     samples, rejections = [], []
+    near_duplicates = IsolationGuard()
     groups: dict[str, set[str]] = defaultdict(set)
     for run_dir in run_dirs:
         statement = run_dir / "statement.md"
@@ -253,6 +292,9 @@ def build_dataset(args: argparse.Namespace) -> dict:
         report_id = (_read_json(run_dir / "report.json") or {}).get("problem_id")
         if report_id in holdout_ids or statement_hash in holdout_hashes:
             rejections.append(Rejection("evaluation_holdout", str(run_dir), str(report_id)))
+            continue
+        if statement.is_file() and near_duplicates.match(statement.read_text(encoding="utf-8")):
+            rejections.append(Rejection("evaluation_near_duplicate", str(run_dir), str(report_id)))
             continue
         metadata = _read_json(run_dir / "metadata.json") if (run_dir / "metadata.json").is_file() else None
         reason = isolation.blocked(report_id, statement.read_text(encoding="utf-8")
@@ -316,6 +358,8 @@ def build_dataset(args: argparse.Namespace) -> dict:
         },
         "config": {
             "evaluation_holdout_sha256": hashlib.sha256(HOLDOUT_PATH.read_bytes()).hexdigest(),
+            "train_exclusions_sha256": (hashlib.sha256(TRAIN_EXCLUSIONS_PATH.read_bytes()).hexdigest()
+                                        if TRAIN_EXCLUSIONS_PATH.is_file() else None),
             "seed": args.seed, "validation_ratio": args.validation_ratio,
             "test_ratio": args.test_ratio, "max_per_problem_task": args.max_per_problem_task,
             "baseline_subsets": args.baseline_subsets, "subset_size": args.subset_size,

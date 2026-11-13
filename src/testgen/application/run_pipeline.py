@@ -5,18 +5,6 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from testgen.application.refinement import RefinementPolicy, RefinementRunner
-from testgen.application.resume_run import ResumeRun
-from testgen.certification.mutant_pool import MutantPoolBuilder, MutantPoolPolicy
-from testgen.certification.mutants import MutantCertification
-from testgen.certification.reference_pool import ReferencePoolBuilder
-from testgen.certification.references import ReferenceCertification
-from testgen.checker import Checker, checker_from_profile
-from testgen.checkers.generated_python import (
-    GeneratedCheckerSafetyError,
-    strip_unused_imports,
-    validate_generated_checker_source,
-)
 from testgen.coverage import coverage_summary, normalize_test_model
 from testgen.domain import (
     Case,
@@ -40,6 +28,20 @@ from testgen.progress import ConsoleProgress
 from testgen.reporting.report_builder import build_report
 from testgen.suite import case_record, suite_lock
 from testgen.throttle import EndpointBusyError
+
+from ..application.refinement import RefinementPolicy, RefinementRunner
+from ..application.resume_run import ResumeRun
+from ..certification.mutant_pool import MutantPoolBuilder, MutantPoolPolicy
+from ..certification.mutants import MutantCertification
+from ..certification.reference_pool import ReferencePoolBuilder
+from ..certification.references import ReferenceCertification
+from ..checker import Checker, checker_from_profile
+from ..checkers.generated_python import (
+    GeneratedCheckerSafetyError,
+    accepts_reads_expected,
+    strip_unused_imports,
+    validate_generated_checker_source,
+)
 
 DEGRADABLE_PIPELINE_ERRORS = (
     LLMTransportError,
@@ -93,6 +95,7 @@ class RunPipeline:
         fixed_case_quota: bool = False,
         early_stop: bool = True,
         metadata_limits: dict | None = None,
+        prefetch_baseline: bool = False,
     ):
         if not 1 <= batch_size <= 32:
             raise ValueError("batch_size must be 1..32")
@@ -142,6 +145,9 @@ class RunPipeline:
         self.top_up_rounds = top_up_rounds
         self.fixed_case_quota = fixed_case_quota
         self.early_stop = early_stop
+        # Speculatively request the spec-only baseline cases while the
+        # reference/mutant pools are built. Needs >=2 concurrent LLM slots.
+        self.prefetch_baseline = prefetch_baseline
         self.critical_coverage_target = critical_coverage_target
         self.normal_coverage_target = normal_coverage_target
         self.stall_rounds_to_stop = stall_rounds_to_stop
@@ -175,6 +181,14 @@ class RunPipeline:
                         "The generated test model requires an audited problem-local "
                         "checker, but checker provisioning did not produce one."
                     )
+            elif self.checker.input_aware:
+                # A certified problem-local checker (generated from the statement or
+                # restored on resume) already validates against the input; a
+                # single-answer test model must not downgrade it to token equality.
+                self._log(
+                    f"Giữ checker {self.checker.kind} đã chứng nhận; bỏ qua "
+                    f"checker {spec.get('kind', 'TOKEN')} từ test model"
+                )
             else:
                 kind = spec.get("kind", "TOKEN")
                 if kind == "TOKEN" and not spec.get("case_sensitive", True):
@@ -270,6 +284,11 @@ class RunPipeline:
                 continue
             try:
                 source = self._checker_source(candidate.get("checker_python") if isinstance(candidate, dict) else None)
+                if requires_expected_output and not accepts_reads_expected(source):
+                    # Declaring the reference output as needed but never reading it
+                    # is a harmless over-declaration; the stricter contract (no
+                    # expected) is what the source actually implements.
+                    requires_expected_output = False
                 validate_generated_checker_source(source, allow_expected=requires_expected_output)
             except (CheckerProvisioningError, GeneratedCheckerSafetyError) as error:
                 last_reason = str(error)
@@ -301,11 +320,15 @@ class RunPipeline:
                 }
             )
             probes = []
+            failures: list[str] = []
             accepted = True
             for index, (input_text, expected) in enumerate(official_samples, 1):
                 checker_expected = expected if requires_expected_output else None
                 official_ok = checker.accepts_case(expected, checker_expected, input_text)
                 deterministic_ok = checker.accepts_case(expected, checker_expected, input_text)
+                # Judges ignore trailing whitespace; a checker that does not would
+                # reject correct oracle outputs ending in a blank line.
+                padded_ok = checker.accepts_case(expected.rstrip() + "\n\n", checker_expected, input_text)
                 invalid_outputs = [
                     "__invalid_output__\n",
                     expected.rstrip() + "\n__extra_invalid_token__\n",
@@ -313,13 +336,31 @@ class RunPipeline:
                 rejected_invalid = [
                     not checker.accepts_case(value, checker_expected, input_text) for value in invalid_outputs
                 ]
-                row_ok = official_ok and deterministic_ok and all(rejected_invalid)
+                row_ok = official_ok and deterministic_ok and padded_ok and all(rejected_invalid)
                 accepted = accepted and row_ok
+                # Say exactly which probe failed so the next attempt can fix it;
+                # a bare "failed probes" made the model repeat the same mistake.
+                if not official_ok:
+                    failures.append(f"sample {index}: rejected the official output, which is a valid answer")
+                elif not deterministic_ok:
+                    failures.append(f"sample {index}: verdict changed on a repeated call")
+                elif not padded_ok:
+                    failures.append(
+                        f"sample {index}: rejected the official output followed by a "
+                        "trailing blank line; ignore trailing whitespace"
+                    )
+                for value, rejected in zip(invalid_outputs, rejected_invalid, strict=True):
+                    if not rejected:
+                        failures.append(
+                            f"sample {index}: accepted invalid output {value!r}; "
+                            "read actual to the end and reject unknown or extra tokens"
+                        )
                 probes.append(
                     {
                         "sample": index,
                         "official_output_accepted": official_ok,
                         "deterministic_repeat_accepted": deterministic_ok,
+                        "trailing_whitespace_accepted": padded_ok,
                         "invalid_outputs_rejected": rejected_invalid,
                         "passed": row_ok,
                     }
@@ -345,7 +386,7 @@ class RunPipeline:
                     "trust=generated_unreviewed)"
                 )
                 return
-            last_reason = "generated checker failed official/negative probes"
+            last_reason = "generated checker failed official/negative probes: " + "; ".join(failures[:4])
             rejection_feedback.append(
                 {
                     "attempt": attempt,
@@ -358,6 +399,45 @@ class RunPipeline:
             f"Could not certify an LLM-generated output checker after 3 attempts: "
             f"{last_reason}. Inspect {certification_path}"
         )
+
+    def _start_baseline_prefetch(self, statement: str, test_model: dict):
+        """Start the iteration-0 baseline request early, keyed by its bounds.
+
+        The baseline prompt depends only on the statement, test model and the
+        accepted-case bounds. The bounds also depend on the development mutant
+        count, which is unknown until the mutant pool is built, so it is
+        guessed as ``minimum_verified_mutants``. RefinementRunner uses the
+        result only when the real bounds match; otherwise it discards it and
+        issues the normal request, so behavior is never changed, only timing.
+        """
+        if not self.prefetch_baseline or self.case_generator is None:
+            return None
+        from concurrent.futures import ThreadPoolExecutor
+
+        from ..policies import dynamic_case_bounds
+
+        uncovered = len(coverage_summary(test_model, [])["uncovered_critical"])
+        if self.fixed_case_quota:
+            bounds = (self.base_cases_per_round, self.base_cases_per_round)
+        else:
+            bounds = dynamic_case_bounds(
+                self.base_cases_per_round,
+                self.minimum_verified_mutants,
+                None,
+                uncovered_critical=uncovered,
+            )
+        executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="baseline-prefetch")
+        future = executor.submit(
+            self.case_generator.generate_baseline,
+            statement,
+            test_model,
+            0,
+            bounds[0],
+            bounds[1],
+        )
+        executor.shutdown(wait=False)
+        self._log(f"Sinh trước baseline song song (quota {bounds[0]}–{bounds[1]})")
+        return bounds, future
 
     def _restore_generated_checker(self, output: Path) -> bool:
         checker_path = output / "generated" / "output_checker.py"
@@ -848,6 +928,7 @@ class RunPipeline:
             all_compiles,
             official_samples,
         )
+        baseline_prefetch = self._start_baseline_prefetch(statement, test_model)
         reference_pool = ReferencePoolBuilder(
             self.solution_generator, self.execution, self.references, self.store
         ).build(statement, generated, candidates, all_compiles, official_samples)
@@ -892,6 +973,7 @@ class RunPipeline:
                 early_stop=self.early_stop,
             ),
             store=self.store,
+            baseline_prefetch=baseline_prefetch,
         ).run(
             problem_id,
             statement,

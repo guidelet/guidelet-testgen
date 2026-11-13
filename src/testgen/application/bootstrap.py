@@ -178,6 +178,7 @@ def build_pipeline(
             raw_output_dir=output / "llm-raw" / "ollama",
             post_request_cooldown_seconds=args.ollama_throttle,
             timeout_cooldown_seconds=args.ollama_timeout_cooldown,
+            max_concurrent_requests=getattr(args, "ollama_parallel", None),
         )
         finetuned_client = OllamaClient(
             args.llama_server_url,
@@ -190,6 +191,7 @@ def build_pipeline(
             max_output_tokens=args.llama_server_max_tokens,
             post_request_cooldown_seconds=args.ollama_throttle,
             timeout_cooldown_seconds=args.ollama_timeout_cooldown,
+            max_concurrent_requests=getattr(args, "ollama_parallel", None),
         )
         client = TaskRoutingLLMClient(
             general_client,
@@ -210,6 +212,7 @@ def build_pipeline(
             max_output_tokens=args.llama_server_max_tokens,
             post_request_cooldown_seconds=args.ollama_throttle,
             timeout_cooldown_seconds=args.ollama_timeout_cooldown,
+            max_concurrent_requests=getattr(args, "ollama_parallel", None),
         )
     else:
         primary = OllamaClient(
@@ -221,6 +224,7 @@ def build_pipeline(
             raw_output_dir=output / "llm-raw" / "primary",
             post_request_cooldown_seconds=args.ollama_throttle,
             timeout_cooldown_seconds=args.ollama_timeout_cooldown,
+            max_concurrent_requests=getattr(args, "ollama_parallel", None),
         )
         fallback_clients: list[tuple[str, object]] = [(f"Ollama/{args.ollama_model}", primary)]
         if args.llm_fallback and args.ollama_fallback_model != args.ollama_model:
@@ -236,6 +240,7 @@ def build_pipeline(
                         raw_output_dir=output / "llm-raw" / "nemotron",
                         post_request_cooldown_seconds=args.ollama_throttle,
                         timeout_cooldown_seconds=args.ollama_timeout_cooldown,
+                        max_concurrent_requests=getattr(args, "ollama_parallel", None),
                     ),
                 )
             )
@@ -362,6 +367,11 @@ def build_pipeline(
         auto_checker=auto_checker,
         auto_sandbox=auto_sandbox,
         metadata_limits=metadata_limits,
+        prefetch_baseline=(
+            experiment_router is None
+            and getattr(args, "ollama_parallel", 1) > 1
+            and args.model in {"ollama", "llama-server"}
+        ),
         fixed_case_quota=(experiment_router is not None and args.experiment_arm.budget.fixed_case_quota),
         early_stop=(experiment_router is None or args.experiment_arm.budget.early_stop),
     )

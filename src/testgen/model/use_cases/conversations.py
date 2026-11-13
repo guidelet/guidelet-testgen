@@ -5,8 +5,8 @@ from __future__ import annotations
 import logging
 import os
 import uuid
-from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from testgen.model.entities import Chat, ChatMessage, ChatRole
@@ -148,9 +148,7 @@ class ConversationService:
             total_chars = 0
             if hasattr(self.responder, "stream_reply"):
                 if attachment:
-                    chunks = self.responder.stream_reply(
-                        chat, messages, memory, prior_chats, learner_code=attachment
-                    )
+                    chunks = self.responder.stream_reply(chat, messages, memory, prior_chats, learner_code=attachment)
                 else:
                     chunks = self.responder.stream_reply(chat, messages, memory, prior_chats)
             else:
@@ -197,7 +195,7 @@ class ConversationService:
         return self.repository.list_run_events(run_id, after_id)
 
     def cancel(self, chat_id: str, run_id: str) -> dict:
-        self.run(chat_id, run_id)  # raises when the run does not belong to the chat
+        self.run(chat_id, run_id)
         for state in ("queued", "running"):
             if self.repository.transition_run(run_id, state, "canceled"):
                 break

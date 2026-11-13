@@ -13,7 +13,6 @@ from testgen.domain import Judge, Result, Solution
 from testgen.runtime import RuntimeCatalog
 from testgen.settings import load_sandbox_settings
 
-
 OUTPUT_LIMIT_MESSAGE = "output limit exceeded"
 
 

@@ -50,6 +50,20 @@ def strip_unused_imports(source: str) -> str:
     return ast.unparse(tree) + "\n"
 
 
+def accepts_reads_expected(source: str) -> bool:
+    """True when ``accepts`` reads its ``expected`` argument (False if unparsable)."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return False
+    return any(
+        isinstance(node, ast.Name) and node.id == "expected" and isinstance(node.ctx, ast.Load)
+        for definition in tree.body
+        if isinstance(definition, ast.FunctionDef) and definition.name == "accepts"
+        for node in ast.walk(definition)
+    )
+
+
 _BANNED_NAMES = {
     "__import__",
     "breakpoint",
@@ -107,7 +121,9 @@ def validate_generated_checker_source(source: str, *, allow_expected: bool = Fal
             raise GeneratedCheckerSafetyError(f"checker contains forbidden syntax: {type(node).__name__}")
         if isinstance(node, ast.Name) and node.id in _BANNED_NAMES:
             raise GeneratedCheckerSafetyError(f"checker uses forbidden name: {node.id}")
-        if isinstance(node, ast.Name) and node.id.startswith("_"):
+        # Plain local names such as ``_`` (``for _ in range(n)``) are harmless; only
+        # dunder names reach interpreter internals (``__builtins__``, ``__import__``).
+        if isinstance(node, ast.Name) and node.id.startswith("__"):
             raise GeneratedCheckerSafetyError(f"checker uses private name: {node.id}")
         if isinstance(node, ast.Attribute) and node.attr.startswith("_"):
             raise GeneratedCheckerSafetyError(f"checker uses private attribute: {node.attr}")

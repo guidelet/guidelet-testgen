@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02983",
+  "name": "AtCoder Beginner Contest 133 - Remainder Minimization 2019",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the minimum possible value of (i \\times j) \\mbox{ mod } 2019 when i and j are chosen under the given condition.",
+    "bundle_sources": 60
+  }
+}

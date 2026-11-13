@@ -51,7 +51,21 @@ def merged_checkpoint(model_id: str, revision: str | None, adapter: Path | None,
     model.save_pretrained(destination, safe_serialization=True)
     loader = AutoProcessor if family == "gemma4" else AutoTokenizer
     loader.from_pretrained(model_id, revision=revision).save_pretrained(destination)
+    if family in BPE_PADDED_FAMILIES:
+        # transformers 5 re-saves DeepSeek-Coder's tokenizer.json with a
+        # Metaspace pre-tokenizer, which tokenizes differently from the hub
+        # file. Keep the published tokenizer files instead.
+        from huggingface_hub import hf_hub_download
+        for name in ("tokenizer.json", "tokenizer_config.json"):
+            original = hf_hub_download(model_id, name, revision=revision)
+            (destination / name).write_bytes(Path(original).read_bytes())
     return destination
+
+
+# Families whose embedding matrix is padded past the tokenizer's vocabulary and
+# whose GGUF must use llama.cpp's padded BPE vocab path (see
+# convert_bpe_padded.py), mapped to their llama.cpp pre-tokenizer name.
+BPE_PADDED_FAMILIES = {"deepseek_coder": "deepseek-coder"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -81,7 +95,11 @@ def main(argv: list[str] | None = None) -> int:
         work = args.work_dir or Path(temporary) / "merged"
         work.mkdir(parents=True, exist_ok=True)
         merged_checkpoint(args.model_id, args.model_revision, args.adapter, family, work)
-        subprocess.run([sys.executable, str(converter), str(work), "--outfile", str(args.out),
+        convert = [sys.executable, str(converter)]
+        if family in BPE_PADDED_FAMILIES:
+            convert = [sys.executable, str(Path(__file__).resolve().parent / "convert_bpe_padded.py"),
+                       str(args.llama_cpp), BPE_PADDED_FAMILIES[family]]
+        subprocess.run([*convert, str(work), "--outfile", str(args.out),
                         "--outtype", args.outtype], check=True)
     llama_commit = subprocess.run(["git", "-C", str(args.llama_cpp), "rev-parse", "HEAD"],
                                   capture_output=True, text=True).stdout.strip() or None

@@ -1,0 +1,52 @@
+{
+  "$comment": "CH2 fine-tune matrix v3 (serving-sft-v3 data, docs/finetune-plan-v3.md). Every family gets the same data split, LoRA shape, effective batch, epochs, seed and the same 3-point learning-rate sweep; the run with the lowest validation loss per family is the one exported. Edit only 'paths' for your machine.",
+  "matrix_id": "sft-v3",
+  "paths": {
+    "train_file": "finetune/data/processed/v3/train.jsonl",
+    "validation_file": "finetune/data/processed/v3/validation.jsonl",
+    "artifacts_root": "finetune/artifacts/sft-v3"
+  },
+  "shared": {
+    "tiers": "gold",
+    "max_length": 8192,
+    "overlong_policy": "drop",
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "epochs": 2,
+    "batch_size": 1,
+    "gradient_accumulation_steps": 16,
+    "warmup_ratio": 0.03,
+    "weight_decay": 0.01,
+    "eval_steps": 25,
+    "save_steps": 25,
+    "seed": 3407
+  },
+  "learning_rates": [
+    5e-05,
+    0.0001,
+    0.0002
+  ],
+  "models": [
+    {
+      "name": "gemma4-e4b",
+      "model_id": "google/gemma-4-E4B-it",
+      "overrides": {
+        "max_length": 6144
+      },
+      "$comment": "262k-token vocabulary: the 7.9k-token sample OOMs on 48 GB at 8192; 6144 drops 2 of 550 train samples."
+    },
+    {
+      "name": "qwen2.5-coder-7b",
+      "model_id": "Qwen/Qwen2.5-Coder-7B-Instruct"
+    },
+    {
+      "name": "llama3.1-8b",
+      "model_id": "meta-llama/Llama-3.1-8B-Instruct"
+    },
+    {
+      "name": "seed-coder-8b",
+      "model_id": "ByteDance-Seed/Seed-Coder-8B-Instruct"
+    }
+  ]
+}

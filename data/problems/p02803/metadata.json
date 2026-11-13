@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02803",
+  "name": "AtCoder Beginner Contest 151 - Maze Master",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the maximum possible number of moves Aoki has to make.",
+    "bundle_sources": 60
+  }
+}

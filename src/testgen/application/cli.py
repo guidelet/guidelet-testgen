@@ -213,6 +213,13 @@ def main() -> None:
         help="Quiet seconds after an Ollama request fully completes",
     )
     parser.add_argument(
+        "--ollama-parallel",
+        type=int,
+        default=settings.get("ollama_parallel_requests", 1),
+        help="Concurrent requests per Ollama endpoint; set to the server's "
+        "OLLAMA_NUM_PARALLEL (1 keeps strictly serial requests)",
+    )
+    parser.add_argument(
         "--ollama-timeout-cooldown",
         type=float,
         default=settings.get("ollama_timeout_cooldown_seconds", 60),
@@ -424,6 +431,7 @@ def main() -> None:
             "llm_seed": 42 if args.model in {"ollama", "task-router", "llama-server"} else None,
             "ollama_post_request_cooldown_seconds": args.ollama_throttle,
             "ollama_timeout_cooldown_seconds": args.ollama_timeout_cooldown,
+            "ollama_parallel_requests": args.ollama_parallel,
             "llm_fallback_chain": (
                 [args.ollama_model]
                 + (

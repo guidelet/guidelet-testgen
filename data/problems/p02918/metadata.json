@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02918",
+  "name": "AtCoder Beginner Contest 140 - Face Produces Unhappiness",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the maximum possible number of happy people after at most K operations.",
+    "bundle_sources": 60
+  }
+}

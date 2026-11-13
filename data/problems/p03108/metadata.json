@@ -1,0 +1,11 @@
+{
+  "problem_id": "p03108",
+  "name": "AtCoder Beginner Contest 120 - Decayed Bridges",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "In the order i = 1, 2, ..., M, print the inconvenience just after the i-th bridge collapses. Note that the answer may not fit into a 32-bit integer type.",
+    "bundle_sources": 60
+  }
+}

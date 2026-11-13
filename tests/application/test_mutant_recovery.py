@@ -6,10 +6,10 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
+from testgen.application.run_pipeline import RunPipeline as Pipeline
 from testgen.checker import checker_from_profile
 from testgen.domain import Result, Solution
 from testgen.llm_contract import LLMTransportError
-from testgen.pipeline import Pipeline
 from tests.application.test_pipeline import FakeCases, FakeJudge, FakeSolutions
 
 ROOT = Path(__file__).resolve().parents[2]

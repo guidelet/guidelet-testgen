@@ -1,0 +1,11 @@
+{
+  "problem_id": "p03077",
+  "name": "AtCoder Beginner Contest 123 - Five Transportations",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the minimum time required for all of the people to reach City 6, in minutes.",
+    "bundle_sources": 60
+  }
+}

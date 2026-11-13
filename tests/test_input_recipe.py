@@ -1,5 +1,6 @@
 import unittest
 
+from testgen.generation.cases import CaseGenerationService as OllamaCaseGenerator
 from testgen.input_recipe import (
     COMPACT_RETRY_INSTRUCTION,
     INPUT_RECIPE_INSTRUCTION,
@@ -8,7 +9,6 @@ from testgen.input_recipe import (
     expand_input,
     expand_input_field,
 )
-from testgen.ollama import OllamaCaseGenerator
 
 
 class InputRecipeTests(unittest.TestCase):

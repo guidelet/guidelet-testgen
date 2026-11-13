@@ -14,8 +14,10 @@ from unittest.mock import patch
 
 from testgen.coverage import TestModelResponse
 from testgen.domain import Solution
+from testgen.generation.cases import CaseGenerationService as OllamaCaseGenerator
+from testgen.generation.solutions import SolutionGenerationService as OllamaSolutionGenerator
+from testgen.infrastructure.llm.ollama import OllamaClient
 from testgen.llm_contract import LLMRequest, TaskType
-from testgen.ollama import OllamaCaseGenerator, OllamaClient, OllamaSolutionGenerator
 from testgen.progress import ConsoleProgress
 from testgen.throttle import (
     EndpointBusyError,
@@ -94,7 +96,7 @@ class OllamaJsonTests(unittest.TestCase):
         default_prompt_throttle._last_dispatch = None
         reset_endpoint_request_gates()
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_retries_transient_bad_gateway(self, urlopen) -> None:
         urlopen.side_effect = [
             urllib.error.HTTPError("http://ollama.test/api/chat", 502, "Bad Gateway", {}, None),
@@ -109,7 +111,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(client.ask_json("prompt"), {"cases": []})
         self.assertEqual(urlopen.call_count, 2)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_retries_remote_disconnect(self, urlopen) -> None:
         urlopen.side_effect = [
             http.client.RemoteDisconnected("closed without response"),
@@ -124,7 +126,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(client.ask_json("prompt"), {"cases": []})
         self.assertEqual(urlopen.call_count, 2)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_does_not_retry_bad_request(self, urlopen) -> None:
         urlopen.side_effect = urllib.error.HTTPError("http://ollama.test/api/chat", 400, "Bad Request", {}, None)
         client = OllamaClient(
@@ -137,7 +139,7 @@ class OllamaJsonTests(unittest.TestCase):
             client.ask_json("prompt")
         self.assertEqual(urlopen.call_count, 1)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_test_model_uses_pydantic_schema_as_ollama_format(self, urlopen) -> None:
         urlopen.return_value = response(json.dumps(valid_test_model()))
         client = OllamaClient("http://ollama.test", "model")
@@ -150,7 +152,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(result["model_version"], 1)
         self.assertEqual(result["coverage_obligations"][0]["id"], "minimum-n")
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_openai_style_uses_strict_pydantic_json_schema(self, urlopen) -> None:
         urlopen.return_value = openai_response(json.dumps(valid_test_model()))
         client = OllamaClient("http://llama.test", "model", api_style="openai")
@@ -171,7 +173,7 @@ class OllamaJsonTests(unittest.TestCase):
             TestModelResponse.model_json_schema(),
         )
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_pydantic_validation_failure_retries_test_model(self, urlopen) -> None:
         invalid = valid_test_model()
         del invalid["variables"][0]["domain"]
@@ -202,7 +204,7 @@ class OllamaJsonTests(unittest.TestCase):
         reason = OllamaSolutionGenerator._source_quality_error("Python", repeated)
         self.assertIn("decoder repetition loop", reason)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_reference_response_attaches_unambiguous_typed_source_fences(self, urlopen) -> None:
         metadata = {
             "correct": [
@@ -233,7 +235,7 @@ class OllamaJsonTests(unittest.TestCase):
         parse_event = [row for row in progress._latency_events if row["component"] == "ollama.parse"][0]
         self.assertIn("attached_typed_source_fences", parse_event["repair_mode"])
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_reference_fence_repair_refuses_ambiguous_mapping(self, urlopen) -> None:
         invalid = {
             "correct": [{"language": "Python", "strategy_id": "missing"}],
@@ -265,7 +267,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(result["correct"][0]["code"], "print(2)\n")
         self.assertEqual(urlopen.call_count, 2)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_reference_response_truncates_optional_metadata_not_source(self, urlopen) -> None:
         raw = {
             "correct": [
@@ -290,7 +292,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(result["correct"][0]["code"], "print(1)\n")
         self.assertEqual(urlopen.call_count, 1)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_source_retry_discards_large_degenerate_response(self, urlopen) -> None:
         bad = '{"correct":[{"code":"' + ("REPEATED_GARBAGE " * 100)
         valid = {
@@ -314,7 +316,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(retry_payload["temperature"], 0.15)
         self.assertEqual(retry_payload["repeat_penalty"], 1.12)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_source_runaway_salvages_complete_candidate_without_retry(self, urlopen) -> None:
         valid = {"language": "Python", "code": "print(1)\n"}
         repeated_line = "# repeated speculative reasoning that must not be emitted"
@@ -667,7 +669,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(len(plan["cases"]), 1)
         self.assertGreater(len(plan["cases"][0]["input"]), 2000)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_test_model_retry_keeps_original_problem_and_requires_full_shape(self, urlopen) -> None:
         incomplete = '{"input_grammar":"N\\n"}'
         complete = {
@@ -705,7 +707,7 @@ class OllamaJsonTests(unittest.TestCase):
             {"role": "assistant", "content": incomplete},
         )
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_llama_server_uses_openai_chat_endpoint(self, urlopen) -> None:
         urlopen.return_value = openai_response('{"cases":[]}')
         result = OllamaClient("http://llama.test", "gemma-local", api_style="openai").ask_json(
@@ -717,13 +719,13 @@ class OllamaJsonTests(unittest.TestCase):
         payload = json.loads(request.data)
         self.assertEqual(payload["model"], "gemma-local")
         self.assertEqual(payload["temperature"], 0)
-        self.assertEqual(payload["max_tokens"], 32768)
+        self.assertEqual(payload["max_tokens"], 12288)
         self.assertEqual(payload["response_format"], {"type": "json_object"})
         self.assertEqual(payload["chat_template_kwargs"], {"enable_thinking": False})
         self.assertNotIn("format", payload)
 
     @patch("testgen.infrastructure.llm.ollama.time.sleep")
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_transient_gateway_error_is_retried(self, urlopen, sleep) -> None:
         urlopen.side_effect = [
             urllib.error.HTTPError(
@@ -748,7 +750,7 @@ class OllamaJsonTests(unittest.TestCase):
         sleep.assert_called_once_with(0.5)
 
     @patch("testgen.infrastructure.llm.ollama.time.sleep")
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_remote_disconnect_is_retried(self, urlopen, sleep) -> None:
         urlopen.side_effect = [
             http.client.RemoteDisconnected("closed"),
@@ -764,7 +766,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(result, {"cases": []})
         self.assertEqual(urlopen.call_count, 2)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_openai_api_key_is_sent_as_bearer_token(self, urlopen) -> None:
         urlopen.return_value = openai_response('{"cases":[]}')
         OllamaClient(
@@ -804,7 +806,7 @@ class OllamaJsonTests(unittest.TestCase):
             "subtract two at an occupied intersection",
         )
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_retries_malformed_json_with_repair_context(self, urlopen) -> None:
         urlopen.side_effect = [
             response('{"analysis":"missing quote}'),
@@ -831,7 +833,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertIn('{"analysis":"repaired"}', stderr.getvalue())
         self.assertIn("LLM OUTPUT END", stderr.getvalue())
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_case_json_retry_discards_raw_and_requires_compact_recipe(self, urlopen) -> None:
         oversized_invalid = '{"cases":[{"input":"' + ("2 " * 5000)
         urlopen.side_effect = [
@@ -850,7 +852,9 @@ class OllamaJsonTests(unittest.TestCase):
 
         self.assertEqual(result, {"cases": []})
         second = json.loads(urlopen.call_args_list[1].args[0].data)
-        self.assertEqual(second["options"]["num_predict"], 32768)
+        first = json.loads(urlopen.call_args_list[0].args[0].data)
+        self.assertEqual(second["options"]["num_predict"], 12288)
+        self.assertEqual(first["options"]["num_predict"], 12288)
         retry_text = second["messages"][-1]["content"]
         self.assertIn("ORIGINAL CASE TASK", second["messages"][1]["content"])
         self.assertIn("input_parts", retry_text)
@@ -859,7 +863,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertIn("at most 256 characters", retry_text)
         self.assertNotIn("2 2 2 2 2 2", retry_text)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_logs_response_label_and_full_content_to_stderr(self, urlopen) -> None:
         urlopen.return_value = response('{"cases":[],"answer":"full response"}')
         stderr = io.StringIO()
@@ -878,7 +882,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(components["ollama.parse"]["count"], 1)
         self.assertEqual(components["ollama.output_log"]["count"], 1)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_passes_configured_timeout_to_each_http_request(self, urlopen) -> None:
         urlopen.return_value = response('{"cases":[]}')
         OllamaClient("http://ollama.test", "model", timeout_seconds=37).ask_json(
@@ -886,7 +890,7 @@ class OllamaJsonTests(unittest.TestCase):
         )
         self.assertEqual(urlopen.call_args.kwargs["timeout"], 37)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_enforces_hard_wall_clock_timeout(self, urlopen) -> None:
         release = threading.Event()
 
@@ -912,7 +916,7 @@ class OllamaJsonTests(unittest.TestCase):
             release.set()
         self.assertLess(time.monotonic() - started, 1.5)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_timeout_does_not_retry_the_same_ollama_endpoint(self, urlopen) -> None:
         calls = {"count": 0}
         release = threading.Event()
@@ -938,7 +942,7 @@ class OllamaJsonTests(unittest.TestCase):
             release.set()
         self.assertEqual(calls["count"], 1)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_timeout_does_not_wait_for_buffered_response_close(self, urlopen):
         reading = threading.Event()
         release = threading.Event()
@@ -965,7 +969,7 @@ class OllamaJsonTests(unittest.TestCase):
             release.set()
             buffered.close()
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_ollama_limits_completion_tokens(self, urlopen):
         for label in ("sinh mutant", "sinh baseline theo coverage"):
             with self.subTest(label=label):
@@ -974,7 +978,7 @@ class OllamaJsonTests(unittest.TestCase):
                 payload = json.loads(urlopen.call_args.args[0].data)
                 self.assertEqual(payload["options"]["num_predict"], 2048)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_late_response_is_closed_without_reading(self, urlopen):
         release = threading.Event()
         closed = threading.Event()
@@ -1004,7 +1008,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertTrue(closed.wait(1))
         self.assertEqual(reads, [])
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_timed_out_endpoint_rejects_second_model_without_queueing(self, urlopen) -> None:
         release = threading.Event()
         urlopen.side_effect = lambda *a, **k: (release.wait(5), response("{}"))[1]
@@ -1031,7 +1035,7 @@ class OllamaJsonTests(unittest.TestCase):
             release.set()
         self.assertEqual(urlopen.call_count, 1)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_repairs_raw_newlines_inside_json_strings_without_model_retry(self, urlopen) -> None:
         urlopen.return_value = response('{"code":"line one\nline two","validator":"ok\tvalue"}')
         progress = ConsoleProgress()
@@ -1044,7 +1048,7 @@ class OllamaJsonTests(unittest.TestCase):
         parse_events = [event for event in progress._latency_events if event["component"] == "ollama.parse"]
         self.assertTrue(parse_events[0]["locally_repaired"])
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_repairs_preamble_suffix_and_trailing_comma_without_retry(self, urlopen) -> None:
         urlopen.return_value = response('Here is the JSON:\n```json\n{"cases": [{"input": "1\\n",}],}\n```\nDone.')
         result = OllamaClient("http://ollama.test", "model").ask_json(
@@ -1053,7 +1057,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(result, {"cases": [{"input": "1\n"}]})
         self.assertEqual(urlopen.call_count, 1)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_wraps_root_array_for_known_task_without_retry(self, urlopen) -> None:
         urlopen.return_value = response('[{"code":"print(0)"}]')
         result = OllamaClient("http://ollama.test", "model").ask_json(
@@ -1062,7 +1066,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(result, {"wrong": [{"code": "print(0)"}]})
         self.assertEqual(urlopen.call_count, 1)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_mutant_retry_discards_long_raw_witness_and_requires_recipe(self, urlopen) -> None:
         oversized = '{"wrong":[{"witness_input":"' + ("1000 " * 500)
         urlopen.side_effect = [
@@ -1081,7 +1085,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertTrue(any("original mutant prompt" in message["content"] for message in retry["messages"]))
         self.assertNotIn("1000 1000 1000", retry_text)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_repair_witness_uses_repetition_guard_and_exact_retry_contract(self, urlopen) -> None:
         urlopen.side_effect = [
             response('{"witnesses":['),
@@ -1100,7 +1104,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertIn("exactly one short sentence of at most 160", retry_text)
         self.assertIn("Likely equivalent; fallback probe", retry_text)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_retries_valid_json_with_wrong_structure(self, urlopen) -> None:
         urlopen.side_effect = [
             response('{"answer": 1}'),
@@ -1114,7 +1118,7 @@ class OllamaJsonTests(unittest.TestCase):
         payload = json.loads(urlopen.call_args_list[1].args[0].data)
         self.assertIn("wrong structure", payload["messages"][-1]["content"])
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_parse_telemetry_distinguishes_syntax_shape_and_schema(self, urlopen) -> None:
         scenarios = [
             (
@@ -1161,7 +1165,7 @@ class OllamaJsonTests(unittest.TestCase):
                 retry = json.loads(urlopen.call_args_list[1].args[0].data)
                 self.assertIn(expected_kind, retry["messages"][-1]["content"])
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_salvages_valid_case_items_when_one_item_violates_schema(self, urlopen) -> None:
         valid_one = {
             "input_parts": ["1\n"],
@@ -1202,7 +1206,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(event["salvaged_items"], 2)
         self.assertEqual(event["dropped_items"], 1)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_salvages_valid_evidence_rows_without_retrying_whole_batch(self, urlopen) -> None:
         valid = {
             "case_index": 0,
@@ -1249,7 +1253,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(event["salvaged_items"], 1)
         self.assertEqual(event["dropped_items"], 1)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_salvages_complete_case_prefix_from_truncated_json(self, urlopen) -> None:
         valid_one = {
             "input_parts": ["1\n"],
@@ -1281,7 +1285,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(event["repair_mode"], "truncated_prefix")
         self.assertEqual(event["dropped_items"], 1)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_runaway_response_salvages_prefix_without_retry(self, urlopen) -> None:
         valid_case = {
             "input_parts": ["1\n"],
@@ -1304,7 +1308,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(event["status"], "salvaged")
         self.assertEqual(event["original_error_kind"], "runaway_repetition")
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_runaway_without_complete_case_returns_empty_without_retry(self, urlopen) -> None:
         urlopen.return_value = response('{"cases":[{"input_parts":["' + ("x " * 600))
         progress = ConsoleProgress()
@@ -1321,7 +1325,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(event["status"], "runaway_repetition")
         self.assertTrue(event["circuit_breaker"])
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_salvage_does_not_hide_unknown_root_fields(self, urlopen) -> None:
         valid_case = {
             "input_parts": ["1\n"],
@@ -1340,7 +1344,7 @@ class OllamaJsonTests(unittest.TestCase):
         self.assertEqual(result, {"cases": []})
         self.assertEqual(urlopen.call_count, 2)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_persists_raw_response_for_diagnosis(self, urlopen) -> None:
         urlopen.return_value = response('{"answer": 1}')
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as temp:
@@ -1359,7 +1363,7 @@ class OllamaJsonTests(unittest.TestCase):
             self.assertIs(request_record["thinking_enabled"], False)
             self.assertEqual(request_record["raw_response_file"], files[0].name)
 
-    @patch("testgen.ollama.urllib.request.urlopen")
+    @patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
     def test_reports_bounded_failure_without_dumping_full_response(self, urlopen) -> None:
         urlopen.side_effect = [response("{"), response("{")]
         with self.assertRaisesRegex(ValueError, "after 2 attempts"):

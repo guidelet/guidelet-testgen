@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02772",
+  "name": "AtCoder Beginner Contest 155 - Papers  Please",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "If the immigrant should be allowed entry according to the regulation, print APPROVED; otherwise, print DENIED.",
+    "bundle_sources": 60
+  }
+}

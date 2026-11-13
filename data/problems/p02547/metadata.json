@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02547",
+  "name": "AtCoder Beginner Contest 179 - Go to Jail",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print Yes if doublets occurred at least three times in a row. Print No otherwise.",
+    "bundle_sources": 60
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "problem_id": "p03127",
+  "name": "AtCoder Beginner Contest 118 - Monsters Battle Royale",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the minimum possible final health of the last monster alive.",
+    "bundle_sources": 60
+  }
+}

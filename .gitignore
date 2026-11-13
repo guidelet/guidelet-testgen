@@ -22,6 +22,7 @@ finetune/dist/
 
 # Rendered thesis drafts and transient logs
 reports/**/.thesis-render*/
+reports/**/.*-render*/
 *.log
 
 # Product dependencies, build output and local database

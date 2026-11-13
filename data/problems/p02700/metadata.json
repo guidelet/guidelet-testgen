@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02700",
+  "name": "AtCoder Beginner Contest 164 - Battle",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "If Takahashi will win, print Yes; if he will lose, print No.",
+    "bundle_sources": 60
+  }
+}

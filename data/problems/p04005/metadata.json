@@ -1,0 +1,17 @@
+{
+  "problem_id": "p04005",
+  "name": "AtCoder Grand Contest 004 - Divide a Cuboid",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "CH2 eval-40 (2026-11-06)",
+    "exact_output": true,
+    "official_output_requirement": null,
+    "bundle_sources": 60,
+    "selection_role": "primary",
+    "difficulty": "easy",
+    "category": "geometry",
+    "contest": "AtCoder Grand Contest 004"
+  },
+  "time_limit_ms": 2000,
+  "memory_limit_kb": 262144
+}

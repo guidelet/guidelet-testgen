@@ -66,11 +66,34 @@ def write_candidate_contexts(store, context_dir: Path, contexts: dict[str, dict]
 
 class RefinementRunner:
     def __init__(
-        self, case_generator, execution, references, checker, policy: RefinementPolicy, store: RunStore | None = None
+        self,
+        case_generator,
+        execution,
+        references,
+        checker,
+        policy: RefinementPolicy,
+        store: RunStore | None = None,
+        baseline_prefetch=None,
     ):
         self.store = store or default_run_store()
+        # Optional ((min_cases, max_cases), Future) started during pool build.
+        self.baseline_prefetch = baseline_prefetch
         self.case_generator, self.execution, self.references = case_generator, execution, references
         self.checker, self.policy = checker, policy
+
+    def _take_baseline_prefetch(self, min_cases: int, max_cases: int):
+        """Return the prefetched baseline plan only if its bounds match."""
+        prefetch, self.baseline_prefetch = self.baseline_prefetch, None
+        if prefetch is None:
+            return None
+        bounds, future = prefetch
+        if tuple(bounds) != (min_cases, max_cases):
+            self.execution._log(
+                f"Bỏ baseline sinh trước: quota {bounds[0]}–{bounds[1]} khác {min_cases}–{max_cases}; sinh lại"
+            )
+            return None
+        # Exceptions surface exactly as a direct generate_baseline call would.
+        return future.result()
 
     def run(
         self,
@@ -163,8 +186,11 @@ class RefinementRunner:
                 else f"LLM sinh testcase thích nghi vòng {iteration + 1}",
                 component="generation.testcases",
             ):
+                prefetched = self._take_baseline_prefetch(min_cases, max_cases)
                 plan = (
-                    self.case_generator.generate_baseline(statement, test_model, iteration, min_cases, max_cases)
+                    prefetched
+                    if prefetched is not None
+                    else self.case_generator.generate_baseline(statement, test_model, iteration, min_cases, max_cases)
                     if iteration == 0
                     else self.case_generator.generate(statement, feedback, iteration, min_cases, max_cases)
                 )

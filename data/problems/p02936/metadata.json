@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02936",
+  "name": "AtCoder Beginner Contest 138 - Ki",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the values of the counters on Vertex 1, 2, \\ldots, N after all operations, in this order, with spaces in between.",
+    "bundle_sources": 60
+  }
+}

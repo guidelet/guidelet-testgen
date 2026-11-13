@@ -1,0 +1,11 @@
+{
+  "problem_id": "p03160",
+  "name": "Educational DP Contest - Frog 1",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the minimum possible total cost incurred.",
+    "bundle_sources": 60
+  }
+}

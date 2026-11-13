@@ -1,0 +1,17 @@
+{
+  "problem_id": "p03178",
+  "name": "Educational DP Contest - Digit Sum",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "CH2 eval-40 (2026-11-06)",
+    "exact_output": true,
+    "official_output_requirement": null,
+    "bundle_sources": 60,
+    "selection_role": "primary",
+    "difficulty": "hard",
+    "category": "arithmetic",
+    "contest": "Educational DP Contest"
+  },
+  "time_limit_ms": 2000,
+  "memory_limit_kb": 1048576
+}

@@ -1,0 +1,11 @@
+{
+  "problem_id": "p03030",
+  "name": "AtCoder Beginner Contest 128 - Guidebook",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print N lines. The i-th line (1 ≤ i ≤ N) should contain the identification number of the restaurant that is introduced i-th in the book.",
+    "bundle_sources": 60
+  }
+}

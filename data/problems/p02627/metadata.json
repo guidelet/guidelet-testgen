@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02627",
+  "name": "AtCoder Beginner Contest 171 - αlphabet",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "If \\alpha is uppercase, print A; if it is lowercase, print a.",
+    "bundle_sources": 60
+  }
+}

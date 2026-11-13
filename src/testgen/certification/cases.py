@@ -247,7 +247,7 @@ class CaseCertification:
             self.state.quarantined.append(rejected)
             self.state.rejected.append(rejected)
             self.execution._log(f"Test {original_index} {validation_id}: validator từ chối (lần {repair_attempt + 1})")
-            if current.get("family") == "official-sample":
+            if source == "official-sample":
                 raise RuntimeError("Validator rejected an official sample; inspect the validator")
             rejected_for_repair.append(rejected)
 

@@ -40,6 +40,15 @@ class LLMTransportError(RuntimeError):
     """A provider could not complete a transport request."""
 
 
+class LLMEndpointUnavailableError(Exception):
+    """The provider endpoint could not be reached at all (e.g. server down).
+
+    Deliberately not an ``LLMTransportError``/``RuntimeError``: callers that
+    tolerate a failed OPTIONAL task must not swallow it, because a dead server
+    makes every later call fail and the run's result would be meaningless.
+    """
+
+
 class LLMResponseError(ValueError):
     """The provider exhausted response parsing/validation attempts."""
 
@@ -118,9 +127,24 @@ SHAPES: dict[TaskType, dict[str, type]] = {
     TaskType.AUDIT: dict(classification=str),
 }
 
+# Output tokens dominate generation latency (~70 tok/s locally), and free-text
+# explanations were ~20% of them. Code, stdin and validators stay unrestricted.
+BRIEF_EXPLANATIONS_INSTRUCTION = (
+    "\nBrevity: keep every free-text explanation field (rationale, reasoning, "
+    "approach, reason_for_difference, sample_preservation_reason, "
+    "failure_condition, description, repair_notes, warnings) to one short "
+    "sentence of at most 20 words. Never shorten code, inputs, or validators."
+)
+_VERBOSE_TASKS = {"generic", "generate_statement"}
+
 
 def ask_json(client, task_type, prompt, label="LLM", response_model=None, failure_policy=None):
     """Bridge existing third-party/fake ask_json clients without inferring task from labels."""
+    # Idempotent: FallbackLLMClient re-enters ask_json with the already-suffixed prompt.
+    if getattr(task_type, "value", task_type) not in _VERBOSE_TASKS and not prompt.endswith(
+        BRIEF_EXPLANATIONS_INSTRUCTION
+    ):
+        prompt = prompt + BRIEF_EXPLANATIONS_INSTRUCTION
     if failure_policy is None:
         failure_policy = (
             FailurePolicy.REQUIRED

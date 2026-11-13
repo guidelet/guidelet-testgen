@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "finetune" / "scripts"))
 
@@ -176,3 +177,92 @@ def test_baseline_subsets_are_rendered_at_their_own_count(tmp_path):
         order = [inputs.index(case["input_parts"][0]) for case in completion["cases"]]
         assert order == sorted(order)
     assert len({s["id"] for s in samples}) == 4
+
+
+def test_collector_rejects_variant_whose_prompt_cannot_be_rerendered(tmp_path):
+    run = tmp_path / "run1"
+    run.mkdir()
+    run_pipeline_baseline(run, ["1 1\n", "100 100\n", "5 7\n"])
+    write_report(run, ["1 1\n", "5 7\n"])          # re-render needed at count=2
+
+    def refuse(statement, test_model, count):
+        raise ValueError("count must be within the per-request case limit")
+
+    with patch.object(collector, "baseline_messages", side_effect=refuse):
+        samples, rejections, _ = collector.collect_run(run)
+    assert samples == []
+    assert rejections and {r.reason for r in rejections} == {"render_failed"}
+
+
+def test_build_dataset_excludes_train_exclusion_ids(tmp_path):
+    """Eval problems added after the holdout froze must not become training rows."""
+    roots = tmp_path / "output"
+    for index, problem_id in enumerate(["x0", "x1", "x2", "cf306a"]):
+        run = roots / f"run{index}"
+        run.mkdir(parents=True)
+        run_pipeline_baseline(run, ["1 1\n"])
+        write_report(run, ["1 1\n"], problem_id=problem_id)
+        (run / "statement.md").write_text(STATEMENT + f"\nid {index}\n", encoding="utf-8")
+    exclusions = tmp_path / "train_exclusions.json"
+    exclusions.write_text(json.dumps({"problem_ids": ["cf306a"]}), encoding="utf-8")
+    args = type("A", (), dict(output_root=[roots], destination=tmp_path / "ds", seed="s", isolation=_isolation(tmp_path),
+                              validation_ratio=0.25, test_ratio=0.25,
+                              max_per_problem_task=8, baseline_subsets=6,
+                              subset_size=4))()
+    import collect_certified_dataset as certified
+    with patch.object(certified, "TRAIN_EXCLUSIONS_PATH", exclusions), \
+            patch.object(collector, "TRAIN_EXCLUSIONS_PATH", exclusions):
+        manifest = collector.build_dataset(args)
+    assert manifest["rejection_counts"].get("evaluation_holdout") == 1
+    assert manifest["problem_group_count"] == 3
+    assert manifest["config"]["train_exclusions_sha256"]
+
+
+def test_repo_train_exclusions_cover_eval50_v4():
+    data = json.loads((ROOT / "config" / "train_exclusions.json").read_text(encoding="utf-8"))
+    selection = json.loads((ROOT / "data" / "problem-sets" / "ch2-eval50-v4-selection.json")
+                           .read_text(encoding="utf-8"))
+    ids = set(data["problem_ids"])
+    for row in selection["primary"] + selection["reserves"]:
+        assert (row.get("problem_id") or row.get("id")) in ids
+    assert set(selection["additional_train_exclusions"]) <= ids
+    assert data["count"] == len(ids)
+
+
+def test_fallback_client_sends_brevity_once():
+    from testgen.fallback import FallbackLLMClient
+    from testgen.llm_contract import BRIEF_EXPLANATIONS_INSTRUCTION, TaskType, ask_json
+
+    class Capture:
+        prompts = []
+
+        def ask_json(self, prompt, **kwargs):
+            self.prompts.append(prompt)
+            return {"requested_count": 0, "rationale": "", "cases": []}
+
+    inner = Capture()
+    ask_json(FallbackLLMClient([("a", inner)]), TaskType.GENERATE_BASELINE_CASES, "p")
+    assert inner.prompts == ["p" + BRIEF_EXPLANATIONS_INSTRUCTION]
+
+
+def test_collector_accepts_request_with_doubled_brevity(tmp_path):
+    """Runs before the fix sent the brevity rule twice through FallbackLLMClient."""
+    run = tmp_path / "run1"
+    run.mkdir()
+    run_pipeline_baseline(run, ["1 1\n"])
+    for sidecar in (run / "llm-raw").rglob("*.request.json"):
+        meta = json.loads(sidecar.read_text(encoding="utf-8"))
+        meta["messages"][-1]["content"] += collector.BRIEF_EXPLANATIONS_INSTRUCTION
+        sidecar.write_text(json.dumps(meta), encoding="utf-8")
+    write_report(run, ["1 1\n"])
+    samples, rejections, _ = collector.collect_run(run)
+    assert [r.reason for r in rejections] == []
+    sample, = samples
+    assert sample["prompt"] == baseline_messages(STATEMENT, TEST_MODEL, 1)
+
+
+def test_tag_keyed_evidence_becomes_verified_list():
+    evidence = {"min": {"input_excerpt": "1 1", "rationale": "smallest"},
+                "max": {"input_excerpt": "99 99", "rationale": "not in input"}}
+    assert collector._canonical_evidence(evidence, "1 1\n") == [
+        {"tag": "min", "rationale": "smallest", "input_excerpt": "1 1"}]

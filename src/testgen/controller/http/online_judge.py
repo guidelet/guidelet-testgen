@@ -12,7 +12,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from testgen.api.judge_operations import IdempotencyConflict, JudgeOperationManager
 from testgen.model.online_judge import OnlineJudgePort
 
-
 # Generated stress tests reach several MB (e.g. 2e5 lines), so the limits allow them.
 MAX_CASE_CHARS = 16 * 1024 * 1024
 MAX_REQUEST_TEST_BYTES = 64 * 1024 * 1024

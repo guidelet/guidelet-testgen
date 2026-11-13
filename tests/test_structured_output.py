@@ -6,8 +6,8 @@ from unittest.mock import patch
 import pytest
 from pydantic import ValidationError
 
+from testgen.infrastructure.llm.ollama import OllamaClient
 from testgen.llm_contract import SHAPES, LLMRequest, TaskType
-from testgen.ollama import OllamaClient
 from testgen.structured_output import (
     SCHEMA_MODELS,
     AdaptiveCasesResponse,
@@ -126,7 +126,8 @@ def test_top_level_case_schema_is_closed_and_requires_cases():
         "predicted_candidate_output",
         "reason_for_difference",
     }
-    assert "coverage_evidence" not in case_schema["properties"]
+    # Inline evidence is required (possibly empty) and re-verified locally.
+    assert "coverage_evidence" in case_schema["required"]
     assert "input" not in case_schema["properties"]
 
 
@@ -221,6 +222,7 @@ def test_generation_contracts_separate_baseline_from_adaptive_metadata():
         }
     )
     assert baseline.cases[0].family == "minimum"
+    assert baseline.cases[0].coverage_evidence == []
     with pytest.raises(ValidationError):
         BaselineCasesResponse.model_validate(
             {
@@ -229,7 +231,7 @@ def test_generation_contracts_separate_baseline_from_adaptive_metadata():
                         "input_parts": ["1\n"],
                         "family": "minimum",
                         "coverage_tags": [],
-                        "coverage_evidence": [],
+                        "target_solution_ids": [],
                     }
                 ],
             }
@@ -284,7 +286,7 @@ class _Response(io.BytesIO):
         self.close()
 
 
-@patch("testgen.ollama.urllib.request.urlopen")
+@patch("testgen.infrastructure.llm.ollama.urllib.request.urlopen")
 def test_auto_selected_schema_is_sent_to_ollama(mock_urlopen):
     envelope = {"message": {"content": '{"cases":[]}'}}
     mock_urlopen.return_value = _Response(json.dumps(envelope).encode("utf-8"))

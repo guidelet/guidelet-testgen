@@ -1,0 +1,11 @@
+{
+  "problem_id": "p02900",
+  "name": "AtCoder Beginner Contest 142 - Disjoint Set of Common Divisors",
+  "dataset": "AtCoder",
+  "curation": {
+    "collection": "Project CodeNet exact-output 40 (2026-11-05)",
+    "exact_output": true,
+    "official_output_requirement": "Print the maximum number of divisors that can be chosen to satisfy the condition.",
+    "bundle_sources": 60
+  }
+}

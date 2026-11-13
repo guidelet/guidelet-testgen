@@ -1,6 +1,8 @@
 """Remote transport tests that do not require Docker or SSH."""
 
 import base64
+import os
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -118,13 +120,15 @@ class RemoteJudgeTests(TestCase):
             self.assertEqual(calls[1][:3], ["docker", "rm", "-f"])
             self.assertEqual(calls[0][calls[0].index("--name") + 1], calls[1][3])
 
-    def test_worker_batches_inputs_with_individual_containers(self):
+    def test_worker_falls_back_to_individual_containers_without_batch_results(self):
         with TemporaryDirectory() as directory, patch.object(worker.tempfile, "gettempdir", return_value=directory):
             inputs = []
 
             def fake_run(args, **kwargs):
                 if args[:2] != ["docker", "run"]:
                     return {"code": 0, "out": "false", "err": "", "timed_out": False}
+                if "input_text" not in kwargs:  # batch container: no Python here
+                    return {"code": 127, "out": "", "err": "", "timed_out": False}
                 inputs.append(kwargs["input_text"])
                 return {"code": 0, "out": kwargs["input_text"], "err": "", "timed_out": False}
 
@@ -180,3 +184,179 @@ class RemoteJudgeTests(TestCase):
                 result = worker.handle(request)
             self.assertTrue(result["oom_killed"])
             self.assertIsNone(result["memory_kb"])
+
+
+class ImageCacheTests(TestCase):
+    DOCKERFILE = "FROM debian:bookworm-slim\n"
+
+    def _request(self):
+        return {"action": "image", "run_id": "run1", "tag": "judge:local", "dockerfile": self.DOCKERFILE}
+
+    def test_matching_label_skips_docker_build(self):
+        digest = worker.hashlib.sha256(self.DOCKERFILE.encode()).hexdigest()
+        calls = []
+
+        def fake(args, **kwargs):
+            calls.append(args)
+            return {"code": 0, "out": digest + "\n", "err": "", "timed_out": False}
+
+        with patch.object(worker, "run_command", side_effect=fake):
+            result = worker.handle(self._request())
+        self.assertEqual(result, {"ok": True, "cached": True})
+        self.assertFalse(any("build" in args for args in calls))
+
+    def test_missing_or_stale_image_builds_with_label(self):
+        digest = worker.hashlib.sha256(self.DOCKERFILE.encode()).hexdigest()
+        calls = []
+
+        def fake(args, **kwargs):
+            calls.append(args)
+            if "inspect" in args:
+                return {"code": 0, "out": "stale\n", "err": "", "timed_out": False}
+            return {"code": 0, "out": "", "err": "", "timed_out": False}
+
+        with patch.object(worker, "run_command", side_effect=fake):
+            self.assertEqual(worker.handle(self._request()), {"ok": True})
+        build = next(args for args in calls if "build" in args)
+        self.assertIn(f"{worker.DOCKERFILE_LABEL}={digest}", build)
+
+
+@unittest.skipUnless(hasattr(os, "setsid"), "the batch runner runs inside a POSIX container")
+class BatchRunnerTests(TestCase):
+    """Run the in-container batch runner on the host to check its semantics."""
+
+    def _run(self, command, inputs, timeout=1.0):
+        import json
+        import os
+        import subprocess
+        import sys
+
+        with TemporaryDirectory() as work, TemporaryDirectory() as tmp:
+            batch = Path(work) / ".tg_batch"
+            batch.mkdir()
+            (batch / "runner.py").write_text(worker.BATCH_RUNNER, encoding="utf-8")
+            (batch / "cfg.json").write_text(json.dumps({"n": len(inputs), "timeout": timeout, "command": command}))
+            for index, value in enumerate(inputs):
+                (batch / f"{index}.in").write_text(value)
+            (Path(work) / "main").write_text("binary")
+            subprocess.run(
+                [sys.executable, str(batch / "runner.py")],
+                check=True,
+                env={**os.environ, "TG_WORK": work, "TG_TMP": tmp},
+            )
+            rows = json.loads((batch / "results.json").read_text())
+            outs = [(batch / f"{i}.out").read_text() for i in range(len(inputs))]
+            left_work = sorted(os.listdir(work))
+            left_tmp = os.listdir(tmp)
+        return rows, outs, left_work, left_tmp
+
+    def test_each_input_gets_own_exit_code_output_and_timeout(self):
+        rows, outs, _, _ = self._run(
+            'read x; if [ "$x" = slow ]; then sleep 5; fi; echo "got $x"; exit $((${#x} % 3))',
+            ["a\n", "slow\n", "abcd\n"],
+            timeout=0.5,
+        )
+        self.assertEqual([r["timed_out"] for r in rows], [False, True, False])
+        self.assertEqual(rows[1]["code"], 124)
+        self.assertEqual([rows[0]["code"], rows[2]["code"]], [1, 1])
+        self.assertEqual([outs[0], outs[2]], ["got a\n", "got abcd\n"])
+
+    def test_files_created_by_a_run_do_not_leak_to_the_next(self):
+        rows, outs, left_work, left_tmp = self._run(
+            'if [ -e "$TG_TMP/leak" ] || [ -e "$TG_WORK/leak" ]; then echo seen; fi; '
+            'touch "$TG_TMP/leak" "$TG_WORK/leak"; echo done',
+            ["1\n", "2\n"],
+        )
+        self.assertEqual(outs, ["done\n", "done\n"])
+        self.assertEqual(left_work, [".tg_batch", "main"])
+        self.assertEqual(left_tmp, ["leak"])  # only the last run's file, wiped before next use
+
+
+class CompileCacheTests(TestCase):
+    def test_identical_compile_is_served_from_cache(self):
+        with TemporaryDirectory() as directory, patch.object(worker.tempfile, "gettempdir", return_value=directory):
+            calls = []
+
+            def fake_run(args, **kwargs):
+                if args[:2] == ["docker", "run"]:
+                    calls.append(args)
+                    work = next(
+                        a.split("src=")[1].split(",")[0] for a in args if a.startswith("type=bind") and "dst=/work" in a
+                    )
+                    Path(work, "main").write_text("binary")
+                return {"code": 0, "out": "", "err": "", "timed_out": False}
+
+            def request(work_key):
+                return {
+                    "action": "run",
+                    "run_id": "r" * 20,
+                    "work_key": work_key,
+                    "source_name": "main.cpp",
+                    "source_b64": base64.b64encode(b"int main(){}").decode(),
+                    "image": "test:local",
+                    "command": "g++ main.cpp",
+                    "input": "",
+                    "timeout": 5,
+                    "compile_cache_key": "a" * 64,
+                    "limits": {"stdout_limit_bytes": 65536, "stderr_limit_bytes": 8192},
+                }
+
+            with patch.object(worker, "run_command", side_effect=fake_run):
+                first = worker.handle(request("k" * 20))
+                second = worker.handle(request("j" * 20))
+            self.assertEqual(len(calls), 1)
+            self.assertNotIn("compile_cached", first)
+            self.assertTrue(second["compile_cached"])
+            self.assertTrue(
+                (Path(directory) / "testgen-remote-judge" / ("r" * 20) / "build" / ("j" * 20) / "main").is_file()
+            )
+
+
+class WorkerTransportTests(TestCase):
+    def test_response_survives_a_cp1252_stdout(self):
+        import io
+        import json
+
+        stdout = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+        with (
+            patch.object(worker, "handle", return_value={"out": "\ufffd\u00e9"}),
+            patch("sys.stdin", io.StringIO("{}")),
+            patch("sys.stdout", stdout),
+        ):
+            self.assertEqual(worker.main(), 0)
+        stdout.flush()
+        self.assertEqual(json.loads(stdout.buffer.getvalue())["out"], "\ufffd\u00e9")
+
+
+class RemoteInterpreterTests(TestCase):
+    def _ssh_commands(self, env):
+        calls = []
+
+        def fake_run(args, **kwargs):
+            calls.append(args)
+            from subprocess import CompletedProcess
+
+            return CompletedProcess(args, 0, "", "")
+
+        with (
+            TemporaryDirectory() as directory,
+            patch.dict("os.environ", env, clear=False),
+            patch("testgen.infrastructure.judges.remote_judge.subprocess.run", side_effect=fake_run),
+        ):
+            try:
+                RemoteDockerJudge(Path(directory) / "build", "judge@host")
+            except Exception:
+                pass
+        return [args for args in calls if args and args[0] == "ssh"]
+
+    def test_default_interpreter_is_python_for_windows_judges(self):
+        import os
+
+        env = {k: v for k, v in os.environ.items() if k != "TESTGEN_REMOTE_PYTHON"}
+        with patch.dict("os.environ", env, clear=True):
+            commands = self._ssh_commands({})
+        self.assertTrue(commands and commands[0][-2] == "python")
+
+    def test_interpreter_override_reaches_ssh(self):
+        commands = self._ssh_commands({"TESTGEN_REMOTE_PYTHON": "python3"})
+        self.assertTrue(commands and commands[0][-2] == "python3")
