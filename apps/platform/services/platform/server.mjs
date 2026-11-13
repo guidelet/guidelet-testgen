@@ -4,7 +4,7 @@ import { getDb, mapProblem, newId, nowIso } from "../shared/db.mjs";
 import { maxSourceBytes, platformPort } from "../shared/config.mjs";
 import { handleHttpError, HttpError, readBuffer, readJson, sendJson } from "../shared/http.mjs";
 import { hashPassword, verifyPassword } from "../shared/passwords.mjs";
-import { publicHint } from "../llm/hints.mjs";
+import { ensureHintTable, publicHint } from "../llm/hints.mjs";
 import { problemForChat } from "./chat-problems.mjs";
 import { createSession, destroySession, getCurrentUser, publicUser, requireAdmin, requireUser } from "./auth.mjs";
 
@@ -532,6 +532,33 @@ async function route(req, res) {
           WHERE s.user_id = ? AND s.status IN ('QUEUED', 'COMPILING', 'RUNNING') ORDER BY s.created_at
         `).all(user.id);
     return sendJson(res, 200, { submissions: rows.map(publicSubmission) });
+  }
+
+  const rejudgeMatch = pathname.match(/^\/api\/v1\/submissions\/([^/]+)\/rejudge$/);
+  if (rejudgeMatch && req.method === "POST") {
+    requireAdmin(req, db);
+    const row = db.prepare("SELECT id, status FROM submissions WHERE id = ?").get(rejudgeMatch[1]);
+    if (!row) throw new HttpError(404, "NOT_FOUND", "Không tìm thấy submission");
+    if (["QUEUED", "COMPILING", "RUNNING"].includes(row.status)) {
+      throw new HttpError(409, "IN_PROGRESS", "Submission đang được chấm");
+    }
+    const now = nowIso();
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.prepare("DELETE FROM test_results WHERE submission_id = ?").run(row.id);
+      ensureHintTable(db);
+      db.prepare("DELETE FROM hint_interactions WHERE submission_id = ?").run(row.id);
+      db.prepare("UPDATE submissions SET status = 'QUEUED', verdict = NULL, score = 0, compile_output = NULL, started_at = NULL, completed_at = NULL WHERE id = ?").run(row.id);
+      db.prepare(`
+        UPDATE judge_jobs SET status = 'QUEUED', attempts = 0, last_error = NULL, lease_owner = NULL,
+          lease_until = NULL, updated_at = ? WHERE submission_id = ?
+      `).run(now, row.id);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+    return sendJson(res, 202, { submission: publicSubmission(db.prepare("SELECT * FROM submissions WHERE id = ?").get(row.id)) });
   }
 
   const submissionMatch = pathname.match(/^\/api\/v1\/submissions\/([^/]+)$/);

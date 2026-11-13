@@ -4,7 +4,7 @@ import { JudgeInfraError, judgeWithTestgen } from "./testgen.mjs";
 
 const workerId = process.env.JUDGE_WORKER_ID || `worker-${process.pid}`;
 const pollMs = Number(process.env.JUDGE_POLL_MS || 500);
-export const maxAttempts = Number(process.env.JUDGE_MAX_ATTEMPTS || 3);
+export const maxAttempts = Number(process.env.JUDGE_MAX_ATTEMPTS || 5);
 const retryDelayMs = Number(process.env.JUDGE_RETRY_DELAY_MS || 5000);
 
 function claimJob(db) {
@@ -126,7 +126,8 @@ export async function processNextJob(db = getDb(), judge = judgeWithTestgen, onJ
     console.error(`[${workerId}] ${job.submission_id}:`, error);
     if (error instanceof JudgeInfraError && job.attempts < maxAttempts) {
       // Infrastructure fault, not the submission's: wait, then let any worker retry.
-      const retryAt = new Date(Date.now() + retryDelayMs * job.attempts).toISOString();
+      // Exponential backoff (5s, 15s, 45s, 135s by default) spans an API or Docker restart.
+      const retryAt = new Date(Date.now() + retryDelayMs * 3 ** (job.attempts - 1)).toISOString();
       db.prepare("UPDATE submissions SET status = 'QUEUED' WHERE id = ?").run(job.submission_id);
       db.prepare(`
         UPDATE judge_jobs SET status = 'RETRY_WAIT', last_error = ?, lease_owner = NULL,

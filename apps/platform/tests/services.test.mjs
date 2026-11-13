@@ -101,13 +101,13 @@ test("infrastructure failures are retried, then marked IE", async () => {
     let job = db.prepare("SELECT status, attempts FROM judge_jobs WHERE id = ?").get(jobId);
     assert.equal(job.status, "RETRY_WAIT");
     assert.equal(db.prepare("SELECT status FROM submissions WHERE id = ?").get(submissionId).status, "QUEUED");
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       db.prepare("UPDATE judge_jobs SET lease_until = ? WHERE id = ? AND status = 'RETRY_WAIT'").run("2000-01-01T00:00:00.000Z", jobId);
       await processNextJob(db, failing);
     }
     job = db.prepare("SELECT status, attempts FROM judge_jobs WHERE id = ?").get(jobId);
     assert.equal(job.status, "FAILED");
-    assert.equal(job.attempts, 3);
+    assert.equal(job.attempts, 5);
     assert.equal(db.prepare("SELECT verdict FROM submissions WHERE id = ?").get(submissionId).verdict, "IE");
   } finally {
     db.close();

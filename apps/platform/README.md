@@ -40,8 +40,13 @@ web → platform :8080 (submissions, judge_jobs)
 ```
 
 - Worker cần `TESTGEN_API_URL` và `TESTGEN_API_KEY` (giống Testcase API).
-  Lỗi hạ tầng được thử lại `JUDGE_MAX_ATTEMPTS` lần (mặc định 3) trước khi
-  thành `IE`.
+  Lỗi hạ tầng được thử lại tối đa `JUDGE_MAX_ATTEMPTS` lần (mặc định 5), chờ
+  theo cấp số nhân từ `JUDGE_RETRY_DELAY_MS` (5s, 15s, 45s, 135s), đủ để qua
+  một lần restart API hoặc Docker; sau đó mới thành `IE`.
+- Admin chấm lại một submission đã xong (ví dụ `IE`) bằng
+  `POST /api/v1/submissions/{id}/rejudge`.
+- Testcase API chạy `TESTGEN_JUDGE_OPERATION_WORKERS` (mặc định 4) lượt chấm
+  song song.
 - Bài sinh từ chat AI được nộp qua `POST /api/v1/chats/{chatId}/submissions`.
   Platform kiểm quyền sở hữu chat, lấy suite đã chứng nhận từ
   `/v1/chats/{id}/suite/export` và tạo một problem ẩn (`status = 'chat'`) cho
