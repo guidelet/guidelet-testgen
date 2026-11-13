@@ -327,6 +327,16 @@ class SubmissionManagerTests(unittest.TestCase):
                 public = current.__dict__ if hasattr(current, "__dict__") else {}
                 self.assertNotIn("input", public)
                 self.assertNotIn("expected", public)
+                exported = manager.export_suite(suites.for_chat(chat.id))
+                self.assertEqual(exported["cases"], [{"ordinal": 1, "input": "1 2\n", "expected": "3\n"}])
+                self.assertEqual(exported["checker_type"], "TOKEN")
+                self.assertEqual(exported["suite_sha256"], report["test_suite_lock"]["sha256"])
+                (run / "report.json").write_text(
+                    json.dumps({**report, "cases": [{"id": "hidden-1", "input": "1 2\n", "expected": "4\n"}]}),
+                    encoding="utf-8",
+                )
+                with self.assertRaises(RuntimeError):
+                    manager.export_suite(suites.for_chat(chat.id))
             finally:
                 manager.shutdown()
 

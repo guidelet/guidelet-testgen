@@ -51,11 +51,59 @@ export const productApi = {
   cancelGeneration: (jobId: string) => request<GenerationJob>(`/v1/generation-jobs/${jobId}`, {
     method: "DELETE",
   }),
-  submitCode: (chatId: string, language: import("./types").SubmissionLanguage, source: string) =>
-    request<Submission>(`/v1/chats/${chatId}/submissions`, {
+  // Chat submissions are judged by the Platform queue (same worker as the problem archive).
+  submitCode: async (chatId: string, language: import("./types").SubmissionLanguage, source: string) =>
+    fromPlatform(chatId, (await platformRequest<{ submission: PlatformSubmission }>(`/api/v1/chats/${chatId}/submissions`, {
       method: "POST",
       body: JSON.stringify({ language, source }),
-    }),
-  getSubmission: (submissionId: string) =>
-    request<Submission>(`/v1/submissions/${submissionId}`),
+    })).submission),
+  getSubmission: async (submissionId: string, chatId = "") =>
+    fromPlatform(chatId, (await platformRequest<{ submission: PlatformSubmission }>(`/api/v1/submissions/${submissionId}`)).submission),
 };
+
+const PLATFORM_BASE = (process.env.NEXT_PUBLIC_PLATFORM_API_URL || "").replace(/\/$/, "");
+
+async function platformRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${PLATFORM_BASE}${path}`, {
+    ...init,
+    headers: apiHeaders(init?.headers),
+    credentials: "include",
+    cache: "no-store",
+  });
+  return readJsonResponse<T>(response, `${PLATFORM_BASE}${path}`);
+}
+
+type PlatformSubmission = {
+  id: string;
+  problemId: string;
+  language: import("./types").SubmissionLanguage;
+  status: string;
+  verdict: string | null;
+  compileOutput: string | null;
+  testCount: number;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  tests: { ordinal: number; verdict: string }[];
+};
+
+function fromPlatform(chatId: string, row: PlatformSubmission): Submission {
+  const status = row.status === "QUEUED" ? "queued" : ["COMPILING", "RUNNING"].includes(row.status) ? "running" : "completed";
+  const verdict = status !== "completed" ? null : row.verdict === "IE" ? "INFRA" : (row.verdict as Submission["verdict"]);
+  return {
+    id: row.id,
+    chat_id: chatId,
+    suite_id: row.problemId,
+    language: row.language,
+    source_sha256: "",
+    status,
+    verdict,
+    passed_cases: row.tests.filter((test) => test.verdict === "AC").length,
+    total_cases: row.testCount,
+    error: row.compileOutput,
+    created_at: row.createdAt,
+    started_at: row.startedAt,
+    finished_at: row.completedAt,
+    results: row.tests.map((test) => ({ ordinal: test.ordinal, verdict: test.verdict })),
+  };
+}

@@ -20,7 +20,7 @@ function settings() {
   return { url: url.replace(/\/+$/, ""), key };
 }
 
-async function call(method, path, body, headers = {}) {
+export async function call(method, path, body, headers = {}) {
   const { url, key } = settings();
   let response;
   try {
@@ -41,11 +41,15 @@ async function call(method, path, body, headers = {}) {
     // Non-JSON error bodies are reported below.
   }
   if (response.status >= 500 || response.status === 429) {
-    throw new JudgeInfraError(`Testcase API ${response.status}: ${text.slice(0, 500)}`);
+    const error = new JudgeInfraError(`Testcase API ${response.status}: ${text.slice(0, 500)}`);
+    error.status = response.status;
+    throw error;
   }
   if (!response.ok) {
     // 4xx means the request itself is wrong (language, limits, tests): not retryable.
-    throw new Error(`Testcase API rejected judge request ${response.status}: ${text.slice(0, 500)}`);
+    const error = new Error(`Testcase API rejected ${method} ${path} ${response.status}: ${text.slice(0, 500)}`);
+    error.status = response.status;
+    throw error;
   }
   return payload;
 }

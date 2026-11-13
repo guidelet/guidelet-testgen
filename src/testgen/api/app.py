@@ -301,7 +301,14 @@ def create_app(
         start_chat_generation,
         manager.cancel,
     )
-    suite_router = create_suite_router(suite_publication, authenticate)
+
+    def export_suite(suite):
+        # Without a service key every caller is "legacy"; never expose hidden tests then.
+        if not os.environ.get("TESTGEN_API_KEY"):
+            raise PermissionError("suite export requires TESTGEN_API_KEY")
+        return submission_manager.export_suite(suite)
+
+    suite_router = create_suite_router(suite_publication, authenticate, export_suite)
     submission_router = create_submission_router(
         submission_service,
         authenticate,

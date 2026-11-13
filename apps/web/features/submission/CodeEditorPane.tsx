@@ -41,7 +41,7 @@ export function CodeEditorPane({ chat }: { chat: Chat | null }) {
   useEffect(() => {
     if (!submission || submission.status === "completed") return;
     const timer = window.setInterval(() => {
-      void productApi.getSubmission(submission.id)
+      void productApi.getSubmission(submission.id, submission.chat_id)
         .then(setSubmission)
         .catch((error) => setSubmitError(error instanceof Error ? error.message : "Không đọc được kết quả"));
     }, 700);

@@ -170,3 +170,39 @@ test("HTTP client polls the operation and forwards progress", async () => {
     server.close();
   }
 });
+
+test("chat suites import once per suite hash and respect chat ownership", async () => {
+  const { problemForChat } = await import("../services/platform/chat-problems.mjs");
+  const { root, db } = tempDb();
+  const sha = "a".repeat(64);
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    seen.push({ url: req.url, owner: req.headers["x-product-user-id"] });
+    res.setHeader("Content-Type", "application/json");
+    if (req.url === "/v1/chats/chat_other") { res.statusCode = 404; return res.end("{}"); }
+    if (req.url === "/v1/chats/chat_1") return res.end(JSON.stringify({ id: "chat_1" }));
+    res.end(JSON.stringify({
+      chat_id: "chat_1", title: "Tổng", statement: "# Tổng", suite_id: "s1", suite_sha256: sha,
+      time_limit_ms: 1500, memory_limit_mb: 128, checker_type: "TOKEN",
+      cases: [{ ordinal: 1, input: "1 2\n", expected: "3\n" }, { ordinal: 2, input: "2 2\n", expected: "4\n" }],
+    }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  process.env.TESTGEN_API_URL = `http://127.0.0.1:${server.address().port}`;
+  process.env.TESTGEN_API_KEY = "k";
+  try {
+    const user = { id: "usr_1", role: "USER" };
+    const first = await problemForChat(db, "chat_1", user);
+    const second = await problemForChat(db, "chat_1", user);
+    assert.equal(first.id, second.id);
+    assert.equal(first.status, "chat");
+    assert.equal(first.time_limit_ms, 1500);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM testcases WHERE problem_id = ?").get(first.id).n, 2);
+    assert.equal(seen[0].owner, "usr_1");
+    await assert.rejects(problemForChat(db, "chat_other", user), (error) => error.status === 404);
+  } finally {
+    server.close();
+    db.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

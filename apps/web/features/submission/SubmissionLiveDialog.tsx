@@ -6,7 +6,7 @@ import type { Submission } from "@/shared/api/types";
 
 const verdictLabels: Record<string, string> = {
   AC: "Đúng", WA: "Sai đáp án", CE: "Lỗi biên dịch",
-  RE: "Lỗi chạy", TLE: "Quá thời gian", INFRA: "Lỗi hệ thống",
+  RE: "Lỗi chạy", TLE: "Quá thời gian", MLE: "Quá bộ nhớ", INFRA: "Lỗi hệ thống",
 };
 
 export function SubmissionLiveDialog({ open, submission, error, onClose }: {

@@ -4,6 +4,7 @@ import { getDb, mapProblem, newId, nowIso } from "../shared/db.mjs";
 import { maxSourceBytes, platformPort } from "../shared/config.mjs";
 import { handleHttpError, HttpError, readBuffer, readJson, sendJson } from "../shared/http.mjs";
 import { hashPassword, verifyPassword } from "../shared/passwords.mjs";
+import { problemForChat } from "./chat-problems.mjs";
 import { createSession, destroySession, getCurrentUser, publicUser, requireAdmin, requireUser } from "./auth.mjs";
 
 const db = getDb();
@@ -101,6 +102,7 @@ function publicSubmission(row, includeSource = false) {
     ...(includeSource ? { source: row.source } : {}),
     score: row.score,
     maxScore: row.max_score,
+    testCount: db.prepare("SELECT COUNT(*) AS count FROM testcases WHERE problem_id = ?").get(row.problem_id).count,
     createdAt: row.created_at,
     startedAt: row.started_at,
     completedAt: row.completed_at,
@@ -160,6 +162,37 @@ function parseTestcaseZip(buffer) {
     }
   }
   return [...pairs.entries()].sort(([a], [b]) => a - b);
+}
+
+function createSubmission(user, problem, body) {
+  const source = requireSource(body.source);
+  const language = requireString(body.language, "language", 20);
+  const allowed = JSON.parse(problem.allowed_languages);
+  if (!allowed.includes(language)) {
+    throw new HttpError(400, "LANGUAGE_NOT_ALLOWED", "Ngôn ngữ không được phép cho bài này");
+  }
+  const testCount = db.prepare("SELECT COUNT(*) AS count FROM testcases WHERE problem_id = ?").get(problem.id).count;
+  if (!testCount) throw new HttpError(400, "NO_TESTCASES", "Bài toán chưa có testcase");
+
+  const submissionId = newId("sub");
+  const jobId = newId("job");
+  const now = nowIso();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare(`
+      INSERT INTO submissions (id, user_id, problem_id, language, source, status, created_at)
+      VALUES (?, ?, ?, ?, ?, 'QUEUED', ?)
+    `).run(submissionId, user.id, problem.id, language, source, now);
+    db.prepare(`
+      INSERT INTO judge_jobs (id, submission_id, status, created_at, updated_at)
+      VALUES (?, ?, 'QUEUED', ?, ?)
+    `).run(jobId, submissionId, now, now);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+  return publicSubmission(db.prepare("SELECT * FROM submissions WHERE id = ?").get(submissionId));
 }
 
 async function route(req, res) {
@@ -263,7 +296,7 @@ async function route(req, res) {
     const rows = db.prepare(`
       SELECT p.*, COUNT(t.id) AS test_count, COALESCE(SUM(t.points), 0) AS total_points
       FROM problems p LEFT JOIN testcases t ON t.problem_id = p.id
-      WHERE p.deleted_at IS NULL
+      WHERE p.deleted_at IS NULL AND p.status <> 'chat'
       GROUP BY p.id ORDER BY p.created_at DESC
     `).all();
     return sendJson(res, 200, {
@@ -453,36 +486,17 @@ async function route(req, res) {
     const user = requireUser(req, db);
     const body = await readJson(req, maxSourceBytes + 16 * 1024);
     const problemId = requireString(body.problemId, "problemId", 80);
-    const source = requireSource(body.source);
-    const language = requireString(body.language, "language", 20);
     const problem = getProblemById(problemId);
     if (!problem) throw new HttpError(404, "NOT_FOUND", "Không tìm thấy bài toán");
-    const allowed = JSON.parse(problem.allowed_languages);
-    if (!allowed.includes(language)) {
-      throw new HttpError(400, "LANGUAGE_NOT_ALLOWED", "Ngôn ngữ không được phép cho bài này");
-    }
-    const testCount = db.prepare("SELECT COUNT(*) AS count FROM testcases WHERE problem_id = ?").get(problem.id).count;
-    if (!testCount) throw new HttpError(400, "NO_TESTCASES", "Bài toán chưa có testcase");
+    return sendJson(res, 202, { submission: createSubmission(user, problem, body) });
+  }
 
-    const submissionId = newId("sub");
-    const jobId = newId("job");
-    const now = nowIso();
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      db.prepare(`
-        INSERT INTO submissions (id, user_id, problem_id, language, source, status, created_at)
-        VALUES (?, ?, ?, ?, ?, 'QUEUED', ?)
-      `).run(submissionId, user.id, problem.id, language, source, now);
-      db.prepare(`
-        INSERT INTO judge_jobs (id, submission_id, status, created_at, updated_at)
-        VALUES (?, ?, 'QUEUED', ?, ?)
-      `).run(jobId, submissionId, now, now);
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
-    return sendJson(res, 202, { submission: publicSubmission(db.prepare("SELECT * FROM submissions WHERE id = ?").get(submissionId)) });
+  const chatSubmissionMatch = pathname.match(/^\/api\/v1\/chats\/([^/]+)\/submissions$/);
+  if (chatSubmissionMatch && req.method === "POST") {
+    const user = requireUser(req, db);
+    const body = await readJson(req, maxSourceBytes + 16 * 1024);
+    const problem = await problemForChat(db, chatSubmissionMatch[1], user);
+    return sendJson(res, 202, { submission: createSubmission(user, problem, body) });
   }
 
   if (req.method === "GET" && pathname === "/api/v1/submissions") {

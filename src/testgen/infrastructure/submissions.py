@@ -73,37 +73,7 @@ class SubmissionManager:
             suite = self.suites.get_suite(submission.suite_id)
             if suite is None:
                 raise RuntimeError("pinned test suite no longer exists")
-            artifact_root = Path(suite.artifact_path).resolve()
-            report_path = artifact_root / "report.json"
-            report = self.store.read_json(report_path)
-            lock = report.get("test_suite_lock", {})
-            if lock.get("sha256") != suite.suite_sha256:
-                raise RuntimeError("test suite hash changed after publication")
-            raw_cases = report.get("cases")
-            if not isinstance(raw_cases, list) or len(raw_cases) != suite.case_count:
-                raise RuntimeError("published testcase count changed")
-            cases = []
-            for index, case in enumerate(raw_cases, 1):
-                if not isinstance(case, dict) or not isinstance(case.get("input"), str):
-                    raise RuntimeError(f"invalid testcase {index}")
-                expected = case.get("expected")
-                if expected is not None and not isinstance(expected, str):
-                    raise RuntimeError(f"invalid expected output {index}")
-                cases.append((index, case["input"], expected))
-            recalculated_lock = suite_lock(
-                [
-                    Case(
-                        str(raw_cases[index - 1].get("id", f"case-{index}")),
-                        input_text,
-                        expected,
-                        str(raw_cases[index - 1].get("family", "published")),
-                        int(raw_cases[index - 1].get("iteration", 0)),
-                    )
-                    for index, input_text, expected in cases
-                ]
-            )
-            if recalculated_lock["sha256"] != suite.suite_sha256:
-                raise RuntimeError("testcase content no longer matches suite lock")
+            artifact_root, report, cases = self._verified_cases(suite)
 
             runtime = self.languages[submission.language]
             solution = Solution(
@@ -164,6 +134,66 @@ class SubmissionManager:
                 results=list(self.service.get(submission.id).results),
                 error=f"{type(error).__name__}: {error}",
             )
+
+    def _verified_cases(self, suite) -> tuple[Path, dict, list[tuple[int, str, str | None]]]:
+        """Read a published suite and fail closed unless it still matches its lock."""
+        artifact_root = Path(suite.artifact_path).resolve()
+        report_path = artifact_root / "report.json"
+        report = self.store.read_json(report_path)
+        lock = report.get("test_suite_lock", {})
+        if lock.get("sha256") != suite.suite_sha256:
+            raise RuntimeError("test suite hash changed after publication")
+        raw_cases = report.get("cases")
+        if not isinstance(raw_cases, list) or len(raw_cases) != suite.case_count:
+            raise RuntimeError("published testcase count changed")
+        cases = []
+        for index, case in enumerate(raw_cases, 1):
+            if not isinstance(case, dict) or not isinstance(case.get("input"), str):
+                raise RuntimeError(f"invalid testcase {index}")
+            expected = case.get("expected")
+            if expected is not None and not isinstance(expected, str):
+                raise RuntimeError(f"invalid expected output {index}")
+            cases.append((index, case["input"], expected))
+        recalculated_lock = suite_lock(
+            [
+                Case(
+                    str(raw_cases[index - 1].get("id", f"case-{index}")),
+                    input_text,
+                    expected,
+                    str(raw_cases[index - 1].get("family", "published")),
+                    int(raw_cases[index - 1].get("iteration", 0)),
+                )
+                for index, input_text, expected in cases
+            ]
+        )
+        if recalculated_lock["sha256"] != suite.suite_sha256:
+            raise RuntimeError("testcase content no longer matches suite lock")
+
+        return artifact_root, report, cases
+
+    def export_suite(self, suite) -> dict:
+        """Hidden testcases and limits of a verified suite, for a trusted judge platform."""
+        artifact_root, report, cases = self._verified_cases(suite)
+        certification = report.get("output_checker")
+        if isinstance(certification, dict) and certification.get("status") == "accepted":
+            raise ValueError("suite uses a generated output checker that external judges cannot run")
+        if any(expected is None for _, _, expected in cases):
+            raise ValueError("suite has testcases without an expected output")
+        limits = report.get("resource_limits") or report.get("test_model", {}).get("sandbox") or {}
+        time_limit = limits.get("time_limit_seconds") if isinstance(limits, dict) else None
+        memory_limit = limits.get("memory_limit_mb") if isinstance(limits, dict) else None
+        return {
+            "suite_id": suite.id,
+            "suite_sha256": suite.suite_sha256,
+            "quality_label": suite.quality_label,
+            "time_limit_ms": round(float(time_limit) * 1000) if time_limit else 1000,
+            "memory_limit_mb": int(memory_limit) if memory_limit else 256,
+            "checker_type": "TOKEN",
+            "cases": [
+                {"ordinal": ordinal, "input": input_text, "expected": expected}
+                for ordinal, input_text, expected in cases
+            ],
+        }
 
     @staticmethod
     def _verdict(raw: str) -> SubmissionVerdict:

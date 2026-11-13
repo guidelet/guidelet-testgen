@@ -77,7 +77,7 @@ export type Submission = {
   language: SubmissionLanguage;
   source_sha256: string;
   status: "queued" | "running" | "completed";
-  verdict: "AC" | "WA" | "CE" | "RE" | "TLE" | "INFRA" | null;
+  verdict: "AC" | "WA" | "CE" | "RE" | "TLE" | "MLE" | "INFRA" | null;
   passed_cases: number;
   total_cases: number;
   error: string | null;
