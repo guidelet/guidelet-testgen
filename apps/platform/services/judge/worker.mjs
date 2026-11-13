@@ -1,4 +1,5 @@
 import { getDb, newId, nowIso } from "../shared/db.mjs";
+import { requestHint } from "../llm/hints.mjs";
 import { JudgeInfraError, judgeWithTestgen } from "./testgen.mjs";
 
 const workerId = process.env.JUDGE_WORKER_ID || `worker-${process.pid}`;
@@ -146,7 +147,7 @@ export async function processNextJob(db = getDb(), judge = judgeWithTestgen, onJ
 async function loop() {
   console.log(`Judge worker ${workerId} started (Final_TestcaseGenerator Docker runner)`);
   while (true) {
-    const worked = await processNextJob();
+    const worked = await processNextJob(getDb(), judgeWithTestgen, requestHint);
     if (!worked) await new Promise((resolve) => setTimeout(resolve, pollMs));
   }
 }

@@ -1,5 +1,7 @@
 import http from "node:http";
 import { llmPort } from "../shared/config.mjs";
+import { getDb } from "../shared/db.mjs";
+import { processNextHint } from "./hints.mjs";
 import { readJson, sendJson } from "../shared/http.mjs";
 
 export function createLlmServer() {
@@ -9,10 +11,11 @@ export function createLlmServer() {
       return sendJson(res, 200, { service: "llm-placeholder", status: "ok" });
     }
     if (req.method === "GET" && url.pathname === "/v1/capabilities") {
+      const enabled = Boolean(process.env.HINT_MODEL);
       return sendJson(res, 200, {
-        enabled: false,
-        capabilities: [],
-        reason: "LLM workflow chưa được cấu hình",
+        enabled,
+        capabilities: enabled ? ["hints"] : [],
+        reason: enabled ? null : "Chưa đặt HINT_MODEL",
       });
     }
     if (req.method === "POST" && url.pathname === "/v1/explanations") {
@@ -30,6 +33,19 @@ export function createLlmServer() {
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
   createLlmServer().listen(llmPort, "127.0.0.1", () => {
-    console.log(`LLM placeholder: http://127.0.0.1:${llmPort}`);
+    console.log(`LLM service: http://127.0.0.1:${llmPort} (hints ${process.env.HINT_MODEL ? `via ${process.env.HINT_MODEL}` : "disabled"})`);
   });
+  const db = getDb();
+  const pollMs = Number(process.env.HINT_POLL_MS || 1000);
+  (async function hintLoop() {
+    while (true) {
+      let worked = false;
+      try {
+        worked = await processNextHint(db);
+      } catch (error) {
+        console.error("[hints]", error);
+      }
+      if (!worked) await new Promise((resolve) => setTimeout(resolve, pollMs));
+    }
+  })();
 }

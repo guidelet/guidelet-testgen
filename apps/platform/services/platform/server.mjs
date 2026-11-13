@@ -4,6 +4,7 @@ import { getDb, mapProblem, newId, nowIso } from "../shared/db.mjs";
 import { maxSourceBytes, platformPort } from "../shared/config.mjs";
 import { handleHttpError, HttpError, readBuffer, readJson, sendJson } from "../shared/http.mjs";
 import { hashPassword, verifyPassword } from "../shared/passwords.mjs";
+import { publicHint } from "../llm/hints.mjs";
 import { problemForChat } from "./chat-problems.mjs";
 import { createSession, destroySession, getCurrentUser, publicUser, requireAdmin, requireUser } from "./auth.mjs";
 
@@ -102,6 +103,7 @@ function publicSubmission(row, includeSource = false) {
     ...(includeSource ? { source: row.source } : {}),
     score: row.score,
     maxScore: row.max_score,
+    hint: publicHint(db, row.id),
     testCount: db.prepare("SELECT COUNT(*) AS count FROM testcases WHERE problem_id = ?").get(row.problem_id).count,
     createdAt: row.created_at,
     startedAt: row.started_at,

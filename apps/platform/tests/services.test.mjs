@@ -206,3 +206,42 @@ test("chat suites import once per suite hash and respect chat ownership", async 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("hints: queued after a wrong verdict, leak-guarded, logged, and exposed only when clean", async () => {
+  const hints = await import("../services/llm/hints.mjs");
+  const { root, db } = tempDb();
+  try {
+    const { submissionId } = seededSubmission(db);
+    const judge = async (_s, tests) => ({ results: tests.map((t, i) => ({ id: t.id, verdict: i ? "AC" : "WA", elapsedMs: 1, stdout: "", stderr: "" })) });
+    await processNextJob(db, judge, hints.requestHint);
+    assert.equal(db.prepare("SELECT status FROM hint_interactions WHERE submission_id = ?").get(submissionId).status, "PENDING");
+
+    const prompts = [];
+    let calls = 0;
+    const leaky = async (messages) => {
+      prompts.push(JSON.stringify(messages));
+      calls += 1;
+      return calls === 1 ? "Sửa thành:\n```python\nprint(a+b)\n```" : "Hãy xem lại trường hợp hai số âm.";
+    };
+    assert.equal(await hints.processNextHint(db, leaky), true);
+    const row = db.prepare("SELECT * FROM hint_interactions WHERE submission_id = ?").get(submissionId);
+    assert.equal(row.status, "DONE");
+    assert.equal(row.policy, "rule-v1");
+    assert.ok([1, 2, 3].includes(row.level));
+    assert.equal(JSON.parse(row.learner_state).verdict, "WA");
+    assert.match(row.prompt_sha256, /^[a-f0-9]{64}$/u);
+    assert.deepEqual(hints.publicHint(db, submissionId), { status: "DONE", level: row.level, text: "Hãy xem lại trường hợp hai số âm." });
+    // Only verdicts per test reach the model, never hidden inputs/outputs.
+    assert.match(prompts[0], /Kết quả từng test \(chỉ verdict\): #1: WA, #2: AC, #3: AC/u);
+    assert.ok(!prompts[0].includes("input_text") && !prompts[0].includes("expected_output"));
+
+    hints.requestHint(db, submissionId);
+    await hints.processNextHint(db, async () => "```cpp\nint main(){}\n```");
+    assert.equal(hints.publicHint(db, submissionId).status, "BLOCKED");
+    assert.equal(hints.publicHint(db, submissionId).text, null);
+    assert.equal(hints.leakReason("Kiểm tra điều kiện dừng của vòng lặp."), null);
+  } finally {
+    db.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
