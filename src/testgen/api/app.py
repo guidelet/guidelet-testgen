@@ -48,6 +48,7 @@ from testgen.model.use_cases import (
 )
 from testgen.model.use_cases.chats import request_owner
 from testgen.project_paths import PROJECT_ROOT
+from testgen.settings import load_pipeline_settings
 
 ROOT = PROJECT_ROOT
 
@@ -118,10 +119,7 @@ def create_app(
     chat_service = ChatService(chat_repository)
     if statement_composer is None:
         config_path = project_root / "config" / "pipeline.json"
-        try:
-            pipeline_config = json.loads(config_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            pipeline_config = {}
+        pipeline_config = load_pipeline_settings(config_path) if config_path.exists() else {}
         statement_composer = OllamaStatementComposer(
             OllamaClient(
                 os.environ.get(

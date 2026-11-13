@@ -14,8 +14,8 @@ from pathlib import Path
 
 from testgen.domain import OracleSource, Solution
 from testgen.progress import ConsoleProgress
-from testgen.project_paths import CONFIG_DIR
 from testgen.runtime import DEFAULT_CATALOG
+from testgen.settings import load_oracle_settings
 
 _SOURCE_RUNTIME = {
     ".c": ("C", "C"),
@@ -110,8 +110,7 @@ class SSHCodeNetSource(OracleSource):
         settings_path: Path | None = None,
         progress: ConsoleProgress | None = None,
     ):
-        settings_file = settings_path or CONFIG_DIR / "oracle.json"
-        settings = json.loads(settings_file.read_text(encoding="utf-8"))
+        settings = load_oracle_settings(settings_path)
         self.exporter = exporter
         self.host = host or settings["host"]
         self.root = root or settings["staging_root"]

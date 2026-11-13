@@ -19,10 +19,9 @@ trong đợt refactor ngày 11/11/2026 (nhánh `testgen-refactor`).
 
 ## Kỹ thuật
 
-- **C1**: `api/app.py` tự dùng `pipeline_config = {}` khi đọc
-  `config/pipeline.json` lỗi, thay vì dừng. Sửa sẽ đổi hành vi lúc khởi động.
-- **C1, P7**: cấu hình JSON trong `config/` chưa được kiểm bằng Pydantic lúc
-  khởi động.
+- **C1, P7** (một phần): `pipeline`, `judge`, `sandbox`, `oracle` đã được kiểm
+  bằng Pydantic qua `testgen.settings`; file sai thì dừng khi khởi động.
+  `runtimes.json` và `config/experiment*/` vẫn dùng bộ kiểm riêng của chúng.
 - **A7**: `progress.py` đọc biến môi trường trong lớp (đã ghi ngoại lệ chờ duyệt). `experiment/factory.py` đọc secret theo tên khai báo trong config (C2 cho phép); `api/jobs.py` dựng tham số cho process con ở tầng API. Không còn chỗ nào khác.
 - **A1**: đã chuyển 7 adapter vào `infrastructure/` (giữ alias ở đường dẫn cũ). Còn `fallback.py`, `task_router.py` và `throttle.py` ở gốc gói.
 - **A3**: `checkers/generated_python.py` gọi `subprocess` ngoài tầng adapter.

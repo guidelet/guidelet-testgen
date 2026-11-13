@@ -21,6 +21,7 @@ from testgen.project_paths import PROJECT_ROOT
 from testgen.reporting.provenance import capture_provenance
 from testgen.resource_limits import metadata_limits
 from testgen.runtime import RuntimeCatalog
+from testgen.settings import ConfigError, load_judge_settings, load_oracle_settings, load_pipeline_settings
 
 ROOT = PROJECT_ROOT
 SAFE_PROBLEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
@@ -33,10 +34,13 @@ def main() -> None:
     bootstrap.add_argument("--config", type=Path, default=ROOT / "config" / "pipeline.json")
     bootstrap.add_argument("--judge-config", type=Path, default=ROOT / "config" / "judge.json")
     initial, _ = bootstrap.parse_known_args()
-    settings = json.loads(initial.config.read_text(encoding="utf-8"))
-    oracle_settings_path = ROOT / "config" / "oracle.json"
-    oracle_settings = json.loads(oracle_settings_path.read_text(encoding="utf-8"))
-    judge_settings = json.loads(initial.judge_config.read_text(encoding="utf-8"))
+    try:
+        settings = load_pipeline_settings(initial.config)
+        oracle_settings_path = ROOT / "config" / "oracle.json"
+        oracle_settings = load_oracle_settings(oracle_settings_path)
+        judge_settings = load_judge_settings(initial.judge_config)
+    except ConfigError as error:
+        raise SystemExit(str(error)) from error
     parser = argparse.ArgumentParser(description=__doc__, parents=[bootstrap], allow_abbrev=False)
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--problem", help="Run one safe problem ID, e.g. p00004")
