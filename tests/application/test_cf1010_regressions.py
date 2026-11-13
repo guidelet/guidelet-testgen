@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def load_cf1010a_validator():
-    path = ROOT / "data" / "problems" / "cf1010a" / "validator.py"
+    path = ROOT / "tests" / "fixtures" / "problems" / "cf1010a" / "validator.py"
     spec = importlib.util.spec_from_file_location("cf1010a_validator", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

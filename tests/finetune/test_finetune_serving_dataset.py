@@ -112,6 +112,21 @@ def test_adaptive_messages_render_with_real_service():
     assert "exactly 3" in messages[1]["content"]
 
 
+def _isolation(tmp_path, statement="# Unrelated\n\nCount the vowels of the string s and print it.\n",
+               problem_id="evalA"):
+    import dataset_isolation
+
+    problems = tmp_path / "eval-problems"
+    (problems / problem_id).mkdir(parents=True, exist_ok=True)
+    (problems / problem_id / "statement.md").write_text(statement, encoding="utf-8")
+    selection = tmp_path / "eval.json"
+    selection.write_text(json.dumps({"primary": [{"problem_id": problem_id}]}), encoding="utf-8")
+    out = tmp_path / "isolation.json"
+    dataset_isolation.main(["build", "--eval-set", str(selection),
+                            "--problems-root", str(problems), "--output", str(out)])
+    return out
+
+
 def test_build_dataset_excludes_holdout_and_splits_by_group(tmp_path):
     roots = tmp_path / "output"
     for index in range(5):
@@ -133,6 +148,7 @@ def test_build_dataset_excludes_holdout_and_splits_by_group(tmp_path):
             max_per_problem_task=8,
             baseline_subsets=6,
             subset_size=4,
+            isolation=_isolation(tmp_path),
         ),
     )()
     manifest = collector.build_dataset(args)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import shlex
 import shutil
 import subprocess
@@ -11,8 +10,8 @@ import uuid
 from pathlib import Path
 
 from testgen.domain import Judge, Result, Solution
-from testgen.project_paths import CONFIG_DIR
 from testgen.runtime import RuntimeCatalog
+from testgen.settings import load_sandbox_settings
 
 
 class DockerJudge(Judge):
@@ -21,8 +20,7 @@ class DockerJudge(Judge):
         self.build_root.mkdir(parents=True, exist_ok=True)
         self.run_id = hashlib.sha256(str(self.build_root).encode()).hexdigest()[:20]
         self.catalog = catalog or RuntimeCatalog()
-        config_path = sandbox_config or CONFIG_DIR / "sandbox.json"
-        self.limits = json.loads(config_path.read_text(encoding="utf-8"))
+        self.limits = load_sandbox_settings(sandbox_config)
         self._compiled: dict[str, tuple[Path, str, str]] = {}
 
     def apply_sandbox_spec(self, spec: dict) -> None:

@@ -19,8 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from testgen.domain import Judge, Result, Solution
-from testgen.project_paths import CONFIG_DIR
 from testgen.runtime import RuntimeCatalog, RuntimeSpec
+from testgen.settings import load_sandbox_settings
 
 
 def _bytes_from_limit(value: str) -> int:
@@ -69,13 +69,10 @@ class NativeJudge(Judge):
             raise RuntimeError(
                 "NativeJudge is not a security boundary; pass allow_unsafe=True only for an isolated Kaggle smoke test"
             )
-        import json
-
         self.build_root = build_root.resolve()
         self.build_root.mkdir(parents=True, exist_ok=True)
         self.catalog = catalog or RuntimeCatalog()
-        config_path = sandbox_config or CONFIG_DIR / "sandbox.json"
-        self.limits = json.loads(config_path.read_text(encoding="utf-8"))
+        self.limits = load_sandbox_settings(sandbox_config)
         self.memory_bytes = _bytes_from_limit(self.limits["memory"])
         prlimit = shutil.which("prlimit")
         if prlimit is None:

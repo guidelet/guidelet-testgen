@@ -40,6 +40,7 @@ from collect_certified_dataset import (  # noqa: E402
     HOLDOUT_PATH, Rejection, _assign_splits, _normalize_statement, _read_json,
     _sha256_text, _write_jsonl,
 )
+from dataset_isolation import Isolation  # noqa: E402
 from serving_prompts import adaptive_messages, baseline_messages  # noqa: E402
 from testgen.infrastructure.llm.ollama import _parse_json_locally  # noqa: E402
 from testgen.input_recipe import expand_input  # noqa: E402
@@ -241,6 +242,7 @@ def build_dataset(args: argparse.Namespace) -> dict:
     holdout = _read_json(HOLDOUT_PATH)
     holdout_ids = {row["problem_id"] for row in holdout["problems"]}
     holdout_hashes = {row["statement_sha256"] for row in holdout["problems"]}
+    isolation = Isolation.load(args.isolation)
     run_dirs = sorted({path.parent for root in args.output_root for path in root.rglob("report.json")})
     samples, rejections = [], []
     groups: dict[str, set[str]] = defaultdict(set)
@@ -251,6 +253,12 @@ def build_dataset(args: argparse.Namespace) -> dict:
         report_id = (_read_json(run_dir / "report.json") or {}).get("problem_id")
         if report_id in holdout_ids or statement_hash in holdout_hashes:
             rejections.append(Rejection("evaluation_holdout", str(run_dir), str(report_id)))
+            continue
+        metadata = _read_json(run_dir / "metadata.json") if (run_dir / "metadata.json").is_file() else None
+        reason = isolation.blocked(report_id, statement.read_text(encoding="utf-8")
+                                   if statement.is_file() else None, metadata)
+        if reason:
+            rejections.append(Rejection(reason, str(run_dir), str(report_id)))
             continue
         run_samples, run_rejections, group = collect_run(
             run_dir, baseline_subsets=args.baseline_subsets,
@@ -299,6 +307,13 @@ def build_dataset(args: argparse.Namespace) -> dict:
         "baseline_subset_samples": sum(row["quality"]["variant"] == "subset" for row in capped),
         "teacher_models": dict(Counter(str(row["provenance"]["teacher_model"]) for row in capped)),
         "rejection_counts": dict(sorted(Counter(item.reason for item in rejections).items())),
+        "isolation": {
+            "path": str(args.isolation),
+            "sha256": hashlib.sha256(args.isolation.read_bytes()).hexdigest(),
+            "blocked_ids": len(isolation.ids),
+            "blocked_contests": len(isolation.contests),
+            "jaccard_threshold": isolation.threshold,
+        },
         "config": {
             "evaluation_holdout_sha256": hashlib.sha256(HOLDOUT_PATH.read_bytes()).hexdigest(),
             "seed": args.seed, "validation_ratio": args.validation_ratio,
@@ -317,6 +332,8 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-root", type=Path, action="append", required=True)
     parser.add_argument("--destination", type=Path, required=True)
+    parser.add_argument("--isolation", type=Path, required=True,
+                        help="isolation.json from dataset_isolation.py build (fail closed)")
     parser.add_argument("--seed", default="serving-sft-v2")
     parser.add_argument("--validation-ratio", type=float, default=0.1)
     parser.add_argument("--test-ratio", type=float, default=0.2)

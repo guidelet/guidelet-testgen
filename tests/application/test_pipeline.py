@@ -695,7 +695,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result["ce_infra"]["negative"], 1)
 
     def test_sample_validators(self):
-        root = Path(__file__).resolve().parents[2] / "data" / "problems"
+        root = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "problems"
         for problem in ("p00004", "p00005"):
             spec = importlib.util.spec_from_file_location(problem, root / problem / "validator.py")
             module = importlib.util.module_from_spec(spec)
