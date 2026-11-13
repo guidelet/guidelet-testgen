@@ -541,7 +541,8 @@ export function createPlatformServer() {
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  createPlatformServer().listen(platformPort, "127.0.0.1", () => {
-    console.log(`Platform service: http://127.0.0.1:${platformPort}`);
+  const platformHost = process.env.PLATFORM_HOST || "127.0.0.1";
+  createPlatformServer().listen(platformPort, platformHost, () => {
+    console.log(`Platform service: http://${platformHost}:${platformPort}`);
   });
 }
