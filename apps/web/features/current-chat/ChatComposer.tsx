@@ -3,6 +3,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { Chat } from "@/shared/api/types";
 import { API_BASE, productApi } from "@/shared/api/client";
+import { getEditorDraft } from "@/shared/editorDraft";
 
 export function ChatComposer({
   chat,
@@ -108,7 +109,7 @@ export function ChatComposer({
     setError("");
     try {
       if (chat) {
-        await productApi.sendMessage(chat.id, content);
+        await productApi.sendMessage(chat.id, content, getEditorDraft(chat.id));
         setMessage("");
         onUpdated(await productApi.getChat(chat.id));
         const runs = await productApi.listRuns(chat.id);
@@ -160,6 +161,10 @@ export function ChatComposer({
       }}>Thêm vào chat</button>
     </div> : null}
     <form className="ai-composer" onSubmit={submit}>
+      {chat ? <p className="composer-code-notice" role="note">
+        👁 AI đọc được code bạn đang viết ở khung bên phải để góp ý (chỉ ra một lỗi mỗi lần, không đưa code).
+        Sau mỗi lần góp ý, cần chờ 5 phút mới được góp ý code tiếp.
+      </p> : null}
       <textarea
         value={message}
         onChange={(event) => setMessage(event.target.value)}

@@ -5,6 +5,7 @@ import { hintPending } from "./HintPanel";
 import type { Chat } from "@/shared/api/types";
 import type { Submission, SubmissionLanguage } from "@/shared/api/types";
 import { productApi } from "@/shared/api/client";
+import { setEditorDraft } from "@/shared/editorDraft";
 import { SubmissionLiveDialog } from "./SubmissionLiveDialog";
 
 const templates: Record<SubmissionLanguage, string> = {
@@ -32,6 +33,11 @@ export function CodeEditorPane({ chat }: { chat: Chat | null }) {
   const [requesting, setRequesting] = useState(false);
   const [resultOpen, setResultOpen] = useState(false);
   const closeResult = useCallback(() => setResultOpen(false), []);
+  useEffect(() => {
+    // The untouched template is not the learner's code, so the tutor gets nothing.
+    setEditorDraft(chat?.id && source !== templates[language] ? { chatId: chat.id, language, source } : null);
+  }, [chat?.id, language, source]);
+  useEffect(() => () => setEditorDraft(null), []);
   const submitting = requesting || submission?.status === "queued" || submission?.status === "running";
   useEffect(() => {
     setSubmission(null);

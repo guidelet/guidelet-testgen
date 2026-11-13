@@ -122,7 +122,10 @@ def create_chat_router(
         if conversations is None:
             raise HTTPException(status_code=503, detail="conversation service is not configured")
         try:
-            return ChatMessageResponse.from_entity(conversations.send(chat_id, body.content))
+            return ChatMessageResponse.from_entity(conversations.send(
+                    chat_id, body.content, code=body.editor_code, language=body.editor_language
+                )
+            )
         except ChatNotFoundError:
             raise HTTPException(status_code=404, detail="chat not found") from None
         except ValueError as error:

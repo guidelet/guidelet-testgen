@@ -142,3 +142,64 @@ def test_ollama_reply_stream_emits_markdown_chunks():
     assert chunks == ["## Steps\n", "Add two values."]
     request = opener.open.call_args.args[0]
     assert json.loads(request.data)["stream"] is True
+
+
+class CodeAwareResponder:
+    def __init__(self):
+        self.seen = []
+
+    def stream_reply(self, chat, messages, memory, prior_chats, learner_code=None):
+        self.seen.append(learner_code)
+        yield "Xem lại điều kiện dừng của vòng lặp."
+
+
+def _wait_run(conversations, chat_id):
+    run_id = conversations.runs(chat_id)[0]["id"]
+    for _ in range(200):
+        if conversations.run(chat_id, run_id)["status"] in {"succeeded", "failed"}:
+            return
+        time.sleep(0.01)
+
+
+def test_editor_code_is_read_once_then_cooldown_withholds_it():
+    root = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(dir=root / ".test-tmp") as temp:
+        app = create_app(project_root=root, jobs_root=Path(temp) / "jobs", chat_db_path=Path(temp) / "product.db")
+        responder = CodeAwareResponder()
+        app.state.conversations.responder = responder
+        owner_token = request_owner.set("usr_alice")
+        try:
+            conversations = app.state.conversations
+            chat = app.state.chats.create(problem_id="sum", statement=STATEMENT)
+
+            plain = conversations.send(chat.id, "Ý tưởng là gì?")
+            _wait_run(conversations, chat.id)
+            assert responder.seen[-1] is None and "📎" not in plain.content
+
+            first = conversations.send(chat.id, "Code mình sai đâu?", code="a, b = 1\nprint(a+b)", language="python3")
+            _wait_run(conversations, chat.id)
+            assert responder.seen[-1].code == "a, b = 1\nprint(a+b)"
+            assert "AI đã đọc code đang viết · python3 · 2 dòng" in first.content
+
+            again = conversations.send(chat.id, "Thế giờ sao?", code="a, b = 1, 2\nprint(a+b)", language="python3")
+            _wait_run(conversations, chat.id)
+            assert responder.seen[-1].code is None and responder.seen[-1].wait_seconds > 0
+            assert "📎" not in again.content
+        finally:
+            request_owner.reset(owner_token)
+            app.state.conversations.shutdown()
+            app.state.jobs.shutdown()
+            app.state.submission_manager.shutdown()
+
+
+def test_prompt_carries_code_rules_and_cooldown_rules():
+    from testgen.infrastructure.conversation_responder import _code_rules
+    from testgen.model.use_cases.conversations import CodeAttachment
+
+    context: dict = {}
+    rules = _code_rules(CodeAttachment("python3", "print(1)", 0), context)
+    assert context["learner_editor_code"]["code"] == "print(1)"
+    assert "at most ONE" in rules and "Do not rewrite" in rules
+    context = {}
+    rules = _code_rules(CodeAttachment("python3", None, 240), context)
+    assert "learner_editor_code" not in context and "4 minute" in rules

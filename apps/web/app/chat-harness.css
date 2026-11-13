@@ -229,3 +229,10 @@
   .submission-live-foot { align-items: stretch; flex-direction: column; }
   .submission-case-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.composer-code-notice {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted, #6b6b6b);
+}

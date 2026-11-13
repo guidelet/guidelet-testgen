@@ -102,6 +102,9 @@ class ReviseStatementRequest(BaseModel):
 
 class SendMessageRequest(BaseModel):
     content: str = Field(min_length=1, max_length=100_000)
+    # Code currently in the learner's editor; the UI states that the AI reads it.
+    editor_code: str | None = Field(default=None, max_length=20_000)
+    editor_language: str | None = Field(default=None, max_length=20)
 
 
 class ChatDetailResponse(ChatResponse):

@@ -30,9 +30,11 @@ export const productApi = {
     method: "POST",
     body: JSON.stringify({ message, generate_testcases: false }),
   }),
-  sendMessage: (chatId: string, content: string) => request<{ id: string }>(`/v1/chats/${chatId}/messages`, {
-    method: "POST", body: JSON.stringify({ content }),
-  }),
+  sendMessage: (chatId: string, content: string, editor?: { language: string; source: string } | null) =>
+    request<{ id: string }>(`/v1/chats/${chatId}/messages`, {
+      method: "POST",
+      body: JSON.stringify(editor ? { content, editor_code: editor.source, editor_language: editor.language } : { content }),
+    }),
   listRuns: (chatId: string) => request<{ id: string; status: string; error: string | null }[]>(`/v1/chats/${chatId}/runs`),
   getRun: (chatId: string, runId: string) => request<{ id: string; status: string; error: string | null }>(`/v1/chats/${chatId}/runs/${runId}`),
   getRunUpdates: (chatId: string, runId: string, after: number) => request<{

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import os
 import uuid
+from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
@@ -12,6 +14,19 @@ from testgen.model.repositories import ConversationRepository, StatementComposer
 from testgen.model.use_cases.chats import ChatService
 
 LOG = logging.getLogger(__name__)
+
+CODE_ATTACHMENT_MARKER = "[📎 AI đã đọc code đang viết"
+CODE_ATTACHMENT_MAX_CHARS = 20_000
+CODE_REVIEW_COOLDOWN_SECONDS = 300
+
+
+@dataclass(frozen=True)
+class CodeAttachment:
+    """Editor code sent with a chat message. `code` is None while the review cooldown runs."""
+
+    language: str
+    code: str | None
+    wait_seconds: int
 
 
 class ConversationService:
@@ -62,13 +77,29 @@ class ConversationService:
         self.chats.get(chat_id)
         return self.repository.list_messages(chat_id)
 
-    def send(self, chat_id: str, content: str) -> ChatMessage:
+    def send(self, chat_id: str, content: str, code: str | None = None, language: str | None = None) -> ChatMessage:
         chat = self.chats.get(chat_id)
         if chat.deleted_at:
             raise ValueError("deleted chat cannot receive messages")
         content = content.strip()
         if not 1 <= len(content) <= 100_000:
             raise ValueError("content must contain 1..100000 characters")
+        attachment = None
+        if code is not None and code.strip():
+            if len(code) > CODE_ATTACHMENT_MAX_CHARS:
+                raise ValueError(f"attached code must be at most {CODE_ATTACHMENT_MAX_CHARS} characters")
+            language = (language or "code").strip()[:20] or "code"
+            wait = self._code_review_wait(chat_id)
+            if wait > 0:
+                # Asking again right after a review: the AI gets no code and is told
+                # to send the learner back to trying, so it cannot coach line by line.
+                attachment = CodeAttachment(language, None, wait)
+            else:
+                attachment = CodeAttachment(language, code, 0)
+                lines = code.count("\n") + 1
+                # The visible marker records in the transcript that the AI read the
+                # editor code, and lets the cooldown survive restarts.
+                content = f"{content}\n\n{CODE_ATTACHMENT_MARKER} · {language} · {lines} dòng]"
         message = ChatMessage(
             id=f"msg_{uuid.uuid4().hex}",
             chat_id=chat_id,
@@ -79,10 +110,24 @@ class ConversationService:
         self.repository.add_messages([message])
         run_id = f"run_{uuid.uuid4().hex}"
         self.repository.add_run(run_id, chat_id, message.id)
-        self.executor.submit(self._answer, run_id, chat_id, chat.owner_id)
+        self.executor.submit(self._answer, run_id, chat_id, chat.owner_id, attachment)
         return message
 
-    def _answer(self, run_id: str, chat_id: str, owner_id: str) -> None:
+    def _code_review_wait(self, chat_id: str) -> int:
+        """Seconds until this chat may attach editor code again."""
+        cooldown = int(os.environ.get("TESTGEN_CODE_REVIEW_COOLDOWN_SECONDS", CODE_REVIEW_COOLDOWN_SECONDS))
+        last = None
+        for item in self.repository.list_messages(chat_id):
+            if item.role == ChatRole.USER and CODE_ATTACHMENT_MARKER in item.content:
+                last = item.created_at
+        if last is None:
+            return 0
+        if last.tzinfo is None:
+            last = last.replace(tzinfo=UTC)
+        elapsed = (datetime.now(UTC) - last).total_seconds()
+        return max(0, int(cooldown - elapsed + 0.999))
+
+    def _answer(self, run_id: str, chat_id: str, owner_id: str, attachment=None) -> None:
         if not self.repository.transition_run(run_id, "queued", "running"):
             return
         try:
@@ -102,7 +147,12 @@ class ConversationService:
             parts = []
             total_chars = 0
             if hasattr(self.responder, "stream_reply"):
-                chunks = self.responder.stream_reply(chat, messages, memory, prior_chats)
+                if attachment:
+                    chunks = self.responder.stream_reply(
+                        chat, messages, memory, prior_chats, learner_code=attachment
+                    )
+                else:
+                    chunks = self.responder.stream_reply(chat, messages, memory, prior_chats)
             else:
                 chunks = [self.responder.reply(chat, messages, memory, prior_chats)]
             for chunk in chunks:
