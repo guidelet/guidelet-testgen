@@ -22,6 +22,9 @@ class MutantPoolPolicy:
     mutant_witness_candidates: int
     minimum_verified_mutants: int
     holdout_fraction: float
+    # Mutants that already fail an official sample add no pressure beyond the
+    # samples, so keep asking for sample-preserving ones until this many exist.
+    minimum_strict_mutants: int = 2
 
     @property
     def recovery_rounds(self) -> int:
@@ -88,6 +91,7 @@ class MutantPoolBuilder:
             if requested_wrong
             else 0
         )
+        strict_target = min(required_verified, self.policy.minimum_strict_mutants)
         all_generated = list(candidates)
         active_wrong: list[Solution] = []
         certification_records: list[dict] = []
@@ -173,6 +177,7 @@ class MutantPoolBuilder:
                     - len(sample_fallback_mutants)
                     - verified_in_batch
                     - fallback_in_batch,
+                    strict_target - len(active_wrong) - verified_in_batch,
                 )
 
             for witness_attempt in range(1, self.policy.mutant_witness_repair_rounds + 1):
@@ -408,7 +413,10 @@ class MutantPoolBuilder:
             # verified sample-fallback reserve can cover the minimum. Trying
             # to fill the desirable five-item pool before this point wastes
             # expensive inference calls after weak/duplicate rows.
-            missing = required_verified - len(active_wrong) - len(sample_fallback_mutants)
+            missing = max(
+                required_verified - len(active_wrong) - len(sample_fallback_mutants),
+                strict_target - len(active_wrong),
+            )
             if missing <= 0:
                 if len(active_wrong) < required_verified:
                     self.execution._log(

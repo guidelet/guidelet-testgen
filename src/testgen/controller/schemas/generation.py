@@ -19,7 +19,7 @@ class ProductGenerationOptions(BaseModel):
     oracle_limit: int = Field(default=30, ge=1, le=100)
     iterations: int = Field(default=2, ge=1, le=3)
     ac_candidates: int = Field(default=3, ge=1, le=20)
-    wa_candidates: int = Field(default=5, ge=1, le=30)
+    wa_candidates: int = Field(default=8, ge=1, le=30)
     cases_per_round: int = Field(default=10, ge=1, le=50)
     min_total_cases: int = Field(default=1, ge=1, le=200)
     top_up_rounds: int = Field(default=1, ge=0, le=4)

@@ -1536,7 +1536,7 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(certification["strict_sample_preserving_verified"], 0)
             self.assertEqual(certification["official_sample_fallback_used"], ["wa1"])
 
-    def test_minimum_three_uses_strict_then_sample_fallback_without_more_llm(self):
+    def test_minimum_three_keeps_asking_for_strict_mutants_before_sample_fallback(self):
         statement = "## Sample Input\n\n```text\nsample\n```\n\n## Output for the Sample Input\n\n```text\n1.000\n```\n"
 
         class MixedMutants(SolutionGenerator):
@@ -1606,7 +1606,10 @@ class PipelineTests(unittest.TestCase):
                 certification["official_sample_fallback_used"],
                 ["sample-bad-1", "sample-bad-2"],
             )
-            self.assertEqual(generator.replacement_calls, 0)
+            # One strict mutant is below the strict target of two, so the LLM is
+            # asked for sample-preserving replacements in every allowed round
+            # (4 ordinary + 4 recovery) before the sample fallback fills the pool.
+            self.assertEqual(generator.replacement_calls, 8)
             self.assertEqual(
                 set(certification["validated_solution_ids"]),
                 {"strict", "sample-bad-1", "sample-bad-2"},
