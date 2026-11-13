@@ -245,3 +245,13 @@ test("hints: queued after a wrong verdict, leak-guarded, logged, and exposed onl
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("hint guard: approach names below level 3, inline expressions, learner quotes allowed", async () => {
+  const { leakReason } = await import("../services/llm/hints.mjs");
+  assert.match(leakReason("Hãy nghiên cứu Quy hoạch động.", 1), /approach/u);
+  assert.equal(leakReason("Hãy nghiên cứu Quy hoạch động.", 3), null);
+  assert.match(leakReason("Thử dùng `a+b` xem.", 2, "print(a-b)"), /inline code/u);
+  assert.equal(leakReason("Bạn đang dùng `a-b`, đúng với đề chưa?", 2, "print(a-b)"), null);
+  assert.equal(leakReason("Biến `data` chứa gì sau `split()`?", 2), null);
+  assert.equal(leakReason("Kiểm tra trường hợp n = 1.", 1), null);
+});

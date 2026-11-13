@@ -25,7 +25,7 @@ class JudgeCanceled(Exception):
 
 
 class JudgeOperationManager:
-    def __init__(self, database: Path, service, *, retention_seconds: int = 7 * 86400):
+    def __init__(self, database: Path, service, *, retention_seconds: int = 7 * 86400, workers: int = 1):
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
         self.service = service
@@ -34,8 +34,13 @@ class JudgeOperationManager:
         self._wake = threading.Event()
         self._stop = threading.Event()
         self._init_database()
-        self._thread = threading.Thread(target=self._work, name="judge-operations", daemon=True)
-        self._thread.start()
+        # Each worker claims one queued operation under the lock; Docker runs are independent.
+        self._threads = [
+            threading.Thread(target=self._work, name=f"judge-operations-{index}", daemon=True)
+            for index in range(max(1, workers))
+        ]
+        for thread in self._threads:
+            thread.start()
         self._wake.set()
 
     @contextmanager
@@ -226,5 +231,7 @@ class JudgeOperationManager:
         self._stop.set()
         self._wake.set()
         # Join so callers may delete the database directory afterwards (Windows locks open files).
-        if self._thread.is_alive() and self._thread is not threading.current_thread():
-            self._thread.join(timeout)
+        deadline = time.monotonic() + timeout
+        for thread in self._threads:
+            if thread.is_alive() and thread is not threading.current_thread():
+                thread.join(max(0.0, deadline - time.monotonic()))

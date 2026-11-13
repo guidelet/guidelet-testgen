@@ -1,5 +1,7 @@
 "use client";
 
+import ReactMarkdown from "react-markdown";
+
 export type SubmissionHint = { status: string; level: number | null; text: string | null } | null | undefined;
 
 const HINT_LEVEL_LABELS: Record<number, string> = { 1: "Gợi ý hướng", 2: "Gợi ý cụ thể", 3: "Gợi ý chi tiết" };
@@ -20,7 +22,10 @@ export function HintPanel({ hint }: { hint: SubmissionHint }) {
   return (
     <aside className="hint-panel" aria-live="polite">
       <small>{HINT_LEVEL_LABELS[hint.level ?? 1] || "Gợi ý"}</small>
-      <p>{hint.text}</p>
+      {/* Markdown without raw HTML; images and links are rendered as plain text. */}
+      <div className="hint-panel-body">
+        <ReactMarkdown skipHtml disallowedElements={["img", "a"]} unwrapDisallowed>{hint.text}</ReactMarkdown>
+      </div>
     </aside>
   );
 }

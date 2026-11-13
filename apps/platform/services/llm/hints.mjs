@@ -3,10 +3,21 @@
 import { newId, nowIso } from "../shared/db.mjs";
 
 export const HINT_LEVELS = {
-  1: "Gợi ý hướng: chỉ ra khía cạnh nên xem lại (ví dụ trường hợp biên, độ phức tạp), không nêu cách sửa.",
-  2: "Gợi ý cụ thể: chỉ ra phần logic có khả năng sai và câu hỏi gợi mở giúp người học tự tìm lỗi.",
-  3: "Gợi ý chi tiết: mô tả các bước thuật toán đúng bằng lời, không viết code hay mã giả.",
+  1: "CẤP 1 (định hướng): tối đa 2 câu. Chỉ nêu khía cạnh nên xem lại (đọc lại đề, trường hợp biên, giới hạn dữ liệu, định dạng output). " +
+    "KHÔNG nêu tên thuật toán, cấu trúc dữ liệu hay kỹ thuật giải; KHÔNG chỉ ra dòng sai cụ thể.",
+  2: "CẤP 2 (cụ thể): tối đa 4 câu. Chỉ ra phần logic trong code có khả năng sai và đặt câu hỏi gợi mở để người học tự sửa. " +
+    "KHÔNG nêu tên thuật toán hay kỹ thuật giải đúng.",
+  3: "CẤP 3 (chi tiết): mô tả bằng lời các bước của một hướng giải đúng (được nêu tên thuật toán), không viết code hay mã giả.",
 };
+
+// Approach names a level-1/2 hint must not reveal.
+const APPROACH_TERMS = [
+  /quy hoạch động/iu, /\bdynamic programming\b/iu, /\bDP\b/u, /tham lam/iu, /\bgreedy\b/iu,
+  /\bBFS\b/u, /\bDFS\b/u, /duyệt (theo )?(chiều rộng|chiều sâu)/iu, /dijkstra/iu, /bellman/iu, /floyd/iu,
+  /chia để trị/iu, /divide and conquer/iu, /tìm kiếm nhị phân/iu, /chặt nhị phân/iu, /binary search/iu,
+  /segment tree/iu, /cây phân đoạn/iu, /fenwick/iu, /hai con trỏ/iu, /two pointers?/iu, /quay lui/iu, /backtracking/iu,
+  /union[- ]find/iu, /\bDSU\b/u, /sàng (nguyên tố|eratosthenes)/iu, /prefix sum/iu, /mảng cộng dồn/iu, /tổng tiền tố/iu,
+];
 
 const prepared = new WeakSet();
 
@@ -94,7 +105,7 @@ export function buildPrompt(problem, submission, state, level) {
       content:
         "Bạn là trợ giảng lập trình. Trả lời bằng tiếng Việt, ngắn gọn (tối đa 120 từ). " +
         "TUYỆT ĐỐI không viết code, mã giả, hay sửa trực tiếp dòng code của người học. " +
-        "Không đoán nội dung test ẩn. " + HINT_LEVELS[level],
+        "Không đoán nội dung test ẩn. Viết văn bản thường, không dùng LaTeX hay ký hiệu $...$. " + HINT_LEVELS[level],
     },
     {
       role: "user",
@@ -120,9 +131,17 @@ const CODE_PATTERNS = [
   /\bprint\s*\(|\bcout\s*<<|\bprintf\s*\(|System\.out\./u,
 ];
 
-/** Second guard besides the prompt: reject hints that contain code. */
-export function leakReason(text) {
+/** Second guard besides the prompt: reject code, and approach names below level 3. */
+export function leakReason(text, level = 3, learnerSource = "") {
   for (const pattern of CODE_PATTERNS) if (pattern.test(text)) return `code pattern ${pattern}`;
+  // Inline code that is an expression or statement (`a+b`, `x = 0`), not just a name like `split()`.
+  for (const match of text.matchAll(/`([^`\n]+)`/gu)) {
+    if (learnerSource && learnerSource.includes(match[1].trim())) continue; // quoting the learner's own code
+    if (/[=+\-*/%<>]|\w\s*\(.*\w.*\)/u.test(match[1])) return `inline code ${match[1].slice(0, 40)}`;
+  }
+  if (level < 3) {
+    for (const pattern of APPROACH_TERMS) if (pattern.test(text)) return `approach named at level ${level}: ${pattern}`;
+  }
   const codeLike = text.split("\n").filter((line) => /[;{}]\s*$/u.test(line.trim())).length;
   if (codeLike >= 2) return "code-like lines";
   return null;
@@ -211,13 +230,13 @@ export async function processNextHint(db, generate = ollamaChat) {
   const started = performance.now();
   try {
     let text = await generate(messages);
-    let reason = leakReason(text);
+    let reason = leakReason(text, level, submission.source);
     if (reason) {
       // One retry with an explicit reminder, then block rather than show code.
       text = await generate([...messages, { role: "assistant", content: text }, {
-        role: "user", content: "Câu trả lời trên có code. Viết lại chỉ bằng lời, không có code hay mã giả.",
+        role: "user", content: `Câu trả lời trên vi phạm quy tắc (${reason}). Viết lại đúng ${HINT_LEVELS[level]}`,
       }]);
-      reason = leakReason(text);
+      reason = leakReason(text, level, submission.source);
     }
     finish({
       ...base,

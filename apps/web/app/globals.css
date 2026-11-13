@@ -487,5 +487,8 @@ select:focus, input:focus, textarea:focus { border-color: var(--violet); box-sha
 /* Hint shown after judging (features/submission/HintPanel.tsx) */
 .hint-panel { margin: 14px 0 0; padding: 12px 14px; border-left: 3px solid var(--violet); background: var(--panel); color: var(--ink); }
 .hint-panel small { display: block; margin-bottom: 4px; color: var(--violet); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.hint-panel p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.hint-panel-body { overflow-wrap: anywhere; line-height: 1.55; }
+.hint-panel-body p, .hint-panel-body ol, .hint-panel-body ul { margin: 0 0 6px; }
+.hint-panel-body ol, .hint-panel-body ul { padding-left: 20px; }
+.hint-panel-body code { padding: 0 4px; background: var(--paper); font: 12px ui-monospace, monospace; }
 .hint-panel--pending, .hint-panel--muted { border-left-color: var(--line); color: var(--muted); }

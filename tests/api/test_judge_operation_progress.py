@@ -32,3 +32,28 @@ def test_progress_events_are_exposed_without_output(tmp_path):
         }
     finally:
         manager.shutdown()
+
+
+class BarrierJudge:
+    """Completes only if two operations are inside judge() at the same time."""
+
+    def __init__(self):
+        import threading
+
+        self.barrier = threading.Barrier(2, timeout=5)
+
+    def judge(self, request, should_cancel=None, progress=None):
+        self.barrier.wait()
+        return {"mode": "ONLINE_JUDGE", "results": []}
+
+
+def test_operations_run_concurrently_with_several_workers(tmp_path):
+    manager = JudgeOperationManager(tmp_path / "ops.db", BarrierJudge(), workers=2)
+    try:
+        ids = [manager.submit({"n": n}, f"k{n}")["operation_id"] for n in range(2)]
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline and any(manager.get(i)["status"] != "completed" for i in ids):
+            time.sleep(0.02)
+        assert [manager.get(i)["status"] for i in ids] == ["completed", "completed"]
+    finally:
+        manager.shutdown()

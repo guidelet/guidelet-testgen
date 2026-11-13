@@ -182,6 +182,7 @@ def create_app(
     judge_operations = JudgeOperationManager(
         resolved_jobs_root.parent / "online-judge" / "operations.sqlite3",
         online_judge,
+        workers=int(os.environ.get("TESTGEN_JUDGE_OPERATION_WORKERS", "4")),
     )
 
     @asynccontextmanager
