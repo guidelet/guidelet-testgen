@@ -50,6 +50,7 @@ class JudgeOperationResponse(BaseModel):
     cancel_requested: bool
     result: dict | None
     error: str | None
+    progress: list[dict] = []
 
 
 def create_online_judge_router(

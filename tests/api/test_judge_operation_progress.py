@@ -1,0 +1,34 @@
+"""Per-case progress is persisted on the operation for polling clients."""
+
+import time
+
+from testgen.api.judge_operations import JudgeOperationManager
+
+
+class ProgressJudge:
+    def judge(self, request, should_cancel=None, progress=None):
+        progress({"phase": "compile", "verdict": "PASS", "elapsed_ms": 5, "memory_kb": None})
+        progress({"phase": "case", "case_id": "t1", "verdict": "AC", "elapsed_ms": 7, "memory_kb": 900, "stdout": "x"})
+        return {"mode": "ONLINE_JUDGE", "results": [{"id": "t1", "verdict": "AC"}]}
+
+
+def test_progress_events_are_exposed_without_output(tmp_path):
+    manager = JudgeOperationManager(tmp_path / "ops.db", ProgressJudge())
+    try:
+        operation = manager.submit({"language": "python3"}, "k1")
+        deadline = time.monotonic() + 5
+        record = manager.get(operation["operation_id"])
+        while record["status"] != "completed" and time.monotonic() < deadline:
+            time.sleep(0.02)
+            record = manager.get(operation["operation_id"])
+        assert record["status"] == "completed"
+        assert [event["phase"] for event in record["progress"]] == ["compile", "case"]
+        assert record["progress"][1] == {
+            "phase": "case",
+            "case_id": "t1",
+            "verdict": "AC",
+            "elapsed_ms": 7,
+            "memory_kb": 900,
+        }
+    finally:
+        manager.shutdown()

@@ -63,12 +63,16 @@ class JudgeOperationManager:
                 finished_at REAL,
                 cancel_requested INTEGER NOT NULL DEFAULT 0,
                 result_json TEXT,
-                error TEXT
+                error TEXT,
+                progress_json TEXT NOT NULL DEFAULT '[]'
             )""")
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(judge_operations)")}
+            if "progress_json" not in columns:
+                db.execute("ALTER TABLE judge_operations ADD COLUMN progress_json TEXT NOT NULL DEFAULT '[]'")
             # A process crash can interrupt a Docker execution. Retry it under the
             # same operation ID; clients must never create a second operation.
             db.execute(
-                "UPDATE judge_operations SET status='queued', started_at=NULL "
+                "UPDATE judge_operations SET status='queued', started_at=NULL, progress_json='[]' "
                 "WHERE status='running' AND cancel_requested=0"
             )
             db.execute(
@@ -141,6 +145,26 @@ class JudgeOperationManager:
             row = db.execute("SELECT cancel_requested FROM judge_operations WHERE id=?", (operation_id,)).fetchone()
         return row is None or bool(row["cancel_requested"])
 
+    def _record_progress(self, operation_id: str, event: dict) -> None:
+        """Append one compile/case event (no program output) for pollers."""
+        LOG.info(
+            "judge_operation id=%s phase=%s elapsed_ms=%s verdict=%s memory_kb=%s case_id=%s",
+            operation_id,
+            event.get("phase"),
+            event.get("elapsed_ms"),
+            event.get("verdict"),
+            event.get("memory_kb"),
+            event.get("case_id"),
+        )
+        public = {key: event.get(key) for key in ("phase", "case_id", "verdict", "elapsed_ms", "memory_kb")}
+        with self._lock, self._connect() as db:
+            row = db.execute("SELECT progress_json FROM judge_operations WHERE id=?", (operation_id,)).fetchone()
+            if row is None:
+                return
+            events = json.loads(row["progress_json"] or "[]")
+            events.append(public)
+            db.execute("UPDATE judge_operations SET progress_json=? WHERE id=?", (json.dumps(events), operation_id))
+
     def _work(self):
         while not self._stop.is_set():
             with self._lock, self._connect() as db:
@@ -166,15 +190,7 @@ class JudgeOperationManager:
                 result = self.service.judge(
                     request,
                     should_cancel=lambda operation_id=operation_id: self._is_canceled(operation_id),
-                    progress=lambda event, operation_id=operation_id: LOG.info(
-                        "judge_operation id=%s phase=%s elapsed_ms=%s verdict=%s memory_kb=%s case_id=%s",
-                        operation_id,
-                        event.get("phase"),
-                        event.get("elapsed_ms"),
-                        event.get("verdict"),
-                        event.get("memory_kb"),
-                        event.get("case_id"),
-                    ),
+                    progress=lambda event, operation_id=operation_id: self._record_progress(operation_id, event),
                 )
                 if self._is_canceled(operation_id):
                     raise JudgeCanceled()
@@ -203,6 +219,7 @@ class JudgeOperationManager:
             "cancel_requested": bool(row["cancel_requested"]),
             "result": json.loads(row["result_json"]) if row["result_json"] else None,
             "error": row["error"],
+            "progress": json.loads(row["progress_json"] or "[]"),
         }
 
     def shutdown(self):

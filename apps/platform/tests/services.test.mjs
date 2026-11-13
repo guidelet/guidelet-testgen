@@ -3,15 +3,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { checkOutput } from "../services/judge/checker.mjs";
+import http from "node:http";
+import { buildJudgeRequest, judgeWithTestgen, JudgeInfraError } from "../services/judge/testgen.mjs";
 import { processNextJob } from "../services/judge/worker.mjs";
 import { newId, nowIso, openDb } from "../services/shared/db.mjs";
 
-test("token and exact checkers follow their policies", () => {
-  assert.equal(checkOutput("1   2\n", "1 2\n", "token"), true);
-  assert.equal(checkOutput("1   2\n", "1 2\n", "exact"), false);
-  assert.equal(checkOutput("answer\r\n", "answer\n", "exact"), true);
-  assert.equal(checkOutput("3", "4", "token"), false);
+test("judge request maps platform checker names to the API contract", () => {
+  const request = buildJudgeRequest(
+    { language: "python3", source: "print(1)", time_limit_ms: 1000, memory_limit_mb: 256, checker_type: "exact" },
+    [{ id: "t1", input_text: "", expected_output: "1\n", points: 1 }],
+  );
+  assert.equal(request.checkerType, "EXACT");
+  assert.deepEqual(request.tests, [{ id: "t1", input_text: "", expected_output: "1\n" }]);
 });
 
 test("judge worker persists per-test results from the Docker adapter", async () => {
@@ -51,7 +54,7 @@ int main(){ long long a,b; std::cin>>a>>b; std::cout<<(a+b)<<"\\n"; }
     for (const [expected, adapter] of [
       ['CE', async () => ({compileError:'syntax error',results:[]})],
       ['WA', async (_submission, tests) => ({results:tests.map((t,i)=>({id:t.id,verdict:i===0?'WA':'AC',elapsedMs:1,stdout:'0',stderr:''}))})],
-      ['IE', async () => {throw new Error('Docker unavailable');}],
+      ['IE', async () => {throw new Error('bad request');}],
     ]) {
       db.prepare("UPDATE judge_jobs SET status = 'QUEUED' WHERE id = ?").run(jobId);
       assert.equal(await processNextJob(db, adapter), true);
@@ -69,5 +72,101 @@ int main(){ long long a,b; std::cin>>a>>b; std::cout<<(a+b)<<"\\n"; }
     if (resolved.startsWith(path.resolve(os.tmpdir()) + path.sep) && path.basename(resolved).startsWith("ktoxzjudge-test-")) {
       fs.rmSync(resolved, { recursive: true, force: true });
     }
+  }
+});
+
+function seededSubmission(db) {
+  const problem = db.prepare("SELECT id FROM problems WHERE slug = ?").get("tong-hai-so");
+  const submissionId = newId("sub");
+  const jobId = newId("job");
+  const now = nowIso();
+  db.prepare("INSERT INTO submissions (id, problem_id, language, source, status, created_at) VALUES (?, ?, 'python3', 'x', 'QUEUED', ?)")
+    .run(submissionId, problem.id, now);
+  db.prepare("INSERT INTO judge_jobs (id, submission_id, status, created_at, updated_at) VALUES (?, ?, 'QUEUED', ?, ?)")
+    .run(jobId, submissionId, now, now);
+  return { submissionId, jobId };
+}
+
+function tempDb() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ktoxzjudge-test-"));
+  return { root, db: openDb({ path: path.join(root, "judge.db") }) };
+}
+
+test("infrastructure failures are retried, then marked IE", async () => {
+  const { root, db } = tempDb();
+  try {
+    const { submissionId, jobId } = seededSubmission(db);
+    const failing = async () => { throw new JudgeInfraError("Testcase API 503"); };
+    assert.equal(await processNextJob(db, failing), true);
+    let job = db.prepare("SELECT status, attempts FROM judge_jobs WHERE id = ?").get(jobId);
+    assert.equal(job.status, "RETRY_WAIT");
+    assert.equal(db.prepare("SELECT status FROM submissions WHERE id = ?").get(submissionId).status, "QUEUED");
+    for (let i = 0; i < 5; i += 1) {
+      db.prepare("UPDATE judge_jobs SET lease_until = ? WHERE id = ? AND status = 'RETRY_WAIT'").run("2000-01-01T00:00:00.000Z", jobId);
+      await processNextJob(db, failing);
+    }
+    job = db.prepare("SELECT status, attempts FROM judge_jobs WHERE id = ?").get(jobId);
+    assert.equal(job.status, "FAILED");
+    assert.equal(job.attempts, 3);
+    assert.equal(db.prepare("SELECT verdict FROM submissions WHERE id = ?").get(submissionId).verdict, "IE");
+  } finally {
+    db.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("live progress writes per-test verdicts before the final result", async () => {
+  const { root, db } = tempDb();
+  try {
+    const { submissionId } = seededSubmission(db);
+    let midway;
+    const judge = async (_submission, tests, { onProgress }) => {
+      onProgress({ phase: "compile", verdict: "PASS" });
+      onProgress({ phase: "case", case_id: tests[0].id, verdict: "MLE", elapsed_ms: 3, memory_kb: 300000 });
+      midway = {
+        status: db.prepare("SELECT status FROM submissions WHERE id = ?").get(submissionId).status,
+        rows: db.prepare("SELECT verdict, memory_kb FROM test_results WHERE submission_id = ?").all(submissionId),
+      };
+      return { results: tests.map((t, i) => ({ id: t.id, verdict: i === 0 ? "MLE" : "AC", elapsedMs: 1, memoryKb: 10, stdout: "", stderr: "" })) };
+    };
+    await processNextJob(db, judge);
+    assert.equal(midway.status, "RUNNING");
+    assert.deepEqual(midway.rows.map((r) => ({ ...r })), [{ verdict: "MLE", memory_kb: 300000 }]);
+    assert.equal(db.prepare("SELECT verdict FROM submissions WHERE id = ?").get(submissionId).verdict, "MLE");
+  } finally {
+    db.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("HTTP client polls the operation and forwards progress", async () => {
+  let gets = 0;
+  const server = http.createServer((req, res) => {
+    assert.equal(req.headers["x-api-key"], "k");
+    res.setHeader("Content-Type", "application/json");
+    if (req.method === "POST") {
+      assert.equal(req.headers["idempotency-key"], "job:1");
+      res.statusCode = 202;
+      return res.end(JSON.stringify({ operation_id: "op1", status: "queued", progress: [] }));
+    }
+    gets += 1;
+    const progress = [{ phase: "compile", verdict: "PASS" }, { phase: "case", case_id: "t1", verdict: "AC" }];
+    if (gets === 1) return res.end(JSON.stringify({ operation_id: "op1", status: "running", progress: progress.slice(0, 1) }));
+    res.end(JSON.stringify({ operation_id: "op1", status: "completed", progress, result: { results: [{ id: "t1", verdict: "AC", stdout: "1" }] } }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  process.env.TESTGEN_API_URL = `http://127.0.0.1:${server.address().port}`;
+  process.env.TESTGEN_API_KEY = "k";
+  try {
+    const events = [];
+    const payload = await judgeWithTestgen(
+      { language: "python3", source: "print(1)", time_limit_ms: 1000, memory_limit_mb: 256, checker_type: "token" },
+      [{ id: "t1", input_text: "", expected_output: "1" }],
+      { idempotencyKey: "job:1", onProgress: (event) => events.push(event.phase), pollMs: 5 },
+    );
+    assert.equal(payload.results[0].verdict, "AC");
+    assert.deepEqual(events, ["compile", "case"]);
+  } finally {
+    server.close();
   }
 });

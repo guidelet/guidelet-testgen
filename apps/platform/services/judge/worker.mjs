@@ -1,8 +1,10 @@
 import { getDb, newId, nowIso } from "../shared/db.mjs";
-import { judgeWithTestgen } from "./testgen.mjs";
+import { JudgeInfraError, judgeWithTestgen } from "./testgen.mjs";
 
 const workerId = process.env.JUDGE_WORKER_ID || `worker-${process.pid}`;
 const pollMs = Number(process.env.JUDGE_POLL_MS || 500);
+export const maxAttempts = Number(process.env.JUDGE_MAX_ATTEMPTS || 3);
+const retryDelayMs = Number(process.env.JUDGE_RETRY_DELAY_MS || 5000);
 
 function claimJob(db) {
   const now = nowIso();
@@ -11,7 +13,7 @@ function claimJob(db) {
   try {
     const job = db.prepare(`
       SELECT * FROM judge_jobs
-      WHERE status = 'QUEUED' OR (status = 'RUNNING' AND lease_until < ?)
+      WHERE status = 'QUEUED' OR (status IN ('RUNNING', 'RETRY_WAIT') AND lease_until < ?)
       ORDER BY created_at LIMIT 1
     `).get(now);
     if (!job) {
@@ -50,16 +52,16 @@ function persistResult(db, submissionId, test, result, verdict) {
     test.id,
     test.ordinal,
     verdict,
-    result.elapsedMs,
+    result.elapsedMs ?? 0,
     result.memoryKb ?? null,
-    result.stdout.slice(0, 2048),
-    result.stderr.slice(0, 2048),
+    result.stdout?.slice(0, 2048) ?? null,
+    result.stderr?.slice(0, 2048) ?? null,
     verdict === "AC" ? test.points : 0,
     nowIso(),
   );
 }
 
-export async function processJob(db, job, judge = judgeWithTestgen) {
+export async function processJob(db, job, judge = judgeWithTestgen, onJudged = null) {
   const submission = db.prepare(`
     SELECT s.*, p.time_limit_ms, p.memory_limit_mb, p.checker_type
     FROM submissions s JOIN problems p ON p.id = s.problem_id WHERE s.id = ?
@@ -77,14 +79,24 @@ export async function processJob(db, job, judge = judgeWithTestgen) {
     db.prepare("UPDATE judge_jobs SET lease_until = ?, updated_at = ? WHERE id = ? AND lease_owner = ? AND status = 'RUNNING'")
       .run(new Date(Date.now() + 30_000).toISOString(), nowIso(), job.id, workerId);
   }, 5000);
+  const testsById = new Map(tests.map((test) => [test.id, test]));
+  const onProgress = (event) => {
+    if (event.phase === "compile" && event.verdict === "PASS") {
+      db.prepare("UPDATE submissions SET status = 'RUNNING' WHERE id = ? AND status = 'COMPILING'").run(submission.id);
+    } else if (event.phase === "case" && testsById.has(event.case_id)) {
+      // Live per-test verdicts; final rows (with output previews) overwrite these.
+      persistResult(db, submission.id, testsById.get(event.case_id), {
+        elapsedMs: event.elapsed_ms, memoryKb: event.memory_kb,
+      }, event.verdict);
+    }
+  };
   try {
-    const payload = await judge(submission, tests);
+    const payload = await judge(submission, tests, { idempotencyKey: `${job.id}:${job.attempts}`, onProgress });
     let overall = "AC";
     let score = 0;
     if (typeof payload.compileError === "string") {
       overall = "CE";
     } else {
-      db.prepare("UPDATE submissions SET status = 'RUNNING' WHERE id = ?").run(submission.id);
       for (const [index, result] of payload.results.entries()) {
         const test = tests[index];
         if (overall === "AC" && result.verdict !== "AC") overall = result.verdict;
@@ -94,22 +106,33 @@ export async function processJob(db, job, judge = judgeWithTestgen) {
     }
     db.prepare("UPDATE submissions SET status = ?, verdict = ?, score = ?, max_score = ?, compile_output = ?, completed_at = ? WHERE id = ?")
       .run(overall, overall, score, maxScore, payload.compileError?.slice(0, 8192) ?? null, nowIso(), submission.id);
-    db.prepare("UPDATE judge_jobs SET status = 'DONE', lease_owner = NULL, lease_until = NULL, updated_at = ? WHERE id = ?")
+    db.prepare("UPDATE judge_jobs SET status = 'DONE', lease_owner = NULL, lease_until = NULL, last_error = NULL, updated_at = ? WHERE id = ?")
       .run(nowIso(), job.id);
+    onJudged?.(db, submission.id);
     return overall;
   } finally {
     clearInterval(heartbeat);
   }
 }
 
-export async function processNextJob(db = getDb(), judge = judgeWithTestgen) {
+export async function processNextJob(db = getDb(), judge = judgeWithTestgen, onJudged = null) {
   const job = claimJob(db);
   if (!job) return false;
   try {
-    const verdict = await processJob(db, job, judge);
+    const verdict = await processJob(db, job, judge, onJudged);
     console.log(`[${workerId}] ${job.submission_id}: ${verdict}`);
   } catch (error) {
     console.error(`[${workerId}] ${job.submission_id}:`, error);
+    if (error instanceof JudgeInfraError && job.attempts < maxAttempts) {
+      // Infrastructure fault, not the submission's: wait, then let any worker retry.
+      const retryAt = new Date(Date.now() + retryDelayMs * job.attempts).toISOString();
+      db.prepare("UPDATE submissions SET status = 'QUEUED' WHERE id = ?").run(job.submission_id);
+      db.prepare(`
+        UPDATE judge_jobs SET status = 'RETRY_WAIT', last_error = ?, lease_owner = NULL,
+          lease_until = ?, updated_at = ? WHERE id = ?
+      `).run(String(error.message || error).slice(0, 2048), retryAt, nowIso(), job.id);
+      return true;
+    }
     db.prepare("UPDATE submissions SET status = 'IE', verdict = 'IE', completed_at = ? WHERE id = ?")
       .run(nowIso(), job.submission_id);
     db.prepare(`
