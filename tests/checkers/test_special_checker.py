@@ -10,7 +10,9 @@ from tests.application.test_pipeline import FakeCases, FakeJudge, FakeSolutions
 class SpecialCheckerTests(unittest.TestCase):
     @staticmethod
     def checker():
-        script = Path(__file__).resolve().parents[2] / "data" / "problems" / "p00954" / "output_checker.py"
+        script = (
+            Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "problems" / "p00954" / "output_checker.py"
+        )
         return checker_from_profile(
             {
                 "kind": "PYTHON_SCRIPT",
@@ -59,7 +61,9 @@ class SpecialCheckerTests(unittest.TestCase):
                 ).run("p00954", statement, Path(temp), iterations=1)
 
     def test_cf2218a_checker_accepts_all_optimal_outputs(self):
-        script = Path(__file__).resolve().parents[2] / "data" / "problems" / "cf2218a" / "output_checker.py"
+        script = (
+            Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "problems" / "cf2218a" / "output_checker.py"
+        )
         checker = checker_from_profile(
             {
                 "kind": "PYTHON_SCRIPT",

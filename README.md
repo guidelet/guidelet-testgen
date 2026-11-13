@@ -24,6 +24,22 @@ uv run python scripts/serve_api.py --host 127.0.0.1 --port 8000
 Không dùng uv thì cài bằng pip:
 `python -m pip install -e ".[dev]"`.
 
+## Dữ liệu
+
+`data/problems/`, các archive trong `data/` và file nhị phân trong `reports/`
+không nằm trong Git mà ở một Hugging Face dataset private. Chỉ danh sách bài
+(`data/problem-sets/`, `data/*.json`), báo cáo `.md` và script dựng báo cáo
+còn được commit. Test dùng bản sao nhỏ trong `tests/fixtures/problems/`.
+
+```powershell
+uv sync --extra data
+huggingface-cli login
+uv run python scripts/data_sync.py download --repo <user>/<dataset>
+```
+
+Sau khi sinh thêm dữ liệu, đẩy lên bằng `data_sync.py upload`. Có thể đặt
+`TESTGEN_HF_DATASET` thay cho `--repo`.
+
 ## Chạy test
 
 ```powershell

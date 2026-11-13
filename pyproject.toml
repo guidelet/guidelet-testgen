@@ -20,6 +20,9 @@ dev = [
     "ruff==0.14.14",
     "mypy==1.18.2",
 ]
+data = [
+    "huggingface_hub>=0.34,<2",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -31,7 +34,7 @@ testgen = ["**/*.json"]
 target-version = "py312"
 line-length = 120
 src = ["src", "tests", "scripts"]
-extend-exclude = ["data", "reports", "output", "output-gemma4", "apps", "finetune", "kaggle", ".worktrees", ".workspace-archive", "_to_delete", "DEMO1_", ".archify", "tmp"]
+extend-exclude = ["data", "tests/fixtures/problems", "reports", "output", "output-gemma4", "apps", "finetune", "kaggle", ".worktrees", ".workspace-archive", "_to_delete", "DEMO1_", ".archify", "tmp"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B", "UP"]

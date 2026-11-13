@@ -57,3 +57,15 @@ models/**/*.gguf
 .env
 .env.local
 !.env.example
+
+# Data and report binaries live in a Hugging Face dataset (scripts/data_sync.py).
+data/*
+!data/problem-sets/
+!data/*.json
+reports/**
+!reports/
+!reports/*/
+!reports/*.md
+!reports/**/build_*.py
+.cache/
+src/testgen.egg-info/

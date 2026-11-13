@@ -7,7 +7,7 @@ from pathlib import Path
 from testgen.pipeline import samples
 
 ROOT = Path(__file__).resolve().parents[2]
-PROBLEM = ROOT / "data" / "problems" / "p00061"
+PROBLEM = ROOT / "tests" / "fixtures" / "problems" / "p00061"
 
 
 def load_validator():

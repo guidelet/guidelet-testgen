@@ -10,8 +10,6 @@ trong đợt refactor ngày 11/11/2026 (nhánh `testgen-refactor`).
 - **`mypy --strict`** (P5, mục 14 của quy tắc chung). CI hiện chạy mypy với
   `check_untyped_defs`. Bật strict cần thêm type hint cho rất nhiều hàm công
   khai (P4).
-- **Dọn dữ liệu đã commit** (S6): khoảng 1.700 file trong `data/problems/` và
-  `reports/`. Cần chọn nơi lưu (Hugging Face hoặc VPS) trước khi xóa khỏi Git.
 - **`.env.example`** (C3): file đang chứa giá trị giữ chỗ như
   `TESTGEN_API_KEY=dev-local-change-me`. Mục "Docker: cài máy mới" trong README
   dựa vào các giá trị này, nên đổi sang chỉ có tên biến cần duyệt.
