@@ -57,3 +57,16 @@ def test_operations_run_concurrently_with_several_workers(tmp_path):
         assert [manager.get(i)["status"] for i in ids] == ["completed", "completed"]
     finally:
         manager.shutdown()
+
+
+def test_judge_request_accepts_multi_megabyte_stress_tests():
+    from testgen.controller.http.online_judge import JudgeRequest
+
+    big = "200000 200000\n" + "1 1 2\n" * 200_000  # ~1.2 MB, as generated for the K-edges problem
+    request = JudgeRequest(
+        mode="ONLINE_JUDGE",
+        language="python3",
+        source="print(0)",
+        tests=[{"id": "t1", "input_text": big, "expected_output": "0\n"}],
+    )
+    assert len(request.tests[0].input_text) > 1_000_000

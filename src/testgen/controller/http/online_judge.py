@@ -13,11 +13,16 @@ from testgen.api.judge_operations import IdempotencyConflict, JudgeOperationMana
 from testgen.model.online_judge import OnlineJudgePort
 
 
+# Generated stress tests reach several MB (e.g. 2e5 lines), so the limits allow them.
+MAX_CASE_CHARS = 16 * 1024 * 1024
+MAX_REQUEST_TEST_BYTES = 64 * 1024 * 1024
+
+
 class JudgeCase(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(min_length=1, max_length=100)
-    input_text: str = Field(max_length=1_000_000)
-    expected_output: str = Field(max_length=1_000_000)
+    input_text: str = Field(max_length=MAX_CASE_CHARS)
+    expected_output: str = Field(max_length=MAX_CASE_CHARS)
 
 
 class JudgeRequest(BaseModel):
@@ -35,7 +40,7 @@ class JudgeRequest(BaseModel):
         if len({case.id for case in self.tests}) != len(self.tests):
             raise ValueError("testcase IDs must be unique")
         size = sum(len(c.input_text.encode()) + len(c.expected_output.encode()) for c in self.tests)
-        if size > 16 * 1024 * 1024 or len(self.source.encode()) > 65536:
+        if size > MAX_REQUEST_TEST_BYTES or len(self.source.encode()) > 65536:
             raise ValueError("submission exceeds size limit")
         return self
 
