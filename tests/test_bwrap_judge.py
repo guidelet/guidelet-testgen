@@ -86,6 +86,15 @@ class BwrapJudgeTests(unittest.TestCase):
                              "Python3")
         self.assertEqual(self.verdict(busy).verdict, "TLE")
 
+    def test_wall_guard_without_cpu_use_is_infra_not_tle(self):
+        # A program stalled (here: sleeping) past the 3x wall guard while using
+        # almost no CPU is a host problem, retried by RetryingJudge, never a TLE.
+        stalled = self.solution("stall", "Python", "import time;time.sleep(5)", "Python3")
+        self.assertEqual(self.judge.compile(stalled).verdict, "PASS")
+        result = self.judge.execute_many(stalled, [("c1", "")])[0]
+        self.assertEqual(result.verdict, "INFRA")
+        self.assertIn("host stall", result.stderr)
+
     def test_compile_error_is_ce(self):
         bad = self.solution("bad", "C++", "int main( {", "C++17")
         self.assertEqual(self.judge.compile(bad).verdict, "CE")
