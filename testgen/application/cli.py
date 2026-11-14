@@ -76,6 +76,16 @@ def main() -> None:
                         default=settings.get("solution_generation_retry_delay_seconds", 10),
                         help="Seconds to wait after a generation round makes no progress")
     parser.add_argument("--cases-per-round", type=int, default=settings["cases_per_round"])
+    parser.add_argument("--case-mode", choices=("llm", "gen"),
+                        default=settings.get("case_mode", "llm"),
+                        help="llm: the model writes testcases (LLM-Base); gen: the model "
+                             "writes input-generator programs (GEN-Base)")
+    parser.add_argument("--gen-cases-per-round", type=int,
+                        default=settings.get("gen_cases_per_round", 40),
+                        help="GEN-Base: generated inputs requested per round")
+    parser.add_argument("--gen-generators-per-round", type=int,
+                        default=settings.get("gen_generators_per_round", 6),
+                        help="GEN-Base: generator programs requested per round")
     parser.add_argument("--min-iterations", type=int,
                         default=settings.get("min_iterations", 2), choices=(1, 2, 3),
                         help="Minimum refinement rounds before an early stop")

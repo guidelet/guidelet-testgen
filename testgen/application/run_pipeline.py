@@ -645,6 +645,21 @@ class RunPipeline:
         raise RuntimeError(error)
 
 
+    def _run_input_generator(self, directory: Path, gen_id: str, source: str,
+                             seeds: list[int]) -> list[tuple[str | None, str]]:
+        """GEN-Base: compile one generator program and run it once per seed."""
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / f"{gen_id}.py"
+        path.write_text(source, encoding="utf-8")
+        generator = Solution(gen_id, "input_generator", "Python", path, dialect="Python3")
+        compiled = self._compile_pool([generator], f"Biên dịch generator {gen_id}")
+        if compiled[generator.id].verdict != "PASS":
+            return [(None, compiled[generator.id].stderr)] * len(seeds)
+        results = self._execute_many(
+            generator, [(f"{gen_id}-seed-{seed}", f"{seed}\n") for seed in seeds],
+            purpose="testcase.input_generator")
+        return [(r.actual if r.verdict == "PASS" else None, r.stderr) for r in results]
+
     def _execute_many(self, *args, **kwargs):
         """Compatibility hook for existing execution-contract callers."""
         return self.execution._execute_many(*args, **kwargs)
@@ -921,6 +936,11 @@ class RunPipeline:
             statement, test_model, generated, validator, all_compiles,
             official_samples,
         )
+        if callable(getattr(self.case_generator, "attach_runner", None)):
+            # GEN-Base: input-generator programs run in the validator sandbox.
+            self.case_generator.attach_runner(
+                lambda gen_id, source, seeds: self._run_input_generator(
+                    generated / "input-generators", gen_id, source, seeds))
         baseline_prefetch = self._start_baseline_prefetch(statement, test_model)
         reference_pool = ReferencePoolBuilder(
             self.solution_generator, self.execution, self.references, self.store
