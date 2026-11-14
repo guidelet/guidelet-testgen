@@ -86,6 +86,22 @@ class BwrapJudge(DockerJudge):
                  "--chdir", "/work"]
         return args
 
+    def _sandboxed(self, image: str, source: Path, work: Path, command: str,
+                   timeout: float) -> str:
+        """Shell command running ``command`` in the sandbox under the time limit.
+
+        As in DockerJudge, ``timeout`` runs *inside* the sandbox, so sandbox
+        start-up never counts against the solution's time limit (counting it
+        produced sporadic TLEs on trivial inputs when the host was loaded).
+        The outer guard only reclaims a sandbox that hangs during set-up.
+        """
+        inner = f"timeout -s TERM -k 1s {timeout:g}s sh -lc {shlex.quote(command)}"
+        guard = timeout + self.SANDBOX_SETUP_GRACE_SECONDS
+        return (f"timeout -s KILL {guard:g}s "
+                + shlex.join([*self._bwrap_args(image, source, work), "sh", "-c", inner]))
+
+    SANDBOX_SETUP_GRACE_SECONDS = 30
+
     def _run(self, image: str, source: Path, work: Path, command: str,
              input_text: str = "", *, timeout: float) -> tuple[int, str, str, bool, bool, int | None]:
         if not (rootfs_dir(self.rootfs_root, image) / "bin").is_dir():
@@ -93,10 +109,10 @@ class BwrapJudge(DockerJudge):
         tag = uuid.uuid4().hex[:12]
         peak_file = work / f".bw-{tag}.memory-peak"
         events_file = work / f".bw-{tag}.memory-events"
-        sandboxed = shlex.join([*self._bwrap_args(image, source, work), "sh", "-lc", command])
-        # The wrapper runs on the host inside the transient scope: it applies the
-        # wall-clock limit, then records the scope's peak memory and OOM events.
-        wrapper = (f"timeout -s TERM -k 1s {timeout:g}s {sandboxed}; rc=$?; "
+        sandboxed = self._sandboxed(image, source, work, command, timeout)
+        # The wrapper runs on the host inside the transient scope and records the
+        # scope's peak memory and OOM events after the sandbox exits.
+        wrapper = (f"{sandboxed}; rc=$?; "
                    "cg=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup); "
                    f"cat $cg/memory.peak > {shlex.quote(str(peak_file))} 2>/dev/null; "
                    f"cat $cg/memory.events > {shlex.quote(str(events_file))} 2>/dev/null; "
@@ -160,8 +176,7 @@ class BwrapJudge(DockerJudge):
                     for case_id, _ in cases]
         timeout = float(self.limits["run_timeout_seconds"])
         batch = Path(tempfile.mkdtemp(prefix=".batch-", dir=work))
-        sandboxed = shlex.join([*self._bwrap_args(image, work / "source", work),
-                                "sh", "-lc", command])
+        sandboxed = self._sandboxed(image, work / "source", work, command, timeout)
         cpu_period = 100_000
         cpu_quota = int(float(self.limits["cpus"]) * cpu_period)
         lines = [
@@ -184,7 +199,7 @@ class BwrapJudge(DockerJudge):
                 "sh -c " + shlex.quote(
                     f"ulimit -f {self.OUTPUT_FILE_LIMIT_BLOCKS}; "
                     f'echo $$ > "$1/cgroup.procs" || exit 93; '
-                    f"exec timeout -s TERM -k 1s {timeout:g}s {sandboxed}")
+                    f"exec {sandboxed}")
                 + f" sh {t} < {f}.in > {f}.out 2> {f}.err; echo $? > {f}.rc",
                 f"cat {t}/memory.peak > {f}.peak 2>/dev/null",
                 f"cat {t}/memory.events > {f}.events 2>/dev/null",

@@ -69,6 +69,12 @@ class BwrapJudgeTests(unittest.TestCase):
         self.assertLess(results[0].memory_kb, results[3].memory_kb)
         self.assertGreater(results[3].memory_kb, 60 * 1024)
 
+    def test_time_limit_runs_inside_the_sandbox(self):
+        # Sandbox start-up must not count against the solution's time limit.
+        cmd = self.judge._sandboxed("testgen-judge:local", self.tmp, self.tmp, "true", 1.0)
+        self.assertTrue(cmd.startswith("timeout -s KILL"))
+        self.assertLess(cmd.index("bwrap"), cmd.index("timeout -s TERM -k 1s 1s"))
+
     def test_compile_error_is_ce(self):
         bad = self.solution("bad", "C++", "int main( {", "C++17")
         self.assertEqual(self.judge.compile(bad).verdict, "CE")
