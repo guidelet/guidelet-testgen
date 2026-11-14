@@ -8,8 +8,13 @@ and their versions are identical. Resource limits come from a transient
 count), and the wall-clock limit from ``timeout`` - the same limits DockerJudge
 sets on its container. Peak memory and OOM kills are read from that cgroup.
 
-Starting a run costs ~0.05-0.1 s instead of ~0.6 s for ``docker run``, which
-dominates judging time when a suite runs against hundreds of submissions.
+Runs of one batch share a single ``systemd-run --scope -p Delegate=yes``: inside
+it the host-side runner creates one child cgroup per test (memory.max without
+swap, cpu.max, pids.max), moves that test's sandbox into it and reads the
+test's own memory.peak / oom_kill, as isolate and DMOJ do. Only one systemd
+call per batch, so parallel workers no longer queue on the user manager; a
+test then costs a bubblewrap start (~10-20 ms) instead of ~0.6 s for
+``docker run``.
 
 Needs: bubblewrap, unprivileged user namespaces, a systemd user manager with
 memory/cpu/pids delegated, and image root filesystems exported with
@@ -19,6 +24,7 @@ memory/cpu/pids delegated, and image root filesystems exported with
 from __future__ import annotations
 
 import json
+import tempfile
 import os
 import shlex
 import shutil
@@ -27,6 +33,7 @@ import uuid
 from pathlib import Path
 
 from .docker_judge import DockerJudge
+from .domain import Result, Solution
 from .runtime import RuntimeCatalog
 
 DEFAULT_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -131,3 +138,107 @@ class BwrapJudge(DockerJudge):
         return (code, stdout[:self.limits["stdout_limit_bytes"]],
                 stderr[:self.limits["stderr_limit_bytes"]], code == 124,
                 oom_killed, memory_kb)
+
+    # ---------------------------------------------------------------- batches
+    OUTPUT_FILE_LIMIT_BLOCKS = 65536  # 32 MiB of stdout/stderr per test (512-byte blocks)
+
+    def _memory_bytes(self) -> int:
+        value = str(self.limits["memory"]).strip().lower()
+        units = {"k": 1024, "m": 1024**2, "g": 1024**3}
+        return int(float(value[:-1]) * units[value[-1]]) if value[-1] in units else int(value)
+
+    def execute_many(self, solution: Solution, cases: list[tuple[str, str]]) -> list[Result]:
+        if not cases:
+            return []
+        if solution.id not in self._compiled:
+            return [Result(solution.id, "INFRA", case_id, stderr="solution not compiled")
+                    for case_id, _ in cases]
+        work, image, command = self._compiled[solution.id]
+        if not (rootfs_dir(self.rootfs_root, image) / "bin").is_dir():
+            return [Result(solution.id, "INFRA", case_id,
+                           stderr=f"no exported root filesystem for {image}")
+                    for case_id, _ in cases]
+        timeout = float(self.limits["run_timeout_seconds"])
+        batch = Path(tempfile.mkdtemp(prefix=".batch-", dir=work))
+        sandboxed = shlex.join([*self._bwrap_args(image, work / "source", work),
+                                "sh", "-lc", command])
+        cpu_period = 100_000
+        cpu_quota = int(float(self.limits["cpus"]) * cpu_period)
+        lines = [
+            "cg=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)",
+            # cgroup v2: a cgroup with child cgroups may not hold processes.
+            'mkdir "$cg/runner" && echo $$ > "$cg/runner/cgroup.procs" || exit 90',
+            'echo "+memory +cpu +pids" > "$cg/cgroup.subtree_control" || exit 91',
+        ]
+        for index, (_case_id, input_text) in enumerate(cases):
+            (batch / f"{index}.in").write_text(input_text, encoding="utf-8")
+            t = f'"$cg/t{index}"'
+            f = shlex.quote(str(batch / str(index)))
+            lines += [
+                f"mkdir {t} || exit 92",
+                f"echo {self._memory_bytes()} > {t}/memory.max",
+                f"echo 0 > {t}/memory.swap.max",
+                f'echo "{cpu_quota} {cpu_period}" > {t}/cpu.max',
+                f"echo {self.limits['pids_limit']} > {t}/pids.max",
+                # A child sh, not a ( ) subshell: $$ must be the test's own pid.
+                "sh -c " + shlex.quote(
+                    f"ulimit -f {self.OUTPUT_FILE_LIMIT_BLOCKS}; "
+                    f'echo $$ > "$1/cgroup.procs" || exit 93; '
+                    f"exec timeout -s TERM -k 1s {timeout:g}s {sandboxed}")
+                + f" sh {t} < {f}.in > {f}.out 2> {f}.err; echo $? > {f}.rc",
+                f"cat {t}/memory.peak > {f}.peak 2>/dev/null",
+                f"cat {t}/memory.events > {f}.events 2>/dev/null",
+                f"rmdir {t}",
+            ]
+        script = batch / "run.sh"
+        script.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        args = ["systemd-run", "--user", "--scope", "--quiet", "--collect",
+                "-p", "Delegate=yes", "sh", str(script)]
+        budget = (timeout + 2) * len(cases) + self.limits["docker_startup_grace_seconds"]
+        try:
+            proc = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True,
+                                  timeout=budget, check=False)
+            setup_error = proc.stderr.decode("utf-8", "replace") if proc.returncode >= 90 else ""
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            setup_error = f"bwrap batch failed: {exc}"
+        results = []
+        for index, (case_id, _input) in enumerate(cases):
+            results.append(self._batch_result(solution.id, case_id, batch / str(index),
+                                              setup_error))
+        shutil.rmtree(batch, ignore_errors=True)
+        return results
+
+    def _batch_result(self, solution_id: str, case_id: str, stem: Path,
+                      setup_error: str) -> Result:
+        def read(suffix: str, limit: int | None = None) -> str:
+            try:
+                with open(f"{stem}{suffix}", "rb") as handle:
+                    data = handle.read(limit) if limit else handle.read()
+                return data.decode("utf-8", errors="replace")
+            except OSError:
+                return ""
+        rc_text = read(".rc").strip()
+        if not rc_text.lstrip("-").isdigit():
+            return Result(solution_id, "INFRA", case_id,
+                          stderr=setup_error or "bwrap batch did not run this test")
+        code = int(rc_text)
+        out = read(".out", self.limits["stdout_limit_bytes"])
+        err = read(".err", self.limits["stderr_limit_bytes"])
+        if code == 93 or (code != 0 and err.startswith("bwrap:")):
+            return Result(solution_id, "INFRA", case_id, out, err)
+        try:
+            events = dict(line.split() for line in read(".events").splitlines())
+            oom_killed = int(events.get("oom_kill", "0")) > 0
+        except ValueError:
+            oom_killed = False
+        peak = read(".peak").strip()
+        memory_kb = (int(peak) + 1023) // 1024 if peak.isdigit() else None
+        # Same verdict order as DockerJudge.execute.
+        if oom_killed:
+            return Result(solution_id, "MLE", case_id, out, err, memory_kb)
+        if code == 124:
+            return Result(solution_id, "TLE", case_id, out, err, memory_kb)
+        return Result(solution_id, "PASS" if code == 0 else "RE", case_id, out, err, memory_kb)
+
+    def execute(self, solution: Solution, case_id: str, input_text: str) -> Result:
+        return self.execute_many(solution, [(case_id, input_text)])[0]
