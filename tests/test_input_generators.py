@@ -122,6 +122,22 @@ class GeneratorCaseServiceTests(unittest.TestCase):
         self.assertIn("Write exactly 3 input generators", prompt)
         self.assertNotIn("RECIPE PROTOCOL", prompt)
 
+    def test_generator_schema_is_sent_instead_of_the_case_schema(self):
+        from testgen.structured_output import InputGeneratorsResponse
+        models = []
+
+        class Client(FakeClient):
+            def ask(self, request):
+                models.append(request.response_model)
+                return self.payload
+
+        gen = GeneratorCaseService(Client({"cases": []}))
+        gen.attach_runner(local_runner([]))
+        gen.generate_baseline("s", TEST_MODEL, 0, 40, 40)
+        self.assertEqual(models, [InputGeneratorsResponse])
+        InputGeneratorsResponse.model_validate({"requested_count": 40, "cases": [
+            {"name": "a", "count": 30, "generator_python": GEN_RANGE}]})
+
 
 if __name__ == "__main__":
     unittest.main()

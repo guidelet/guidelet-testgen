@@ -330,6 +330,26 @@ class AnalysisResponse(StrictOutputModel):
     warnings: list[Text] = Field(max_length=20)
 
 
+class InputGenerator(StrictOutputModel):
+    """GEN-Base: one input-generator program (seed on stdin -> one stdin payload)."""
+    name: MetadataText
+    family: MetadataText = ""
+    coverage_tags: list[MetadataText] = Field(default_factory=list, max_length=12)
+    count: int = Field(default=1, ge=1, le=200)
+    generator_python: Annotated[str, StringConstraints(min_length=1, max_length=12_000)]
+
+
+class InputGeneratorsResponse(StrictOutputModel):
+    """GEN-Base payload for generate_baseline_cases / generate_adaptive_cases.
+
+    Passed explicitly as response_model, so the LLM-Base case schemas for the
+    same task types are untouched.
+    """
+    rationale: Text = ""
+    requested_count: int | None = Field(default=None, ge=0, le=200)
+    cases: list[InputGenerator] = Field(max_length=8)
+
+
 SCHEMA_MODELS: dict[str, type[BaseModel]] = {
     "generate_statement": StatementDraftResponse,
     "analyze": AnalysisResponse,

@@ -24,6 +24,7 @@ from typing import Callable
 
 from ..coverage import input_fact_summary
 from ..llm_contract import LLMResponseError, LLMTransportError, TaskType, ask_json
+from ..structured_output import InputGeneratorsResponse
 from .cases import CaseGenerationService
 
 # (generator_id, python_source, seeds) -> one (stdout or None, error) per seed
@@ -142,7 +143,8 @@ class GeneratorCaseService(CaseGenerationService):
     def _plan(self, prompt, target, test_model, iteration, task_type, stage) -> dict:
         try:
             result = ask_json(self.client, task_type, prompt + self._protocol(target),
-                              f"sinh generator {stage} (~{target} input)")
+                              f"sinh generator {stage} (~{target} input)",
+                              response_model=InputGeneratorsResponse)
         except (LLMTransportError, LLMResponseError, TimeoutError):
             return {"requested_count": target, "rationale": "", "cases": [],
                     "mode": "input_generators"}
