@@ -1,0 +1,20 @@
+{
+ "source": "open-r1/codeforces (train-00007-of-00011.parquet), fetched 2026-11-14; exponents restored by hand (109 -> 10^9, 10 - 6 -> 10^{-6})",
+ "problems": {
+  "cf727a": {
+   "codeforces_id": "727/A",
+   "input": "The first line contains two positive integers a and b (1 ≤ a < b ≤ 10^9) — the number which Vasily has and the number he wants to have.",
+   "output": "If there is no way to get b from a, print \"NO\" (without quotes).\n\nOtherwise print three lines. On the first line print \"YES\" (without quotes). The second line should contain single integer k — the length of the transformation sequence. On the third line print the sequence of transformations x1, x2, ..., xk, where:\n\n- x1 should be equal to a,\n- xk should be equal to b,\n- xi should be obtained from xi - 1 using any of two described operations (1 < i ≤ k).\n\nIf there are multiple answers, print any of them."
+  },
+  "cf29b": {
+   "codeforces_id": "29/B",
+   "input": "The first line contains integers l, d, v, g, r (1 ≤ l, d, v, g, r ≤ 1000, d < l) — the distance between A and B (in meters), the distance from A to the traffic lights, car's speed, the duration of green light and the duration of red light.",
+   "output": "Output a single number — the minimum time that the car needs to get from point A to point B. Your output must have relative or absolute error less than 10^{-6}."
+  },
+  "cf377a": {
+   "codeforces_id": "377/A",
+   "input": "The first line contains three integers n, m, k (1 ≤ n, m ≤ 500, 0 ≤ k < s), where n and m are the maze's height and width, correspondingly, k is the number of walls Pavel wants to add and letter s represents the number of empty cells in the original maze.\n\nEach of the next n lines contains m characters. They describe the original maze. If a character on a line equals \".\", then the corresponding cell is empty and if the character equals \"#\", then the cell is a wall.",
+   "output": "Print n lines containing m characters each: the new maze that fits Pavel's requirements. Mark the empty cells that you transformed into walls as \"X\", the other cells must be left without changes (that is, \".\" and \"#\").\n\nIt is guaranteed that a solution exists. If there are multiple solutions you can output any of them."
+  }
+ }
+}
