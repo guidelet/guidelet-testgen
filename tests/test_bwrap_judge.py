@@ -74,6 +74,17 @@ class BwrapJudgeTests(unittest.TestCase):
         cmd = self.judge._sandboxed("testgen-judge:local", self.tmp, self.tmp, "true", 1.0)
         self.assertTrue(cmd.startswith("timeout -s KILL"))
         self.assertLess(cmd.index("bwrap"), cmd.index("timeout -s TERM -k 1s 1s"))
+        self.assertEqual(self.judge.WALL_LIMIT_FACTOR, 3.0)
+
+    def test_time_limit_is_cpu_time_not_wall_time(self):
+        # Sleeping uses no CPU: 1.5 s of sleep with a 1 s limit passes (wall guard
+        # is 3 s); a 1.5 s busy loop is TLE.
+        sleeper = self.solution("sleep", "Python", "import time;time.sleep(1.5);print('ok')", "Python3")
+        self.assertEqual(self.verdict(sleeper).verdict, "PASS")
+        busy = self.solution("busy", "Python",
+                             "import time\nt=time.process_time()\nwhile time.process_time()-t<1.5: pass\n",
+                             "Python3")
+        self.assertEqual(self.verdict(busy).verdict, "TLE")
 
     def test_compile_error_is_ce(self):
         bad = self.solution("bad", "C++", "int main( {", "C++17")
