@@ -9,6 +9,7 @@ from pathlib import Path
 from testgen.chatgpt import ChatGPTClient
 from testgen.claude import ClaudeClient
 from testgen.codenet import LocalCodeNetSource, SSHCodeNetSource
+from testgen.bwrap_judge import BwrapJudge
 from testgen.docker_judge import DockerJudge
 from testgen.fallback import FallbackLLMClient
 from testgen.native_judge import NativeJudge
@@ -47,6 +48,17 @@ def build_pipeline(args, parser, settings, judge_settings, catalog, checker, pro
         progress.log(
             "Judge backend: native Linux (smoke test only; no container isolation)"
         )
+    elif args.judge == "bwrap" or (args.judge == "local" and os.environ.get(
+            "TESTGEN_LOCAL_JUDGE", judge_settings.get("local_backend", "docker")) == "bwrap"):
+        # DMOJ-style: bubblewrap sandbox per run over the exported judge images.
+        try:
+            judge = BwrapJudge(output / "build", catalog, args.sandbox_config)
+            judge.check_images([image["tag"] for image in
+                                catalog.images_to_build(include_oracle=args.oracle)])
+        except RuntimeError as exc:
+            parser.error(f"bwrap judge unavailable: {exc}")
+        progress.log("Judge backend: bwrap (DMOJ-style process sandbox, image root filesystems)")
+        args.judge = "bwrap"
     elif args.judge != "remote":
         progress.log("Kiểm tra Docker local")
         docker_probe_started = time.monotonic()
@@ -68,7 +80,7 @@ def build_pipeline(args, parser, settings, judge_settings, catalog, checker, pro
                          else "Docker local không sẵn sàng")
     if args.judge == "local" and local_error:
         parser.error(f"Local Docker Linux engine unavailable: {local_error}")
-    if args.judge != "native" and (args.judge == "remote" or local_error):
+    if args.judge not in ("native", "bwrap") and (args.judge == "remote" or local_error):
         try:
             with progress.waiting(
                 f"Kiểm tra judge SSH {args.judge_host}",
@@ -91,7 +103,7 @@ def build_pipeline(args, parser, settings, judge_settings, catalog, checker, pro
         except RuntimeError as exc:
             parser.error(f"Remote judge unavailable ({args.judge_host}): {exc}")
         progress.log(f"Judge backend: remote ({args.judge_host})")
-    elif args.judge != "native":
+    elif args.judge not in ("native", "bwrap"):
         for image in catalog.images_to_build(include_oracle=args.oracle):
             with progress.waiting(
                 f"Chuẩn bị image local: {image['tag']}",
