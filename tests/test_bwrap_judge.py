@@ -44,7 +44,7 @@ class BwrapJudgeTests(unittest.TestCase):
         tle = self.solution("tle", "Python", "while True: pass", "Python3")
         self.assertEqual(self.verdict(tle).verdict, "TLE")
         mle = self.solution("mle", "Python", "x=bytearray(400*1024*1024);print(len(x))", "Python3")
-        self.assertIn(self.verdict(mle).verdict, {"MLE", "RE"})
+        self.assertEqual(self.verdict(mle).verdict, "MLE")
         re_ = self.solution("re", "Python", "raise SystemExit(3)", "Python3")
         self.assertEqual(self.verdict(re_).verdict, "RE")
 
@@ -54,6 +54,20 @@ class BwrapJudgeTests(unittest.TestCase):
             "except OSError:\n print('nonet')\n"
             "try:\n open('/usr/x','w');print('rw')\nexcept OSError:\n print('ro')\n"), "Python3")
         self.assertEqual(self.verdict(probe).actual.split(), ["nonet", "ro"])
+
+    def test_batch_isolates_limits_and_memory_per_test(self):
+        prog = self.solution("batch", "Python", (
+            "n=int(input())\n"
+            "if n==1:\n while True: pass\n"
+            "x=bytearray(n*1024*1024)\nx[::4096]=b'1'*len(x[::4096])\nprint(n)\n"), "Python3")
+        self.assertEqual(self.judge.compile(prog).verdict, "PASS")
+        results = self.judge.execute_many(prog, [("a", "8\n"), ("b", "1\n"),
+                                                 ("c", "300\n"), ("d", "60\n")])
+        self.assertEqual([r.case_id for r in results], ["a", "b", "c", "d"])
+        self.assertEqual([r.verdict for r in results], ["PASS", "TLE", "MLE", "PASS"])
+        self.assertEqual(results[3].actual, "60\n")
+        self.assertLess(results[0].memory_kb, results[3].memory_kb)
+        self.assertGreater(results[3].memory_kb, 60 * 1024)
 
     def test_compile_error_is_ce(self):
         bad = self.solution("bad", "C++", "int main( {", "C++17")
