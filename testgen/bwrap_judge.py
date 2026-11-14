@@ -86,6 +86,11 @@ class BwrapJudge(DockerJudge):
                  "--chdir", "/work"]
         return args
 
+    # DMOJ-style: the time limit is on CPU time (cgroup cpu.stat), so a correct
+    # program is never failed because the host was oversubscribed. Wall clock is
+    # only a guard against sleeping/blocked programs, at a multiple of the limit.
+    WALL_LIMIT_FACTOR = 3.0
+
     def _sandboxed(self, image: str, source: Path, work: Path, command: str,
                    timeout: float) -> str:
         """Shell command running ``command`` in the sandbox under the time limit.
@@ -176,7 +181,8 @@ class BwrapJudge(DockerJudge):
                     for case_id, _ in cases]
         timeout = float(self.limits["run_timeout_seconds"])
         batch = Path(tempfile.mkdtemp(prefix=".batch-", dir=work))
-        sandboxed = self._sandboxed(image, work / "source", work, command, timeout)
+        wall = max(timeout * self.WALL_LIMIT_FACTOR, timeout + 2)
+        sandboxed = self._sandboxed(image, work / "source", work, command, wall)
         cpu_period = 100_000
         cpu_quota = int(float(self.limits["cpus"]) * cpu_period)
         lines = [
@@ -203,13 +209,14 @@ class BwrapJudge(DockerJudge):
                 + f" sh {t} < {f}.in > {f}.out 2> {f}.err; echo $? > {f}.rc",
                 f"cat {t}/memory.peak > {f}.peak 2>/dev/null",
                 f"cat {t}/memory.events > {f}.events 2>/dev/null",
+                f"cat {t}/cpu.stat > {f}.cpu 2>/dev/null",
                 f"rmdir {t}",
             ]
         script = batch / "run.sh"
         script.write_text("\n".join(lines) + "\n", encoding="utf-8")
         args = ["systemd-run", "--user", "--scope", "--quiet", "--collect",
                 "-p", "Delegate=yes", "sh", str(script)]
-        budget = (timeout + 2) * len(cases) + self.limits["docker_startup_grace_seconds"]
+        budget = (wall + 2) * len(cases) + self.limits["docker_startup_grace_seconds"]
         try:
             proc = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True,
                                   timeout=budget, check=False)
@@ -219,12 +226,12 @@ class BwrapJudge(DockerJudge):
         results = []
         for index, (case_id, _input) in enumerate(cases):
             results.append(self._batch_result(solution.id, case_id, batch / str(index),
-                                              setup_error))
+                                              setup_error, timeout))
         shutil.rmtree(batch, ignore_errors=True)
         return results
 
     def _batch_result(self, solution_id: str, case_id: str, stem: Path,
-                      setup_error: str) -> Result:
+                      setup_error: str, time_limit: float = float("inf")) -> Result:
         def read(suffix: str, limit: int | None = None) -> str:
             try:
                 with open(f"{stem}{suffix}", "rb") as handle:
@@ -248,10 +255,16 @@ class BwrapJudge(DockerJudge):
             oom_killed = False
         peak = read(".peak").strip()
         memory_kb = (int(peak) + 1023) // 1024 if peak.isdigit() else None
-        # Same verdict order as DockerJudge.execute.
+        try:
+            cpu = dict(line.split() for line in read(".cpu").splitlines())
+            cpu_seconds = int(cpu["usage_usec"]) / 1e6
+        except (ValueError, KeyError):
+            cpu_seconds = None
+        # Same verdict order as DockerJudge.execute; TLE when CPU time exceeds
+        # the limit, or the wall-clock guard (WALL_LIMIT_FACTOR x limit) fired.
         if oom_killed:
             return Result(solution_id, "MLE", case_id, out, err, memory_kb)
-        if code == 124:
+        if code == 124 or (cpu_seconds is not None and cpu_seconds > time_limit):
             return Result(solution_id, "TLE", case_id, out, err, memory_kb)
         return Result(solution_id, "PASS" if code == 0 else "RE", case_id, out, err, memory_kb)
 
