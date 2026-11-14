@@ -202,7 +202,7 @@ def main() -> None:
     parser.add_argument("--runtime-config", type=Path, default=ROOT / "config" / "runtimes.json")
     parser.add_argument("--sandbox-config", type=Path, default=ROOT / "config" / "sandbox.json")
     parser.add_argument(
-        "--judge", choices=("auto", "local", "remote", "native"),
+        "--judge", choices=("auto", "local", "remote", "native", "bwrap"),
         default=judge_settings["mode"],
         help=(
             "Judge backend; auto uses local Docker then remote, while native is "
