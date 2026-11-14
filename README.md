@@ -40,6 +40,28 @@ uv run python scripts/data_sync.py download --repo <user>/<dataset>
 Sau khi sinh thêm dữ liệu, đẩy lên bằng `data_sync.py upload`. Có thể đặt
 `TESTGEN_HF_DATASET` thay cho `--repo`.
 
+### Tra cứu nguồn uy tín (RAG)
+
+Module `src/testgen/knowledge/` chỉ truy cập danh sách trắng gồm Codeforces,
+LeetCode, CSES, VNOJ và cp-algorithms, chỉ qua HTTPS, có kiểm tra cả redirect.
+Dữ liệu được cache trong SQLite và tìm kiếm bằng FTS5/BM25. Có bảng thuật ngữ
+Việt–Anh, ví dụ "quy hoạch động" được hiểu là *dynamic programming*.
+
+```powershell
+uv run python scripts/build_knowledge_index.py   # 164 bài cp-algorithms + danh mục Codeforces
+```
+
+- **Sinh đề:** khi tin nhắn có link đề, AI giữ nguyên đề và sample, rồi ghi
+  `Source:`. Nếu link không đọc được (Codeforces chặn trang đề, chỉ cho lấy
+  metadata qua API) thì báo người dùng dán đề, không tự bịa đề.
+- **Giải bài:** pipeline sinh lời giải nhận `<algorithm_references>`, kèm code,
+  chỉ để tham khảo, và lưu lại `algorithm_references.json`.
+- **Tutor:** nhận trích đoạn đã bỏ code, link đọc thêm và bài luyện Codeforces
+  dễ hơn theo tag. `CodeGuard` vẫn ẩn mọi dòng trông giống code.
+
+Biến môi trường: `TESTGEN_KNOWLEDGE=off` để tắt, `TESTGEN_KNOWLEDGE_DB` để đổi
+đường dẫn index, `TESTGEN_KNOWLEDGE_ONLINE=off` để chỉ dùng cache.
+
 ## Chạy test
 
 ```powershell

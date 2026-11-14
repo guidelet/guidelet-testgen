@@ -50,3 +50,17 @@ def test_prose_is_not_mistaken_for_code():
         "Hãy để ý biến `count`.",
     ]:
         assert not looks_like_code(line), line
+
+
+def test_short_hidden_block_is_withheld_and_reply_continues():
+    text = "Ví dụ:\n```text\ncha: 1 1 3\n```\nSau đó gộp hai nhóm lại.\n"
+    out, blocked = run([text])
+    assert blocked and "cha: 1 1 3" not in out
+    assert "Sau đó gộp hai nhóm lại." in out and out.endswith(CODE_BLOCKED_NOTICE)
+
+
+def test_long_implementation_stops_the_reply():
+    code = "".join(f"x{i} = int(input())\n" for i in range(10))
+    out, blocked = run(["Ý tưởng.\n", code, "Phần sau.\n"])
+    assert blocked and "input" not in out and "Phần sau" not in out
+    assert out == "Ý tưởng.\n" + CODE_BLOCKED_NOTICE

@@ -21,6 +21,7 @@ from testgen.infrastructure.llm.chatgpt import ChatGPTClient
 from testgen.infrastructure.llm.claude import ClaudeClient
 from testgen.infrastructure.llm.ollama import OllamaClient
 from testgen.infrastructure.oracle.codenet import LocalCodeNetSource, SSHCodeNetSource
+from testgen.knowledge import default_knowledge_base
 from testgen.llm_contract import LLMClient
 from testgen.task_router import FINETUNED_TESTGEN_TASKS, TaskRoutingLLMClient
 
@@ -340,6 +341,7 @@ def build_pipeline(
             max_rounds=args.solution_generation_rounds,
             retry_delay_seconds=args.solution_generation_retry_delay,
             store=store,
+            knowledge=default_knowledge_base(),
         ),
         CaseGenerationService(client, args.cases_per_round),
         judge,

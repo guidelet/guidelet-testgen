@@ -37,6 +37,7 @@ from testgen.infrastructure.online_judge import DockerOnlineJudge
 from testgen.infrastructure.persistence import SqliteChatRepository
 from testgen.infrastructure.statements import OllamaStatementComposer
 from testgen.infrastructure.submissions import SubmissionManager
+from testgen.knowledge import default_knowledge_base
 from testgen.model.entities import Chat
 from testgen.model.repositories import StatementComposer
 from testgen.model.use_cases import (
@@ -117,7 +118,9 @@ def create_app(
     )
     chat_repository = SqliteChatRepository(chat_db_path or resolved_jobs_root.parent / "product.db")
     chat_service = ChatService(chat_repository)
+    knowledge = None
     if statement_composer is None:
+        knowledge = default_knowledge_base()
         config_path = project_root / "config" / "pipeline.json"
         pipeline_config = load_pipeline_settings(config_path) if config_path.exists() else {}
         statement_composer = OllamaStatementComposer(
@@ -144,14 +147,17 @@ def create_app(
                 ),
                 post_request_cooldown_seconds=float(pipeline_config.get("ollama_post_request_cooldown_seconds", 1)),
                 timeout_cooldown_seconds=float(pipeline_config.get("ollama_timeout_cooldown_seconds", 10)),
-            )
+            ),
+            knowledge=knowledge,
         )
     conversation_service = ConversationService(
         chat_service,
         chat_repository,
         statement_composer,
         responder=(
-            OllamaConversationResponder(statement_composer.client) if hasattr(statement_composer, "client") else None
+            OllamaConversationResponder(statement_composer.client, knowledge=knowledge)
+            if hasattr(statement_composer, "client")
+            else None
         ),
     )
     generation_progress = GenerationProgressService(chat_repository, chat_service)
