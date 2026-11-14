@@ -76,10 +76,17 @@ def main() -> None:
                         default=settings.get("solution_generation_retry_delay_seconds", 10),
                         help="Seconds to wait after a generation round makes no progress")
     parser.add_argument("--cases-per-round", type=int, default=settings["cases_per_round"])
-    parser.add_argument("--case-mode", choices=("llm", "gen"),
+    parser.add_argument("--case-mode", choices=("llm", "gen", "hyb"),
                         default=settings.get("case_mode", "llm"),
                         help="llm: the model writes testcases (LLM-Base); gen: the model "
-                             "writes input-generator programs (GEN-Base)")
+                             "writes input-generator programs (GEN-Base); hyb: both per "
+                             "round (HYB-Base)")
+    parser.add_argument("--hyb-llm-cases", type=int,
+                        default=settings.get("hyb_llm_cases", 10),
+                        help="HYB-Base: LLM-written testcases per round")
+    parser.add_argument("--hyb-gen-cases", type=int,
+                        default=settings.get("hyb_gen_cases", 30),
+                        help="HYB-Base: generator inputs per round")
     parser.add_argument("--gen-cases-per-round", type=int,
                         default=settings.get("gen_cases_per_round", 40),
                         help="GEN-Base: generated inputs requested per round")

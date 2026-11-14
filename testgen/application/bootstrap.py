@@ -16,6 +16,7 @@ from testgen.native_judge import NativeJudge
 from testgen.remote_judge import RemoteDockerJudge
 from ..infrastructure.llm.ollama import OllamaClient
 from ..generation.cases import CaseGenerationService
+from ..generation.hybrid_cases import HybridCaseService
 from ..generation.input_generators import GeneratorCaseService
 from ..generation.solutions import SolutionGenerationService
 from .run_pipeline import RunPipeline
@@ -296,10 +297,15 @@ def build_pipeline(args, parser, settings, judge_settings, catalog, checker, pro
         )
         progress.log(f"Code generation backend: Claude/{args.claude_model}")
     store = FileRunStore()
-    progress.log(
-        "Case mode: GEN-Base (LLM writes input generators, "
-        f"{args.gen_cases_per_round} inputs/round)" if getattr(args, "case_mode", "llm") == "gen"
-        else "Case mode: LLM-Base (LLM writes testcases)")
+    if getattr(args, "case_mode", "llm") == "hyb":
+        progress.log(f"Case mode: HYB-Base ({args.hyb_llm_cases} LLM-written + "
+                     f"{args.hyb_gen_cases} generator inputs/round)")
+    else:
+        progress.log(
+            "Case mode: GEN-Base (LLM writes input generators, "
+            f"{args.gen_cases_per_round} inputs/round)"
+            if getattr(args, "case_mode", "llm") == "gen"
+            else "Case mode: LLM-Base (LLM writes testcases)")
     pipeline = RunPipeline(
         SolutionGenerationService(
             code_client, args.ac, args.wa, catalog,
@@ -308,8 +314,11 @@ def build_pipeline(args, parser, settings, judge_settings, catalog, checker, pro
             retry_delay_seconds=args.solution_generation_retry_delay,
             store=store,
         ),
-        (GeneratorCaseService(client, args.gen_cases_per_round,
-                              args.gen_generators_per_round)
+        (HybridCaseService(client, args.hyb_llm_cases, args.hyb_gen_cases,
+                           args.gen_generators_per_round)
+         if getattr(args, "case_mode", "llm") == "hyb"
+         else GeneratorCaseService(client, args.gen_cases_per_round,
+                                   args.gen_generators_per_round)
          if getattr(args, "case_mode", "llm") == "gen"
          else CaseGenerationService(client, args.cases_per_round)),
         judge, checker,
