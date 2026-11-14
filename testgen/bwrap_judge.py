@@ -264,6 +264,14 @@ class BwrapJudge(DockerJudge):
         # the limit, or the wall-clock guard (WALL_LIMIT_FACTOR x limit) fired.
         if oom_killed:
             return Result(solution_id, "MLE", case_id, out, err, memory_kb)
+        if code == 124 and cpu_seconds is not None and cpu_seconds <= time_limit:
+            # The wall-clock guard fired although the program used less CPU than
+            # its limit: it was stalled by the host (memory reclaim, I/O, other
+            # users), not slow. Report infrastructure so the run is retried
+            # instead of failing a correct submission with a fake TLE.
+            return Result(solution_id, "INFRA", case_id, out,
+                          f"wall-clock guard fired after only {cpu_seconds:.2f}s CPU "
+                          f"(limit {time_limit:g}s); host stall", memory_kb)
         if code == 124 or (cpu_seconds is not None and cpu_seconds > time_limit):
             return Result(solution_id, "TLE", case_id, out, err, memory_kb)
         return Result(solution_id, "PASS" if code == 0 else "RE", case_id, out, err, memory_kb)
