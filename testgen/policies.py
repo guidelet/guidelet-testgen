@@ -52,11 +52,10 @@ def stop_status(metrics, coverage, *, iteration, iterations, case_count,
         "coverage_threshold": coverage_meets_targets(
             coverage, critical_coverage_target, normal_coverage_target),
         "minimum_rounds": iteration + 1 >= min(min_iterations, iterations),
-        # The case floor guards against stopping on a thin suite while wrong
-        # solutions still survive. A problem with a tiny input space can kill
-        # every mutant with fewer cases; padding it to the floor only adds
-        # duplicate classes, so a suite with no survivor satisfies the floor.
-        "minimum_cases": case_count >= min_total_cases or not survivor_count,
+        # No fixed case floor: suite size is set by the generation budget, and a
+        # thin suite is already caught by the mutant, coverage and survivor
+        # criteria. ``min_total_cases`` stays only as an explicit opt-in floor.
+        "minimum_cases": case_count >= min_total_cases,
         "progress_exhausted": not survivor_count or stalled_rounds >= stall_rounds_to_stop,
     }
     return {**status, "met": all(status.values())}

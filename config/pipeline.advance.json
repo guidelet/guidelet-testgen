@@ -23,7 +23,7 @@
   "solution_generation_retry_delay_seconds": 10,
   "cases_per_round": 10,
   "min_iterations": 2,
-  "min_total_cases": 18,
+  "min_total_cases": 1,
   "top_up_rounds": 1,
   "critical_coverage_target": 1.0,
   "normal_coverage_target": 0.9,

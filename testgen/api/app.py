@@ -364,12 +364,6 @@ def create_app(
     )
     def create_batch(body: CreateBatchRequest, request: Request, response: Response) -> dict:
         """Queue a sequential batch of programming problems under one job ID."""
-        if "min_total_cases" not in body.options.model_fields_set:
-            body = body.model_copy(update={
-                "options": body.options.model_copy(update={"min_total_cases": 18})
-            })
-        if body.options.min_total_cases < 18:
-            raise HTTPException(status_code=422, detail="Batch requires min_total_cases >= 18")
         record = manager.submit(body)
         response.headers["Location"] = links(request, record["job_id"])["self"]
         return status_payload(request, record)

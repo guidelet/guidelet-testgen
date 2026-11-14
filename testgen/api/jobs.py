@@ -271,7 +271,7 @@ class JobManager:
             report_path = output_dir / "report.json"
             canceled = job_id in self.cancel_requested
             task_status = "canceled" if canceled else ("succeeded" if exit_code == 0 and report_path.is_file() else "failed")
-            if task_status == "succeeded" and request.options.min_total_cases >= 18:
+            if task_status == "succeeded" and request.options.min_total_cases > 1:
                 report = self.store.read_json(report_path)
                 if len(report.get("cases", [])) < request.options.min_total_cases:
                     task_status = "failed"

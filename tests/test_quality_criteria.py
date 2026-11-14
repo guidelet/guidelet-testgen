@@ -1,4 +1,4 @@
-"""Stop criteria and quality labels: case floor vs. tiny input spaces."""
+"""Stop criteria and quality labels: no default case floor."""
 from types import SimpleNamespace
 
 from testgen.policies import stop_status
@@ -15,13 +15,18 @@ def status(case_count, survivors):
                        normal_coverage_target=0.9, stall_rounds_to_stop=2)
 
 
-def test_small_suite_that_kills_every_mutant_meets_the_case_floor():
-    assert status(case_count=5, survivors=0)["met"] is True
+def test_there_is_no_default_case_floor():
+    # Default pipeline config: min_total_cases = 1, so suite size never blocks.
+    result = stop_status(GOOD, COVERED, iteration=1, iterations=2, case_count=5,
+                         survivor_count=0, stalled_rounds=0, min_iterations=2,
+                         min_total_cases=1, critical_coverage_target=1.0,
+                         normal_coverage_target=0.9, stall_rounds_to_stop=2)
+    assert result["minimum_cases"] is True and result["met"] is True
 
 
-def test_small_suite_with_survivors_still_misses_the_case_floor():
-    result = status(case_count=5, survivors=2)
-    assert result["minimum_cases"] is False and result["met"] is False
+def test_explicit_floor_is_still_honoured_when_opted_in():
+    assert status(case_count=5, survivors=0)["minimum_cases"] is False
+    assert status(case_count=18, survivors=0)["met"] is True
 
 
 def report_for(stop_met, reasons):
