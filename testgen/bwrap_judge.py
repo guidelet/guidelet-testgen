@@ -272,7 +272,14 @@ class BwrapJudge(DockerJudge):
             return Result(solution_id, "INFRA", case_id, out,
                           f"wall-clock guard fired after only {cpu_seconds:.2f}s CPU "
                           f"(limit {time_limit:g}s); host stall", memory_kb)
-        if code == 124 or (cpu_seconds is not None and cpu_seconds > time_limit):
+        if code == 137 and cpu_seconds is not None and cpu_seconds <= time_limit:
+            # SIGKILL without an OOM kill only comes from our own outer guard
+            # (``timeout -s KILL``), which fires when the host stalls the sandbox
+            # past wall limit + setup grace: infrastructure, not a runtime error.
+            return Result(solution_id, "INFRA", case_id, out,
+                          f"killed by the outer guard after only {cpu_seconds:.2f}s CPU "
+                          f"(limit {time_limit:g}s); host stall", memory_kb)
+        if code in (124, 137) or (cpu_seconds is not None and cpu_seconds > time_limit):
             return Result(solution_id, "TLE", case_id, out, err, memory_kb)
         return Result(solution_id, "PASS" if code == 0 else "RE", case_id, out, err, memory_kb)
 

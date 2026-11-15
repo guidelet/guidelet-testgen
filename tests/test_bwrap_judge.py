@@ -102,3 +102,34 @@ class BwrapJudgeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BatchResultVerdictTest(unittest.TestCase):
+    """_batch_result verdicts from the per-test files; needs no root filesystem."""
+
+    def verdict(self, tmp, rc, usage_usec, events="oom_kill 0\n", err="Killed\n"):
+        from testgen.bwrap_judge import BwrapJudge
+        judge = object.__new__(BwrapJudge)
+        judge.limits = {"stdout_limit_bytes": 1 << 16, "stderr_limit_bytes": 1 << 16}
+        stem = Path(tmp) / "0"
+        for suffix, text in ((".rc", f"{rc}\n"), (".out", ""), (".err", err),
+                             (".events", events), (".peak", "741376\n"),
+                             (".cpu", f"usage_usec {usage_usec}\n")):
+            Path(f"{stem}{suffix}").write_text(text)
+        return judge._batch_result("s", "c", stem, "", 1.0).verdict
+
+    def test_sigkill_with_low_cpu_is_infra_not_re(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.verdict(tmp, 137, 3000), "INFRA")
+
+    def test_sigkill_over_cpu_limit_is_tle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.verdict(tmp, 137, 2_500_000), "TLE")
+
+    def test_oom_kill_stays_mle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.verdict(tmp, 137, 3000, events="oom_kill 1\n"), "MLE")
+
+    def test_plain_nonzero_exit_stays_re(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.verdict(tmp, 1, 3000, err="Traceback\n"), "RE")
