@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -18,8 +19,16 @@ def main() -> None:
     args = parser.parse_args()
     import uvicorn
 
+    from testgen.settings import ConfigError, require_api_key
+
+    try:
+        require_api_key(os.environ.get("TESTGEN_API_KEY"))
+    except ConfigError as error:
+        parser.error(str(error))
+
     uvicorn.run(
-        "testgen.api.app:app",
+        "testgen.api.app:create_app",
+        factory=True,
         host=args.host,
         port=args.port,
         reload=args.reload,

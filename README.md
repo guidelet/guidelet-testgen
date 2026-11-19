@@ -74,6 +74,7 @@ KtoxzJudge ở `D:/Github/KtoxzJudge` vẫn có thể chạy độc lập qua HT
 `apps/web/README.md`, `apps/platform/README.md`, rồi chạy:
 
 ```powershell
+$env:TESTGEN_API_KEY = '<private-service-key>'
 powershell -ExecutionPolicy Bypass -File scripts/start_product_windows.ps1
 ```
 
@@ -129,23 +130,65 @@ $env:TMP = $testTemp
 Model GGUF, output pipeline, database SQLite, node_modules và workspace Docker
 đều là dữ liệu local. Chúng đã được ignore và không được thêm bằng `git add -f`.
 
-## Docker: cài máy mới và mở API không cần API key
+## Linux: chạy TestGen API bằng systemd
 
-Máy mới chỉ cần **Git** và **Docker Desktop/Engine có Compose**. Bộ Compose sẽ
+Dùng **systemd user unit** cho tài khoản vận hành. Tài khoản này cần quyền
+truy cập Docker Linux engine. Chuẩn bị checkout ở `~/guidelet-testgen`,
+cài Python 3.12 và build image máy chấm từ checkout đó.
+
+1. Tạo môi trường Python và chuẩn bị image.
+
+   ```bash
+   cd ~/guidelet-testgen
+   python3.12 -m venv .venv
+   .venv/bin/python -m pip install -r requirements.txt
+   docker info --format '{{.OSType}}'
+   docker build -t testgen-judge:local docker
+   ```
+
+2. Tạo file môi trường riêng cho unit và đặt quyền `0600`. Lệnh sau tạo
+   khóa mới khi file chưa tồn tại và giữ file đã có.
+
+   ```bash
+   install -d -m 700 ~/.config/testgen
+   if [ ! -e "$HOME/.config/testgen/api.env" ]; then
+       (umask 077; key=$(openssl rand -hex 32) && printf 'TESTGEN_API_KEY=%s\n' "$key" > "$HOME/.config/testgen/api.env")
+   fi
+   chmod 600 ~/.config/testgen/api.env
+   ```
+
+   Giữ file này ngoài repo. Cấu hình client dùng cùng khóa qua header
+   `X-API-Key`. Nếu triển khai thay cho một API đang chạy, giải phóng cổng
+   `8010` trước khi bật unit.
+
+3. Cài unit, bật linger để user manager chạy từ lúc máy khởi động, rồi bật dịch vụ.
+
+   ```bash
+   install -Dm644 deploy/testgen-api.service ~/.config/systemd/user/testgen-api.service
+   sudo loginctl enable-linger "$(id -un)"
+   systemctl --user daemon-reload
+   systemctl --user enable --now testgen-api.service
+   ```
+
+4. Kiểm tra trạng thái và nhật ký. API lắng nghe ở loopback cổng `8010`.
+
+   ```bash
+   systemctl --user status testgen-api.service
+   journalctl --user -u testgen-api.service -n 50 --no-pager
+   curl --fail http://127.0.0.1:8010/healthz
+   ```
+
+   Khi đổi file môi trường, chạy `systemctl --user restart testgen-api.service`.
+
+## Docker: chạy API bằng Compose
+
+Máy mới cần checkout repo và **Docker Desktop/Engine có Compose**. Bộ Compose sẽ
 tự build repo, chạy Ollama, tải model local `qwen2.5-coder:7b`, dựng Docker
-sandbox để chấm code và mở API. Không cần cài Python/Ollama trên host và không
-cần API key.
-
-Windows PowerShell (pipeline/API độc lập trên nhánh ổn định):
-
-```powershell
-irm https://raw.githubusercontent.com/ktoxz/CPTestcaseGenerator/Standard/scripts/install-docker.ps1 | iex
-```
-
-Linux/macOS:
+sandbox để chấm code và mở API. Hãy đặt `TESTGEN_API_KEY` trong môi trường
+hoặc lưu khóa trong file `.env` riêng ở checkout. Từ thư mục repo, chạy
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ktoxz/CPTestcaseGenerator/Standard/scripts/install-docker.sh | sh
+docker compose up -d --build --wait
 ```
 
 Lần đầu sẽ lâu vì Docker tải image và Ollama tải model. Khi hoàn tất:
@@ -160,6 +203,7 @@ Ví dụ gửi đề (request trả HTTP `202` cùng `job_id`):
 
 ```bash
 curl -X POST http://localhost:8000/v1/jobs \
+  -H "X-API-Key: ${TESTGEN_API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{
     "problem_id": "sum-001",
@@ -168,7 +212,6 @@ curl -X POST http://localhost:8000/v1/jobs \
   }'
 ```
 
-Nếu repo đã được clone, chạy trực tiếp `docker compose up -d --build --wait`.
 Đổi model/port bằng cách copy `.env.example` thành `.env` rồi sửa giá trị.
 Máy NVIDIA đã cài NVIDIA Container Toolkit có thể chạy:
 
@@ -188,12 +231,13 @@ pipeline bất đồng bộ. Cài dependency và khởi động:
 
 ```powershell
 python -m pip install -r requirements.txt
+$env:TESTGEN_API_KEY = '<private-service-key>'
 python scripts/serve_api.py --host 127.0.0.1 --port 8000
 ```
 
-Swagger UI: `http://127.0.0.1:8000/docs`. Chế độ Docker ở trên mặc định không
-đặt `TESTGEN_API_KEY`, nên không cần gửi key. Khi chạy thủ công, có thể chủ động
-đặt biến này để bắt buộc header `X-API-Key`. `TESTGEN_API_WORKERS` đổi số job
+Swagger UI: `http://127.0.0.1:8000/docs`. API yêu cầu `TESTGEN_API_KEY` lúc
+khởi động. Request đến endpoint được bảo vệ phải gửi đúng header
+`X-API-Key`. `TESTGEN_API_WORKERS` đổi số job
 nặng chạy đồng thời (mặc định `1`).
 `TESTGEN_SUBMISSION_WORKERS` đổi số bài nộp trong chat được chấm đồng thời
 (script khởi động Windows đặt là `8`).

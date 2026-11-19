@@ -48,7 +48,7 @@ from testgen.model.use_cases import (
 )
 from testgen.model.use_cases.chats import request_owner
 from testgen.project_paths import PROJECT_ROOT
-from testgen.settings import load_pipeline_settings, load_sandbox_settings
+from testgen.settings import load_pipeline_settings, load_sandbox_settings, require_api_key
 
 ROOT = PROJECT_ROOT
 
@@ -111,6 +111,12 @@ def create_app(
     max_workers: int | None = None,
     statement_composer: StatementComposer | None = None,
 ) -> FastAPI:
+    """Build the API after validating the startup authentication configuration."""
+    expected_key = require_api_key(os.environ.get("TESTGEN_API_KEY")).encode("utf-8")
+
+    def has_valid_key(supplied: str | None) -> bool:
+        return supplied is not None and hmac.compare_digest(supplied.encode("utf-8"), expected_key)
+
     project_root = Path(project_root).resolve()
     resolved_jobs_root = (
         Path(jobs_root).resolve() if jobs_root is not None else project_root / "output" / "api" / "jobs"
@@ -218,10 +224,8 @@ def create_app(
 
     @app.middleware("http")
     async def bind_product_account(request: Request, call_next):
-        expected = os.environ.get("TESTGEN_API_KEY")
-        supplied = request.headers.get("x-api-key")
         owner = request.headers.get("x-product-user-id", "")
-        trusted = expected and supplied and hmac.compare_digest(supplied, expected)
+        trusted = has_valid_key(request.headers.get("x-api-key"))
         if owner and trusted and not (owner.startswith("usr_") and len(owner) <= 80):
             return PlainTextResponse("invalid product user", status_code=400)
         token = request_owner.set(owner if owner and trusted else "legacy")
@@ -238,13 +242,12 @@ def create_app(
     )
 
     def authenticate(x_api_key: str | None = Security(api_key_header)) -> None:
-        expected = os.environ.get("TESTGEN_API_KEY")
-        if expected and (x_api_key is None or not hmac.compare_digest(x_api_key, expected)):
+        if not has_valid_key(x_api_key):
             raise HTTPException(status_code=401, detail="invalid or missing API key")
 
     def authenticate_admin(request: Request) -> None:
         authenticate(request.headers.get("x-api-key"))
-        if not os.environ.get("TESTGEN_API_KEY") or request.headers.get("x-product-role") != "ADMIN":
+        if request.headers.get("x-product-role") != "ADMIN":
             raise HTTPException(status_code=403, detail="admin access required")
 
     def links(request: Request, job_id: str) -> dict[str, str]:
@@ -498,6 +501,3 @@ def create_app(
         return FileResponse(path, media_type="application/zip", filename=path.name)
 
     return app
-
-
-app = create_app()

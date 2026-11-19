@@ -1,0 +1,13 @@
+[Unit]
+Description=TestGen API
+
+[Service]
+Type=simple
+WorkingDirectory=%h/guidelet-testgen
+EnvironmentFile=%h/.config/testgen/api.env
+ExecStart=%h/guidelet-testgen/.venv/bin/python %h/guidelet-testgen/scripts/serve_api.py --host 127.0.0.1 --port 8010
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

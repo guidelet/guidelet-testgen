@@ -8,6 +8,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+if ([string]::IsNullOrWhiteSpace($env:TESTGEN_API_KEY)) {
+    throw "Set `$env:TESTGEN_API_KEY before starting the product services."
+}
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $python = Join-Path $repoRoot ".venv\Scripts\python.exe"
 $node = "C:\Program Files\nodejs\node.exe"
@@ -45,7 +48,6 @@ foreach ($port in @($WebPort, $ApiPort, $PlatformPort, $LlmPort)) {
 New-Item -ItemType Directory -Force -Path $runtime | Out-Null
 $env:TESTGEN_ROOT = $repoRoot
 $env:PYTHON_BIN = $python
-$env:TESTGEN_API_KEY = if ($env:TESTGEN_API_KEY) { $env:TESTGEN_API_KEY } else { "dev-local-change-me" }
 $env:TESTGEN_API_URL = "http://127.0.0.1:$ApiPort"
 $env:PLATFORM_PORT = "$PlatformPort"
 $env:PLATFORM_JUDGE_WORKERS = "$JudgeWorkers"

@@ -51,6 +51,7 @@ services:
         condition: service_completed_successfully
     environment:
       DOCKER_HOST: tcp://docker:2375
+      TESTGEN_API_KEY: ${TESTGEN_API_KEY:?Set TESTGEN_API_KEY before starting the API}
       TESTGEN_OLLAMA_URL: http://ollama:11434
       TESTGEN_OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:7b}
       TESTGEN_API_WORKERS: ${TESTGEN_API_WORKERS:-1}
