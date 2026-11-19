@@ -22,7 +22,7 @@ OWNER_LABEL = "testgen.owner=Final_TestcaseGenerator"
 SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
-def run_command(args: list[str], *, input_text: str = "", timeout: float = 30) -> dict:
+def run_command(args: list[str], *, input_text: str = "", timeout: float = 30, output_limit: int | None = None) -> dict:
     """Run a command and return a bounded, JSON-serializable result."""
     try:
         proc = subprocess.run(
@@ -32,11 +32,13 @@ def run_command(args: list[str], *, input_text: str = "", timeout: float = 30) -
             timeout=timeout,
             check=False,
         )
+        output_exceeded = output_limit is not None and len(proc.stdout) > output_limit
         return {
             "code": proc.returncode,
-            "out": proc.stdout.decode("utf-8", errors="replace"),
+            "out": proc.stdout[:output_limit].decode("utf-8", errors="replace"),
             "err": proc.stderr.decode("utf-8", errors="replace"),
             "timed_out": proc.returncode == 124,
+            "output_exceeded": output_exceeded,
         }
     except subprocess.TimeoutExpired as exc:
         return {
@@ -149,7 +151,8 @@ def _container_args(request: dict, source: Path, work: Path, input_index: int = 
 
 def _run_one(request: dict, source: Path, work: Path, input_text: str, index: int) -> dict:
     args, container, wall_timeout = _container_args(request, source, work, index)
-    result = run_command(args, input_text=input_text, timeout=wall_timeout)
+    output_limit = request.get("output_limit")
+    result = run_command(args, input_text=input_text, timeout=wall_timeout, output_limit=output_limit)
     limits = request.get("limits") or {}
     if result["timed_out"] and result["code"] == -1:
         cleanup = run_command(
@@ -179,7 +182,8 @@ def _run_one(request: dict, source: Path, work: Path, input_text: str, index: in
     except (OSError, ValueError):
         result["memory_kb"] = None
     peak_path.unlink(missing_ok=True)
-    result["out"] = result["out"][: int(limits.get("stdout_limit_bytes", 65536))]
+    if output_limit is None or result.get("output_exceeded"):
+        result["out"] = result["out"][: int(limits.get("stdout_limit_bytes", 65536))]
     result["err"] = result["err"][: int(limits.get("stderr_limit_bytes", 8192))]
     return result
 

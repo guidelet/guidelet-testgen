@@ -3,21 +3,23 @@
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
-from threading import BoundedSemaphore
-from typing import Literal
+from typing import Annotated, Literal, Self
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from anyio import Semaphore, WouldBlock, fail_after
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidationInfo, model_validator
 
 from testgen.api.judge_operations import IdempotencyConflict, JudgeOperationManager
 from testgen.model.online_judge import OnlineJudgePort
+from testgen.settings import load_sandbox_settings
 
 
 class JudgeCase(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(min_length=1, max_length=100)
-    input_text: str = Field(max_length=1_000_000)
-    expected_output: str = Field(max_length=1_000_000)
+    input_text: str
+    expected_output: str
 
 
 class JudgeRequest(BaseModel):
@@ -31,13 +33,41 @@ class JudgeRequest(BaseModel):
     tests: list[JudgeCase] = Field(min_length=1, max_length=200)
 
     @model_validator(mode="after")
-    def bounded_unique_tests(self):
+    def bounded_unique_tests(self, info: ValidationInfo) -> Self:
         if len({case.id for case in self.tests}) != len(self.tests):
             raise ValueError("testcase IDs must be unique")
-        size = sum(len(c.input_text.encode()) + len(c.expected_output.encode()) for c in self.tests)
-        if size > 16 * 1024 * 1024 or len(self.source.encode()) > 65536:
-            raise ValueError("submission exceeds size limit")
+        if len(self.source.encode()) > 65536:
+            raise ValueError("source exceeds size limit")
+        if info.context is not None:
+            if info.context["request_size"] > info.context["request_limit_bytes"]:
+                raise ValueError("request exceeds size limit")
+            for case in self.tests:
+                if (
+                    len(case.input_text.encode()) + len(case.expected_output.encode())
+                    > info.context["test_limit_bytes"]
+                ):
+                    raise ValueError(f"testcase {case.id} exceeds size limit")
         return self
+
+
+JudgeVerdict = Literal["AC", "WA", "CE", "RE", "TLE", "MLE", "OLE"]
+
+
+class JudgeCaseResponse(BaseModel):
+    id: str
+    verdict: JudgeVerdict
+    stdout: str
+    stderr: str
+    elapsedMs: int
+    memoryKb: int | None
+
+
+class JudgeEvaluationResponse(BaseModel):
+    mode: Literal["ONLINE_JUDGE"]
+    contractVersion: Literal["1.1"]
+    verdict: JudgeVerdict
+    results: list[JudgeCaseResponse]
+    compileError: str | None = None
 
 
 class JudgeOperationResponse(BaseModel):
@@ -48,7 +78,8 @@ class JudgeOperationResponse(BaseModel):
     started_at: float | None
     finished_at: float | None
     cancel_requested: bool
-    result: dict | None
+    # Persisted v1.0 operations must still be readable.
+    result: JudgeEvaluationResponse | dict | None
     error: str | None
 
 
@@ -56,24 +87,44 @@ def create_online_judge_router(
     service: OnlineJudgePort,
     authenticate: Callable,
     operations: JudgeOperationManager | None = None,
+    *,
+    sandbox_settings: dict | None = None,
 ) -> APIRouter:
+    """Build both judge routes using one validated set of HTTP limits."""
+    settings = load_sandbox_settings() if sandbox_settings is None else sandbox_settings
+    validation_limits = {key: settings[key] for key in ("request_limit_bytes", "test_limit_bytes")}
+    busy_wait_seconds = settings["busy_wait_seconds"]
     router = APIRouter(prefix="/v1/judge", tags=["online-judge"], dependencies=[Depends(authenticate)])
     if operations is None:
         operations = JudgeOperationManager(Path(tempfile.mkdtemp(prefix="judge-api-")) / "operations.db", service)
-    slots = BoundedSemaphore(1)
+    slots = Semaphore(1, max_value=1)
+
+    async def validate_body(request: Request, body: JudgeRequest) -> JudgeRequest:
+        context = {**validation_limits, "request_size": len(await request.body())}
+        try:
+            return JudgeRequest.model_validate(body, context=context)
+        except ValidationError as error:
+            detail = error.errors(include_input=False, include_context=False, include_url=False)
+            raise HTTPException(422, detail) from error
 
     @router.get("/languages")
     def languages() -> list[dict]:
         return service.languages()
 
-    @router.post("/evaluate")
-    def evaluate(body: JudgeRequest) -> dict:
+    @router.post("/evaluate", response_model=JudgeEvaluationResponse, response_model_exclude_unset=True)
+    async def evaluate(body: Annotated[JudgeRequest, Depends(validate_body)]) -> dict:
         if body.language not in {row["id"] for row in service.languages()}:
             raise HTTPException(422, "unsupported language")
-        if not slots.acquire(blocking=False):
-            raise HTTPException(503, "judge is busy; retry later", headers={"Retry-After": "2"})
         try:
-            return service.judge(body.model_dump())
+            if busy_wait_seconds == 0:
+                slots.acquire_nowait()
+            else:
+                with fail_after(busy_wait_seconds):
+                    await slots.acquire()
+        except (TimeoutError, WouldBlock):
+            raise HTTPException(503, "judge is busy; retry later", headers={"Retry-After": "2"}) from None
+        try:
+            return await run_in_threadpool(service.judge, body.model_dump())
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
         except (OSError, RuntimeError) as error:
@@ -85,11 +136,12 @@ def create_online_judge_router(
         "/operations",
         status_code=202,
         response_model=JudgeOperationResponse,
+        response_model_exclude_unset=True,
         responses={409: {"description": "Idempotency key reused with a different request"}},
     )
     def create_operation(
-        body: JudgeRequest,
         response: Response,
+        body: Annotated[JudgeRequest, Depends(validate_body)],
         idempotency_key: str | None = Header(default=None, min_length=1, max_length=200),
     ) -> dict:
         """Persist evaluation before executing; poll Location after a disconnect."""
@@ -102,7 +154,7 @@ def create_online_judge_router(
         response.headers["Location"] = f"/v1/judge/operations/{record['operation_id']}"
         return record
 
-    @router.get("/operations/{operation_id}", response_model=JudgeOperationResponse)
+    @router.get("/operations/{operation_id}", response_model=JudgeOperationResponse, response_model_exclude_unset=True)
     def get_operation(operation_id: str) -> dict:
         """Read persisted status and terminal result using the operation ID."""
         try:
@@ -110,7 +162,9 @@ def create_online_judge_router(
         except KeyError:
             raise HTTPException(404, "operation not found") from None
 
-    @router.delete("/operations/{operation_id}", response_model=JudgeOperationResponse)
+    @router.delete(
+        "/operations/{operation_id}", response_model=JudgeOperationResponse, response_model_exclude_unset=True
+    )
     def cancel_operation(operation_id: str) -> dict:
         """Cancel queued work or request cancellation after the active judge phase."""
         try:

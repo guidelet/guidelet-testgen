@@ -1,5 +1,6 @@
 {
   "memory": "512m",
+  "compile_memory": "2048m",
   "cpus": "1",
   "pids_limit": 64,
   "tmpfs_size": "32m",
@@ -8,5 +9,9 @@
   "docker_startup_grace_seconds": 30,
   "container_cleanup_timeout_seconds": 15,
   "stdout_limit_bytes": 65536,
+  "output_limit_bytes": 67108864,
+  "test_limit_bytes": 16777216,
+  "request_limit_bytes": 67108864,
+  "busy_wait_seconds": 120,
   "stderr_limit_bytes": 8192
 }

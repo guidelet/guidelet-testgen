@@ -11,6 +11,7 @@ from testgen.api.judge_operations import JudgeOperationManager
 from testgen.controller.http.online_judge import create_online_judge_router
 from testgen.docker_judge import DockerJudge
 from testgen.domain import Solution
+from testgen.infrastructure.judges.docker_judge import ContainerRun
 from testgen.infrastructure.online_judge import DockerOnlineJudge
 from testgen.model.online_judge import OnlineJudgePort
 
@@ -29,7 +30,12 @@ class FakeJudge(OnlineJudgePort):
 
     def judge(self, request):
         assert request["mode"] == "ONLINE_JUDGE"
-        return {"mode": "ONLINE_JUDGE", "results": [{"id": "t1", "verdict": "AC"}]}
+        return {
+            "mode": "ONLINE_JUDGE",
+            "contractVersion": "1.1",
+            "verdict": "AC",
+            "results": [{"id": "t1", "verdict": "AC", "stdout": "", "stderr": "", "elapsedMs": 0, "memoryKb": None}],
+        }
 
 
 def client(tmp_path):
@@ -92,6 +98,6 @@ def test_runtime_catalog_and_online_judge_macro(tmp_path):
     source = tmp_path / "main.cpp"
     source.write_text("#ifndef ONLINE_JUDGE\n#error missing macro\n#endif\nint main(){}")
     judge = DockerJudge(tmp_path / "build")
-    with patch.object(judge, "_run", return_value=(0, "", "", False, False, None)) as run:
+    with patch.object(judge, "_run", return_value=ContainerRun(0, "", "", False, False, None)) as run:
         assert judge.compile(Solution("test", "user", "C++", source, dialect="C++20")).verdict == "PASS"
     assert "-DONLINE_JUDGE" in run.call_args.args[3]

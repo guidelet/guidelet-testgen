@@ -3,24 +3,69 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import shlex
 import shutil
 import subprocess
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import BinaryIO, NamedTuple
 
 from testgen.domain import Judge, Result, Solution
 from testgen.runtime import RuntimeCatalog
 from testgen.settings import load_sandbox_settings
 
 
+class ContainerRun(NamedTuple):
+    """Outcome of one Docker invocation and its bounded output capture."""
+
+    code: int
+    stdout: str
+    stderr: str
+    timed_out: bool
+    oom_killed: bool
+    memory_kb: int | None
+    output_exceeded: bool = False
+
+
+def _read_prefix(stream: BinaryIO, limit: int) -> bytes:
+    output = bytearray()
+    while chunk := stream.read(65536):
+        output.extend(chunk[: max(0, limit - len(output))])
+    return bytes(output)
+
+
+def _run_with_output_limits(
+    args: list[str], input_text: str, timeout: float, stdout_limit: int, stderr_limit: int
+) -> tuple[int, bytes, bytes]:
+    stdout_read, stdout_write = os.pipe()
+    stderr_read, stderr_write = os.pipe()
+    with os.fdopen(stdout_read, "rb") as stdout, os.fdopen(stderr_read, "rb") as stderr, ThreadPoolExecutor(2) as pool:
+        with os.fdopen(stdout_write, "wb") as stdout_sink, os.fdopen(stderr_write, "wb") as stderr_sink:
+            # Drain both streams while Docker runs so host memory stays bounded and the timeout still governs execution.
+            captured_stdout = pool.submit(_read_prefix, stdout, stdout_limit)
+            captured_stderr = pool.submit(_read_prefix, stderr, stderr_limit)
+            proc = subprocess.run(
+                args, input=input_text.encode("utf-8"), stdout=stdout_sink, stderr=stderr_sink, timeout=timeout
+            )
+        return proc.returncode, captured_stdout.result(), captured_stderr.result()
+
+
 class DockerJudge(Judge):
-    def __init__(self, build_root: Path, catalog: RuntimeCatalog | None = None, sandbox_config: Path | None = None):
+    def __init__(
+        self,
+        build_root: Path,
+        catalog: RuntimeCatalog | None = None,
+        sandbox_config: Path | None = None,
+        *,
+        sandbox_settings: dict | None = None,
+    ) -> None:
         self.build_root = build_root.resolve()
         self.build_root.mkdir(parents=True, exist_ok=True)
         self.run_id = hashlib.sha256(str(self.build_root).encode()).hexdigest()[:20]
         self.catalog = catalog or RuntimeCatalog()
-        self.limits = load_sandbox_settings(sandbox_config)
+        self.limits = load_sandbox_settings(sandbox_config) if sandbox_settings is None else sandbox_settings.copy()
         self._compiled: dict[str, tuple[Path, str, str]] = {}
 
     def apply_sandbox_spec(self, spec: dict) -> None:
@@ -31,8 +76,17 @@ class DockerJudge(Judge):
         self.limits["memory"] = f"{memory_limit}m"
 
     def _run(
-        self, image: str, source: Path, work: Path, command: str, input_text: str = "", *, timeout: float
-    ) -> tuple[int, str, str, bool, bool, int | None]:
+        self,
+        image: str,
+        source: Path,
+        work: Path,
+        command: str,
+        input_text: str = "",
+        *,
+        timeout: float,
+        memory: str,
+        output_limit: int | None = None,
+    ) -> ContainerRun:
         container_name = f"tg-{self.run_id[:10]}-{uuid.uuid4().hex[:12]}"
         peak_file = work / f".{container_name}.memory-peak"
         oom_file = work / f".{container_name}.memory-events"
@@ -56,6 +110,8 @@ class DockerJudge(Judge):
             "-i",
             "--network",
             "none",
+            "--log-driver",
+            "none",
             "--read-only",
             "--env",
             "ONLINE_JUDGE=1",
@@ -66,9 +122,9 @@ class DockerJudge(Judge):
             "--pids-limit",
             str(self.limits["pids_limit"]),
             "--memory",
-            self.limits["memory"],
+            memory,
             "--memory-swap",
-            self.limits["memory"],
+            memory,
             "--cpus",
             self.limits["cpus"],
             "--tmpfs",
@@ -83,12 +139,12 @@ class DockerJudge(Judge):
             wrapped,
         ]
         try:
-            proc = subprocess.run(
+            code, stdout, stderr = _run_with_output_limits(
                 args,
-                input=input_text.encode("utf-8"),
-                capture_output=True,
-                timeout=timeout + self.limits["docker_startup_grace_seconds"],
-                check=False,
+                input_text,
+                timeout + self.limits["docker_startup_grace_seconds"],
+                self.limits["stdout_limit_bytes"] if output_limit is None else output_limit + 1,
+                self.limits["stderr_limit_bytes"],
             )
         except subprocess.TimeoutExpired:
             try:
@@ -102,7 +158,7 @@ class DockerJudge(Judge):
                 detail = cleanup.stderr.strip() or cleanup.stdout.strip()
             except (OSError, subprocess.TimeoutExpired) as exc:
                 detail = str(exc)
-            return (
+            return ContainerRun(
                 125,
                 "",
                 f"Docker invocation timed out (not code TLE); cleanup {container_name}: {detail}",
@@ -111,7 +167,7 @@ class DockerJudge(Judge):
                 None,
             )
         except OSError as exc:
-            return 125, "", str(exc), False, False, None
+            return ContainerRun(125, "", str(exc), False, False, None)
         inspected = subprocess.run(
             ["docker", "inspect", "--format", "{{.State.OOMKilled}}", container_name],
             capture_output=True,
@@ -132,15 +188,17 @@ class DockerJudge(Judge):
         except (OSError, ValueError):
             memory_kb = None
         peak_file.unlink(missing_ok=True)
-        stdout = proc.stdout.decode("utf-8", errors="replace")
-        stderr = proc.stderr.decode("utf-8", errors="replace")
-        return (
-            proc.returncode,
-            stdout[: self.limits["stdout_limit_bytes"]],
-            stderr[: self.limits["stderr_limit_bytes"]],
-            proc.returncode == 124,
+        output_exceeded = output_limit is not None and len(stdout) > output_limit
+        return ContainerRun(
+            code,
+            (stdout[: self.limits["stdout_limit_bytes"]] if output_exceeded else stdout).decode(
+                "utf-8", errors="replace"
+            ),
+            stderr.decode("utf-8", errors="replace"),
+            code == 124,
             oom_killed,
             memory_kb,
+            output_exceeded,
         )
 
     def compile(self, solution: Solution) -> Result:
@@ -158,15 +216,22 @@ class DockerJudge(Judge):
         if runtime.language in {"C", "C++"}:
             compiler, separator, arguments = compile_command.partition(" ")
             compile_command = f"{compiler} -DONLINE_JUDGE{separator}{arguments}"
-        code, _out, err, timed_out, _oom, _memory = self._run(
-            image, source, work, compile_command, timeout=self.limits["compile_timeout_seconds"]
+        run = self._run(
+            image,
+            source,
+            work,
+            compile_command,
+            timeout=self.limits["compile_timeout_seconds"],
+            memory=self.limits["compile_memory"],
         )
-        if timed_out:
+        if run.oom_killed:
+            return Result(solution.id, "INFRA", stderr="compile OOM")
+        if run.timed_out:
             return Result(solution.id, "INFRA", stderr="compile timeout")
-        if code == 125:
-            return Result(solution.id, "INFRA", stderr=err)
-        if code != 0:
-            return Result(solution.id, "CE", stderr=err)
+        if run.code == 125:
+            return Result(solution.id, "INFRA", stderr=run.stderr)
+        if run.code != 0:
+            return Result(solution.id, "CE", stderr=run.stderr)
         self._compiled[solution.id] = (work, image, runtime.execute)
         return Result(solution.id, "PASS")
 
@@ -174,13 +239,28 @@ class DockerJudge(Judge):
         if solution.id not in self._compiled:
             return Result(solution.id, "INFRA", case_id, stderr="solution not compiled")
         work, image, command = self._compiled[solution.id]
-        code, out, err, timed_out, oom_killed, memory_kb = self._run(
-            image, work / "source", work, command, input_text=input_text, timeout=self.limits["run_timeout_seconds"]
+        run = self._run(
+            image,
+            work / "source",
+            work,
+            f"ulimit -s unlimited && {command}",
+            input_text=input_text,
+            timeout=self.limits["run_timeout_seconds"],
+            memory=self.limits["memory"],
+            output_limit=self.limits["output_limit_bytes"],
         )
-        if oom_killed:
-            return Result(solution.id, "MLE", case_id, out, err, memory_kb)
-        if timed_out:
-            return Result(solution.id, "TLE", case_id, out, err, memory_kb)
-        if code == 125:
-            return Result(solution.id, "INFRA", case_id, out, err, memory_kb)
-        return Result(solution.id, "PASS" if code == 0 else "RE", case_id, out, err, memory_kb)
+        return self._execution_result(solution.id, case_id, run)
+
+    @staticmethod
+    def _execution_result(solution_id: str, case_id: str, run: ContainerRun) -> Result:
+        if run.output_exceeded:
+            verdict = "OLE"
+        elif run.oom_killed:
+            verdict = "MLE"
+        elif run.code == 125:
+            verdict = "INFRA"
+        elif run.timed_out:
+            verdict = "TLE"
+        else:
+            verdict = "PASS" if run.code == 0 else "RE"
+        return Result(solution_id, verdict, case_id, run.stdout, run.stderr, run.memory_kb)
