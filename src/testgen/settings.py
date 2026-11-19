@@ -26,7 +26,14 @@ from testgen.project_paths import CONFIG_DIR
 
 
 class ConfigError(ValueError):
-    """A configuration file is missing, is not JSON, or fails validation."""
+    """A startup configuration value or file is missing or invalid."""
+
+
+def require_api_key(value: str | None) -> str:
+    """Validate the server API key without logging it or altering its value."""
+    if value is None or not value.strip():
+        raise ConfigError("TESTGEN_API_KEY must be set to a non-empty value before starting the TestGen API")
+    return value
 
 
 class _Strict(BaseModel):
