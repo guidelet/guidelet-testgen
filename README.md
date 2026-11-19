@@ -98,15 +98,24 @@ $env:TESTGEN_API_KEY = '<private-service-key>'
 Đặt `TESTGEN_API_URL=http://127.0.0.1:8000` và cùng `TESTGEN_API_KEY` ở
 KtoxzJudge. Website khởi động độc lập theo README của repo đó.
 
-Máy chấm có hai endpoint bảo vệ bằng `X-API-Key`:
+API chấm dùng header `X-API-Key` và hỗ trợ các luồng sau:
 
 - `GET /v1/judge/languages`: runtime IDs lấy từ `config/runtimes.json`.
 - `POST /v1/judge/evaluate`: source, language, tests, limits và `mode: ONLINE_JUDGE`.
+- `POST /v1/judge/operations`: gửi cùng payload để chấm nền. Dùng
+  `Idempotency-Key` và poll đường dẫn trong header `Location` để lấy kết quả.
 
 Image `testgen-judge:local` phải có sẵn: `docker build -t testgen-judge:local docker`.
 C/C++ được compile với `-DONLINE_JUDGE`; mọi container có `ONLINE_JUDGE=1`.
 API không nhận lệnh compile, Docker command hay đường dẫn source từ client.
-Một request chấm đồng thời; khi bận trả `503` cùng `Retry-After`.
+`/evaluate` có một slot và mặc định chờ tối đa 120 giây khi bận. Hết thời
+gian chờ nhận `503` kèm `Retry-After`. `/operations` dùng hàng đợi lưu trong
+SQLite.
+
+Hợp đồng v1.1 trả `contractVersion`, verdict tổng và một kết quả cho mỗi test,
+kể cả khi CE. Mặc định giới hạn là 16 MiB/test, 64 MiB/request và 64 MiB stdout
+mỗi lần chạy. Vượt giới hạn stdout trả `OLE`. `elapsedMs` là wall time có
+overhead Docker, chỉ dùng để theo dõi. Xem [hợp đồng chấm và khôi phục kết quả](docs/judge-evaluate-recovery.md).
 
 Kiểm tra trước khi gửi pull request:
 

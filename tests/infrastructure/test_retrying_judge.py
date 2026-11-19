@@ -105,14 +105,12 @@ class RetryTests(TestCase):
                 raise subprocess.TimeoutExpired(args, kwargs["timeout"])
 
             with patch("testgen.docker_judge.subprocess.run", side_effect=fake_run):
-                code, _out, err, timed_out, oom_killed, memory_kb = judge._run(
-                    "test:local", Path(directory), Path(directory), "true", timeout=5
-                )
-            self.assertEqual(code, 125)
-            self.assertFalse(timed_out)
-            self.assertFalse(oom_killed)
-            self.assertIsNone(memory_kb)
-            self.assertIn("not code TLE", err)
+                run = judge._run("test:local", Path(directory), Path(directory), "true", timeout=5, memory="512m")
+            self.assertEqual(run.code, 125)
+            self.assertFalse(run.timed_out)
+            self.assertFalse(run.oom_killed)
+            self.assertIsNone(run.memory_kb)
+            self.assertIn("not code TLE", run.stderr)
             self.assertEqual(calls[0][calls[0].index("--name") + 1], calls[1][3])
 
     def test_local_docker_stdin_uses_exact_utf8_bytes(self):
@@ -123,24 +121,26 @@ class RetryTests(TestCase):
             def fake_run(args, **kwargs):
                 if "input" in kwargs:
                     captured.update(kwargs)
-                return subprocess.CompletedProcess(args, 0, b"k\n", b"")
+                    kwargs["stdout"].write(b"k\n")
+                return subprocess.CompletedProcess(args, 0, "", "")
 
             with patch("testgen.docker_judge.subprocess.run", side_effect=fake_run):
-                code, out, err, timed_out, oom_killed, memory_kb = judge._run(
+                run = judge._run(
                     "test:local",
                     Path(directory),
                     Path(directory),
                     "cat",
                     input_text="k\n",
                     timeout=5,
+                    memory="512m",
                 )
 
             self.assertEqual(captured["input"], b"k\n")
             self.assertNotIn("text", captured)
             self.assertNotIn("encoding", captured)
             self.assertEqual(
-                (code, out, err, timed_out, oom_killed, memory_kb),
-                (0, "k\n", "", False, False, None),
+                run,
+                (0, "k\n", "", False, False, None, False),
             )
 
     def test_file_store_preserves_lf_on_windows(self):

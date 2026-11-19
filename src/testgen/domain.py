@@ -38,7 +38,7 @@ class Case:
 @dataclass(frozen=True)
 class Result:
     solution_id: str
-    verdict: str  # PASS, WA, RE, CE, TLE, MLE, INFRA
+    verdict: str  # PASS, WA, RE, CE, TLE, MLE, OLE, INFRA
     case_id: str | None = None
     actual: str = ""
     stderr: str = ""

@@ -22,7 +22,7 @@ OWNER_LABEL = "testgen.owner=Final_TestcaseGenerator"
 SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
-def run_command(args: list[str], *, input_text: str = "", timeout: float = 30) -> dict:
+def run_command(args: list[str], *, input_text: str = "", timeout: float = 30, output_limit: int | None = None) -> dict:
     """Run a command and return a bounded, JSON-serializable result."""
     try:
         proc = subprocess.run(
@@ -32,11 +32,13 @@ def run_command(args: list[str], *, input_text: str = "", timeout: float = 30) -
             timeout=timeout,
             check=False,
         )
+        output_exceeded = output_limit is not None and len(proc.stdout) > output_limit
         return {
             "code": proc.returncode,
-            "out": proc.stdout.decode("utf-8", errors="replace"),
+            "out": proc.stdout[:output_limit].decode("utf-8", errors="replace"),
             "err": proc.stderr.decode("utf-8", errors="replace"),
             "timed_out": proc.returncode == 124,
+            "output_exceeded": output_exceeded,
         }
     except subprocess.TimeoutExpired as exc:
         return {
@@ -83,7 +85,27 @@ def _stage_source(request: dict, source: Path) -> None:
     for existing in source.iterdir():
         if existing.is_file() and existing.name != name:
             existing.unlink()
-    (source / name).write_bytes(content)
+    staged_file = source / name
+    staged_file.write_bytes(content)
+    if os.name == "posix" and os.getuid() == 0:
+        source.chmod(0o755)
+        staged_file.chmod(0o644)
+
+
+def _prepare_container_user(configured: str, work: Path) -> str:
+    if configured != "auto" and not re.fullmatch(r"[1-9][0-9]{0,9}:[1-9][0-9]{0,9}", configured):
+        raise ValueError("container_user must be auto or a non-root UID:GID")
+    if os.name != "posix":
+        return "1000:1000" if configured == "auto" else configured
+    host_uid, host_gid = os.getuid(), os.getgid()
+    uid, gid = (host_uid, host_gid) if configured == "auto" else map(int, configured.split(":"))
+    if not 0 < uid < 2**32 - 1 or not 0 < gid < 2**32 - 1:
+        raise ValueError("Docker judge requires a valid non-root container_user UID:GID")
+    if uid != host_uid:
+        if host_uid != 0:
+            raise ValueError("Docker judge cannot assign /work to a different UID as a non-root process")
+        os.chown(work, uid, gid)
+    return f"{uid}:{gid}"
 
 
 def _container_args(request: dict, source: Path, work: Path, input_index: int = 0) -> tuple[list[str], str, float]:
@@ -108,6 +130,8 @@ def _container_args(request: dict, source: Path, work: Path, input_index: int = 
     args = [
         "docker",
         "run",
+        "--user",
+        _prepare_container_user(limits.get("container_user", "auto"), work),
         "--name",
         container,
         "--label",
@@ -131,7 +155,7 @@ def _container_args(request: dict, source: Path, work: Path, input_index: int = 
         "--cpus",
         str(limits.get("cpus", "1")),
         "--tmpfs",
-        f"/tmp:rw,nosuid,size={limits.get('tmpfs_size', '32m')}",
+        f"/tmp:rw,nosuid,mode=1777,size={limits.get('tmpfs_size', '32m')}",
         "--mount",
         f"type=bind,src={source.resolve()},dst=/src,readonly",
         "--mount",
@@ -141,15 +165,14 @@ def _container_args(request: dict, source: Path, work: Path, input_index: int = 
         "-lc",
         wrapped,
     ]
-    if os.name == "posix":
-        args[2:2] = ["--user", f"{os.getuid()}:{os.getgid()}"]
     grace = max(1.0, min(float(limits.get("docker_startup_grace_seconds", 30)), 120.0))
     return args, container, timeout + grace
 
 
 def _run_one(request: dict, source: Path, work: Path, input_text: str, index: int) -> dict:
     args, container, wall_timeout = _container_args(request, source, work, index)
-    result = run_command(args, input_text=input_text, timeout=wall_timeout)
+    output_limit = request.get("output_limit")
+    result = run_command(args, input_text=input_text, timeout=wall_timeout, output_limit=output_limit)
     limits = request.get("limits") or {}
     if result["timed_out"] and result["code"] == -1:
         cleanup = run_command(
@@ -179,7 +202,8 @@ def _run_one(request: dict, source: Path, work: Path, input_text: str, index: in
     except (OSError, ValueError):
         result["memory_kb"] = None
     peak_path.unlink(missing_ok=True)
-    result["out"] = result["out"][: int(limits.get("stdout_limit_bytes", 65536))]
+    if output_limit is None or result.get("output_exceeded"):
+        result["out"] = result["out"][: int(limits.get("stdout_limit_bytes", 65536))]
     result["err"] = result["err"][: int(limits.get("stderr_limit_bytes", 8192))]
     return result
 

@@ -48,7 +48,7 @@ from testgen.model.use_cases import (
 )
 from testgen.model.use_cases.chats import request_owner
 from testgen.project_paths import PROJECT_ROOT
-from testgen.settings import load_pipeline_settings
+from testgen.settings import load_pipeline_settings, load_sandbox_settings
 
 ROOT = PROJECT_ROOT
 
@@ -115,6 +115,7 @@ def create_app(
     resolved_jobs_root = (
         Path(jobs_root).resolve() if jobs_root is not None else project_root / "output" / "api" / "jobs"
     )
+    sandbox_settings = load_sandbox_settings()
     chat_repository = SqliteChatRepository(chat_db_path or resolved_jobs_root.parent / "product.db")
     chat_service = ChatService(chat_repository)
     if statement_composer is None:
@@ -178,7 +179,7 @@ def create_app(
         progress=generation_progress,
         suite_publisher=suite_publication.publish,
     )
-    online_judge = DockerOnlineJudge(resolved_jobs_root.parent / "online-judge")
+    online_judge = DockerOnlineJudge(resolved_jobs_root.parent / "online-judge", sandbox_settings=sandbox_settings)
     judge_operations = JudgeOperationManager(
         resolved_jobs_root.parent / "online-judge" / "operations.sqlite3",
         online_judge,
@@ -366,6 +367,7 @@ def create_app(
             online_judge,
             authenticate,
             judge_operations,
+            sandbox_settings=sandbox_settings,
         )
     )
 

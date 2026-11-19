@@ -47,6 +47,10 @@ class RemoteJudgeTests(TestCase):
             self.assertIn("--network", calls[0][0])
             self.assertIn("none", calls[0][0])
             self.assertIn("--label", calls[0][0])
+            args = calls[0][0]
+            user = f"{worker.os.getuid()}:{worker.os.getgid()}" if worker.os.name == "posix" else "1000:1000"
+            self.assertEqual(args[args.index("--user") + 1], user)
+            self.assertIn("mode=1777", args[args.index("--tmpfs") + 1])
             self.assertIn("timeout", calls[0][0][-1])
             self.assertTrue(
                 (
@@ -75,10 +79,13 @@ class RemoteJudgeTests(TestCase):
                 return {"code": 0, "out": "1\n", "err": "", "timed_out": False}
 
             judge._request = request
-            judge._run("test:local", source, work, "python3 /src/main.py", timeout=5)
-            judge._run("test:local", source, work, "python3 /src/main.py", timeout=5)
+            judge._run("test:local", source, work, "python3 /src/main.py", timeout=5, memory="2048m")
+            judge._run("test:local", source, work, "python3 /src/main.py", timeout=5, memory="64m", output_limit=1024)
             self.assertIn("source_b64", sent[0])
             self.assertNotIn("source_b64", sent[1])
+            self.assertEqual(sent[0]["limits"]["memory"], "2048m")
+            self.assertEqual(sent[1]["limits"]["memory"], "64m")
+            self.assertEqual(sent[1]["output_limit"], 1024)
 
     def test_worker_cleans_exact_container_on_docker_timeout(self):
         with TemporaryDirectory() as directory, patch.object(worker.tempfile, "gettempdir", return_value=directory):

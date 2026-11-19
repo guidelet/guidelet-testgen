@@ -11,7 +11,16 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, NonNegativeFloat, NonNegativeInt, PositiveInt, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeFloat,
+    NonNegativeInt,
+    PositiveInt,
+    ValidationError,
+    field_validator,
+)
 
 from testgen.project_paths import CONFIG_DIR
 
@@ -83,6 +92,8 @@ class JudgeSettings(_Strict):
 
 class SandboxSettings(_Strict):
     memory: str = Field(pattern=r"^\d+[kmg]$")
+    compile_memory: str = Field(default="2048m", pattern=r"^[1-9][0-9]*[kmg]$")
+    container_user: str = Field(default="auto", pattern=r"^(auto|[1-9][0-9]{0,9}:[1-9][0-9]{0,9})$")
     cpus: str
     pids_limit: PositiveInt
     tmpfs_size: str = Field(pattern=r"^\d+[kmg]$")
@@ -92,6 +103,27 @@ class SandboxSettings(_Strict):
     container_cleanup_timeout_seconds: float = Field(gt=0)
     stdout_limit_bytes: PositiveInt
     stderr_limit_bytes: PositiveInt
+    output_limit_bytes: int = Field(default=64 * 1024 * 1024, strict=True, gt=0)
+    test_limit_bytes: int = Field(default=16 * 1024 * 1024, strict=True, gt=0)
+    request_limit_bytes: int = Field(default=64 * 1024 * 1024, strict=True, gt=0)
+    busy_wait_seconds: float = Field(default=120, strict=True, ge=0, allow_inf_nan=False)
+
+    @field_validator("compile_memory")
+    @classmethod
+    def validate_compile_memory(cls, value: str) -> str:
+        """Require a positive Docker memory limit of at least 6 MiB."""
+        memory_bytes = int(value[:-1]) * (1024 ** ("kmg".index(value[-1]) + 1))
+        if not 6 * 1024**2 <= memory_bytes <= 2**63 - 1:
+            raise ValueError("compile memory must be between 6 MiB and Docker's signed 64-bit limit")
+        return value
+
+    @field_validator("container_user")
+    @classmethod
+    def validate_container_user(cls, value: str) -> str:
+        """Exclude root and Linux's reserved numeric identity values."""
+        if value != "auto" and any(int(part) >= 2**32 - 1 for part in value.split(":")):
+            raise ValueError("container UID and GID must be valid non-root Linux IDs")
+        return value
 
 
 class OracleSettings(_Strict):
@@ -101,7 +133,7 @@ class OracleSettings(_Strict):
     max_per_label: PositiveInt
 
 
-def _load(path: Path, model: type[BaseModel]) -> dict[str, Any]:
+def _load(path: Path, model: type[BaseModel], *, include_defaults: bool = False) -> dict[str, Any]:
     try:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
     except OSError as error:
@@ -112,7 +144,7 @@ def _load(path: Path, model: type[BaseModel]) -> dict[str, Any]:
         validated = model.model_validate(raw)
     except ValidationError as error:
         raise ConfigError(f"{path} is invalid:\n{error}") from error
-    return validated.model_dump(mode="json", exclude_unset=True)
+    return validated.model_dump(mode="json", exclude_unset=not include_defaults)
 
 
 def load_pipeline_settings(path: Path | None = None) -> dict[str, Any]:
@@ -124,7 +156,8 @@ def load_judge_settings(path: Path | None = None) -> dict[str, Any]:
 
 
 def load_sandbox_settings(path: Path | None = None) -> dict[str, Any]:
-    return _load(path or CONFIG_DIR / "sandbox.json", SandboxSettings)
+    """Load and validate sandbox settings, including defaults for older config files."""
+    return _load(path or CONFIG_DIR / "sandbox.json", SandboxSettings, include_defaults=True)
 
 
 def load_oracle_settings(path: Path | None = None) -> dict[str, Any]:

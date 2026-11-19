@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 
 from testgen.domain import Result, Solution
-from testgen.infrastructure.judges.docker_judge import DockerJudge
+from testgen.infrastructure.judges.docker_judge import ContainerRun, DockerJudge
 from testgen.project_paths import SCRIPTS_DIR
 from testgen.runtime import RuntimeCatalog
 
@@ -73,8 +73,17 @@ class RemoteDockerJudge(DockerJudge):
             )
 
     def _run(
-        self, image: str, source: Path, work: Path, command: str, input_text: str = "", *, timeout: float
-    ) -> tuple[int, str, str, bool, bool, int | None]:
+        self,
+        image: str,
+        source: Path,
+        work: Path,
+        command: str,
+        input_text: str = "",
+        *,
+        timeout: float,
+        memory: str,
+        output_limit: int | None = None,
+    ) -> ContainerRun:
         work_key = hashlib.sha256(str(work).encode()).hexdigest()[:20]
         payload = {
             "action": "run",
@@ -83,12 +92,13 @@ class RemoteDockerJudge(DockerJudge):
             "command": command,
             "input": input_text,
             "timeout": timeout,
-            "limits": self.limits,
+            "limits": {**self.limits, "memory": memory},
+            "output_limit": output_limit,
         }
         if work_key not in self._synced:
             files = list(source.iterdir())
             if len(files) != 1 or not files[0].is_file():
-                return 125, "", "Expected exactly one source file", False, False, None
+                return ContainerRun(125, "", "Expected exactly one source file", False, False, None)
             payload["source_name"] = files[0].name
             payload["source_b64"] = base64.b64encode(files[0].read_bytes()).decode("ascii")
         try:
@@ -100,15 +110,20 @@ class RemoteDockerJudge(DockerJudge):
                 + 25,
             )
         except RuntimeError as exc:
-            return 125, "", str(exc), False, False, None
+            return ContainerRun(125, "", str(exc), False, False, None)
         self._synced.add(work_key)
-        return (
+        return self._container_run(result)
+
+    @staticmethod
+    def _container_run(result: dict) -> ContainerRun:
+        return ContainerRun(
             result["code"],
             result["out"],
             result["err"],
             result["timed_out"],
             result.get("oom_killed", False),
             result.get("memory_kb"),
+            result.get("output_exceeded", False),
         )
 
     def execute_many(self, solution: Solution, cases: list[tuple[str, str]]) -> list[Result]:
@@ -123,10 +138,11 @@ class RemoteDockerJudge(DockerJudge):
             "action": "run_many",
             "work_key": work_key,
             "image": image,
-            "command": command,
+            "command": f"ulimit -s unlimited && {command}",
             "inputs": [value for _, value in cases],
             "timeout": self.limits["run_timeout_seconds"],
             "limits": self.limits,
+            "output_limit": self.limits["output_limit_bytes"],
         }
         if work_key not in self._synced:
             files = list(source.iterdir())
@@ -150,19 +166,7 @@ class RemoteDockerJudge(DockerJudge):
         except (KeyError, RuntimeError) as exc:
             return [Result(solution.id, "INFRA", case_id, stderr=str(exc)) for case_id, _ in cases]
         self._synced.add(work_key)
-        results = []
-        for (case_id, _), run in zip(cases, runs, strict=False):
-            code, out, err = run["code"], run["out"], run["err"]
-            verdict = (
-                "MLE"
-                if run.get("oom_killed")
-                else "TLE"
-                if run["timed_out"]
-                else "INFRA"
-                if code == 125
-                else "PASS"
-                if code == 0
-                else "RE"
-            )
-            results.append(Result(solution.id, verdict, case_id, out, err, run.get("memory_kb")))
-        return results
+        return [
+            self._execution_result(solution.id, case_id, self._container_run(run))
+            for (case_id, _), run in zip(cases, runs, strict=True)
+        ]
