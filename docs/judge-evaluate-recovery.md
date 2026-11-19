@@ -13,6 +13,7 @@ Máy chủ kiểm tra cấu hình lúc khởi động. Các giá trị mặc đ�
 | Khóa | Mặc định | Phạm vi |
 |---|---:|---|
 | `compile_memory` | `2048m` | Bộ nhớ container biên dịch. Container chạy bài dùng `memoryLimitMb` của request. |
+| `container_user` | `auto` | UID:GID của process chạy Docker judge trên Linux, gồm cả SSH worker. Docker Desktop trên Windows dùng `1000:1000` khi đặt `auto`. |
 | `test_limit_bytes` | 16 MiB | Tổng byte UTF-8 của `input_text` và `expected_output` trong mỗi test. |
 | `request_limit_bytes` | 64 MiB | Toàn bộ JSON body, gồm source, test, các trường và cú pháp JSON. |
 | `output_limit_bytes` | 64 MiB | Byte stdout của một lần chạy. Vượt mức trả `OLE` và bỏ qua checker. |
@@ -37,6 +38,13 @@ chạy lời giải. TLE vẫn xét bằng lệnh `timeout` trong container theo
 `timeLimitMs`.
 
 Bước chạy đặt stack ở mức `unlimited` trong giới hạn bộ nhớ container.
+Container compile và execute chạy với UID/GID khác 0. Nếu process judge chạy
+với quyền root, đặt `container_user` thành UID:GID khác 0 để judge bàn giao
+thư mục làm việc cho UID đó. Process judge chạy non-root dùng chính UID của
+nó để ghi `/work`. Nếu kernel không cung cấp hoặc không cho đọc
+`memory.peak` và số liệu tương ứng của cgroup v1, `memoryKb` là `null`.
+Verdict không phụ thuộc vào số liệu peak. MLE dùng tín hiệu OOM từ Docker
+hoặc `memory.events`, còn TLE dựa trên mã thoát của `timeout`.
 
 ```json
 {"mode":"ONLINE_JUDGE","contractVersion":"1.1","verdict":"AC","results":[{"id":"t1","verdict":"AC","stdout":"42\n","stderr":"","elapsedMs":231,"memoryKb":3072}]}

@@ -47,6 +47,10 @@ class RemoteJudgeTests(TestCase):
             self.assertIn("--network", calls[0][0])
             self.assertIn("none", calls[0][0])
             self.assertIn("--label", calls[0][0])
+            args = calls[0][0]
+            user = f"{worker.os.getuid()}:{worker.os.getgid()}" if worker.os.name == "posix" else "1000:1000"
+            self.assertEqual(args[args.index("--user") + 1], user)
+            self.assertIn("mode=1777", args[args.index("--tmpfs") + 1])
             self.assertIn("timeout", calls[0][0][-1])
             self.assertTrue(
                 (

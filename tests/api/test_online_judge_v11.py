@@ -1,6 +1,7 @@
 """Judge v1.1 regression coverage without network or Docker."""
 
 import json
+import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
@@ -13,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from testgen.api.judge_operations import JudgeOperationManager
 from testgen.controller.http.online_judge import create_online_judge_router
+from testgen.infrastructure.judges.docker_judge import DockerJudge
 from testgen.infrastructure.online_judge import DockerOnlineJudge
 from testgen.model.online_judge import OnlineJudgePort
 from testgen.settings import ConfigError, load_sandbox_settings
@@ -66,6 +68,9 @@ def test_full_output_is_compared_and_compile_uses_separate_memory(tmp_path):
     assert len(result["results"][0]["stdout"]) == 65536
     for flag in ("--memory", "--memory-swap"):
         assert [call[call.index(flag) + 1] for call in calls] == ["2048m", "64m"]
+    user = f"{os.getuid()}:{os.getgid()}" if os.name == "posix" else "1000:1000"
+    assert [call[call.index("--user") + 1] for call in calls] == [user, user]
+    assert all("mode=1777" in call[call.index("--tmpfs") + 1] for call in calls)
     assert "ulimit -s unlimited" not in calls[0][-1]
     assert "ulimit -s unlimited" in calls[1][-1]
     assert "timeout -s TERM -k 1s 1.5s" in calls[1][-1]
@@ -79,6 +84,39 @@ def test_compile_oom_is_infrastructure_failure(tmp_path):
         pytest.raises(RuntimeError, match="^compile OOM$"),
     ):
         service.judge(submission())
+
+
+def test_fixed_container_identity_assigns_work_when_judge_runs_as_root(tmp_path):
+    judge = DockerJudge(tmp_path, sandbox_settings={**load_sandbox_settings(), "container_user": "1234:1235"})
+    with patch("testgen.infrastructure.judges.docker_judge.os") as host_os:
+        host_os.name = "posix"
+        host_os.getuid.return_value = 0
+        host_os.getgid.return_value = 0
+        assert judge._prepare_container_user(tmp_path) == "1234:1235"
+        host_os.chown.assert_called_once_with(tmp_path, 1234, 1235)
+
+
+def test_cgroup_peak_is_optional_and_oom_evidence_survives_non_root(tmp_path):
+    service = DockerOnlineJudge(tmp_path)
+    fake_run, _ = docker_stub((0, b"", b"", False), (0, b"ok", b"", False), (137, b"", b"", False))
+    execution = 0
+
+    def run(args, **kwargs):
+        nonlocal execution
+        if args[1] == "run" and "ulimit -s unlimited" in args[-1]:
+            execution += 1
+            mount = next(arg for arg in args if arg.endswith(",dst=/work"))
+            work = tmp_path.joinpath(mount.removeprefix("type=bind,src=").removesuffix(",dst=/work"))
+            container = args[args.index("--name") + 1]
+            if execution == 1:
+                (work / f".{container}.memory-peak").write_text("1025", encoding="utf-8")
+            else:
+                (work / f".{container}.memory-events").write_text("oom_kill 1\n", encoding="utf-8")
+        return fake_run(args, **kwargs)
+
+    with patch("testgen.infrastructure.judges.docker_judge.subprocess.run", side_effect=run):
+        result = service.judge(submission("ok", ""))
+    assert [(row["verdict"], row["memoryKb"]) for row in result["results"]] == [("AC", 2), ("MLE", None)]
 
 
 def test_ce_has_one_result_per_test_and_keeps_compiler_diagnostics(tmp_path):
@@ -220,6 +258,9 @@ def test_evaluate_waits_for_the_slot_or_returns_retry_after(judge_client, expire
     [
         ("compile_memory", "0m"),
         ("compile_memory", "5m"),
+        ("container_user", "0:1000"),
+        ("container_user", "1000:0"),
+        ("container_user", "4294967295:1000"),
         ("output_limit_bytes", 0),
         ("test_limit_bytes", "16777216"),
         ("request_limit_bytes", -1),

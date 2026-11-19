@@ -27,6 +27,20 @@ def judge(tmp_path):
     ("source", "memory_mb", "expected", "verdict"),
     [
         (
+            """#include <fstream>
+#include <iostream>
+#include <unistd.h>
+int main() {
+    std::ofstream scratch("/tmp/judge-smoke");
+    if (getuid() == 0 || !scratch) return 1;
+    std::cout << "ok";
+}
+""",
+            256,
+            "ok",
+            "AC",
+        ),
+        (
             '#include <bits/stdc++.h>\nint main() { std::cout << "ok"; }',
             64,
             "ok",
@@ -65,7 +79,7 @@ int main() {
             "MLE",
         ),
     ],
-    ids=["compile-64-mib", "deep-recursion", "full-200-kib-output", "execution-oom"],
+    ids=["non-root-256-mib", "compile-64-mib", "deep-recursion", "full-200-kib-output", "execution-oom"],
 )
 def test_cpp_judge(judge, source, memory_mb, expected, verdict):
     result = judge.judge(

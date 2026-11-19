@@ -68,6 +68,20 @@ class DockerJudge(Judge):
         self.limits = load_sandbox_settings(sandbox_config) if sandbox_settings is None else sandbox_settings.copy()
         self._compiled: dict[str, tuple[Path, str, str]] = {}
 
+    def _prepare_container_user(self, work: Path) -> str:
+        configured = self.limits["container_user"]
+        if os.name != "posix":
+            return "1000:1000" if configured == "auto" else configured
+        host_uid, host_gid = os.getuid(), os.getgid()
+        uid, gid = (host_uid, host_gid) if configured == "auto" else map(int, configured.split(":"))
+        if uid <= 0 or gid <= 0:
+            raise ValueError("Docker judge requires a non-root container_user UID:GID")
+        if uid != host_uid:
+            if host_uid != 0:
+                raise ValueError("Docker judge cannot assign /work to a different UID as a non-root process")
+            os.chown(work, uid, gid)
+        return f"{uid}:{gid}"
+
     def apply_sandbox_spec(self, spec: dict) -> None:
         """Apply bounded per-problem limits extracted before any compilation."""
         time_limit = min(60.0, max(0.1, float(spec["time_limit_seconds"])))
@@ -87,6 +101,10 @@ class DockerJudge(Judge):
         memory: str,
         output_limit: int | None = None,
     ) -> ContainerRun:
+        try:
+            container_user = self._prepare_container_user(work)
+        except (OSError, ValueError) as exc:
+            return ContainerRun(125, "", str(exc), False, False, None)
         container_name = f"tg-{self.run_id[:10]}-{uuid.uuid4().hex[:12]}"
         peak_file = work / f".{container_name}.memory-peak"
         oom_file = work / f".{container_name}.memory-events"
@@ -101,6 +119,8 @@ class DockerJudge(Judge):
         args = [
             "docker",
             "run",
+            "--user",
+            container_user,
             "--name",
             container_name,
             "--label",
@@ -128,7 +148,7 @@ class DockerJudge(Judge):
             "--cpus",
             self.limits["cpus"],
             "--tmpfs",
-            f"/tmp:rw,nosuid,size={self.limits['tmpfs_size']}",
+            f"/tmp:rw,nosuid,mode=1777,size={self.limits['tmpfs_size']}",
             "--mount",
             f"type=bind,src={source.resolve()},dst=/src,readonly",
             "--mount",
@@ -211,7 +231,11 @@ class DockerJudge(Judge):
         except ValueError as exc:
             return Result(solution.id, "INFRA", stderr=str(exc))
         image = self.catalog.images[runtime.image]["tag"]
-        shutil.copyfile(solution.source, source / runtime.source_file)
+        staged_file = source / runtime.source_file
+        shutil.copyfile(solution.source, staged_file)
+        if os.name == "posix" and os.getuid() == 0:
+            source.chmod(0o755)
+            staged_file.chmod(0o644)
         compile_command = runtime.compile
         if runtime.language in {"C", "C++"}:
             compiler, separator, arguments = compile_command.partition(" ")

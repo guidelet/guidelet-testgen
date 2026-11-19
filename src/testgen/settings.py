@@ -93,6 +93,7 @@ class JudgeSettings(_Strict):
 class SandboxSettings(_Strict):
     memory: str = Field(pattern=r"^\d+[kmg]$")
     compile_memory: str = Field(default="2048m", pattern=r"^[1-9][0-9]*[kmg]$")
+    container_user: str = Field(default="auto", pattern=r"^(auto|[1-9][0-9]{0,9}:[1-9][0-9]{0,9})$")
     cpus: str
     pids_limit: PositiveInt
     tmpfs_size: str = Field(pattern=r"^\d+[kmg]$")
@@ -114,6 +115,14 @@ class SandboxSettings(_Strict):
         memory_bytes = int(value[:-1]) * (1024 ** ("kmg".index(value[-1]) + 1))
         if not 6 * 1024**2 <= memory_bytes <= 2**63 - 1:
             raise ValueError("compile memory must be between 6 MiB and Docker's signed 64-bit limit")
+        return value
+
+    @field_validator("container_user")
+    @classmethod
+    def validate_container_user(cls, value: str) -> str:
+        """Exclude root and Linux's reserved numeric identity values."""
+        if value != "auto" and any(int(part) >= 2**32 - 1 for part in value.split(":")):
+            raise ValueError("container UID and GID must be valid non-root Linux IDs")
         return value
 
 

@@ -1,6 +1,7 @@
 {
   "memory": "512m",
   "compile_memory": "2048m",
+  "container_user": "auto",
   "cpus": "1",
   "pids_limit": 64,
   "tmpfs_size": "32m",
